@@ -1,0 +1,137 @@
+# Nyaga-OS
+
+**Tagline:** "Outthink the Overwhelm."
+
+A single-user AI productivity companion built for a software engineer at Canonical and CEO of Precision Drones Kenya — both with severe ADHD. The AI externalises executive function so the user can focus on doing, not remembering.
+
+## Job Contexts (non-negotiable taxonomy)
+
+| Context | Role | Key artifacts |
+|---------|------|---------------|
+| `canonical` | Software Engineer (Documentation) | PRs, GitHub issues, JIRA epics, Multipass/ADSys/authd |
+| `precision_drones` | CEO | KCAA memos, partnership docs (HHLA Sky, Good Drone Co), tender responses |
+| `personal` | Life | Family, health, personal errands |
+
+Every task, note, interaction, and metric is tagged to one of these three. This powers all analytics and the dual-job balance tracking.
+
+## Core Loop
+
+**Capture → Clarify → Act → Reflect → Improve**
+
+The agent reads raw input (voice, text, Obsidian log), structures it via tool calls, saves to Django, and learns from diffs between AI drafts and user actions.
+
+## Stack Decisions (no need to revisit)
+
+- **Django 5.x + DRF** — backend, ORM, REST API, admin
+- **PostgreSQL 16 + pgvector** — self-hosted, no Supabase
+- **Celery + Redis** — background jobs and queues
+- **Direct LLM APIs** (Claude Sonnet, GPT-4o Mini, Gemini Flash) — no OpenClaw/LangChain
+- **Tool use / structured output** — all LLM → DB writes go through JSON schema + DRF validation
+- **media/ filesystem** — shared state between Django and AI agents (skills, notes, summaries, profiles)
+- **Expo (React Native)** — mobile; **React + webpack** — web
+
+## File Index
+
+### architecture/
+| File | Contents |
+|------|----------|
+| `stack.md` | Full tech stack with rationale; React web notes absorbed here |
+| `project-structure.md` | Monorepo layout (`server/`, `ui/`, `native/`, `media/`) |
+| `django-apps.md` | All Django apps and their responsibilities |
+| `media-filesystem.md` | `media/` directory structure, naming conventions, agent navigation |
+
+### intelligence/
+| File | Contents |
+|------|----------|
+| `agent-to-django.md` | **Start here for agent integration.** Tool use pattern, DRF validation, retry logic, auth |
+| `tool-calls.md` | All 16 tool JSON schemas ready for `intelligence/tools.py` |
+| `skill-files.md` | Actual content of every `media/skills/*.md` file |
+| `context-evolution.md` | Context management, tiered memory, self-improvement loop, cost reality (~$23/month) |
+
+### ui/
+| File | Contents |
+|------|----------|
+| `design-language.md` | **Minimal Notion-like design spec** — colors, typography, layout principles |
+| `screens.md` | All screen specs adapted for minimal design |
+| `mobile.md` | Expo/React Native mobile app spec |
+
+### features/
+| File | Contents |
+|------|----------|
+| `capture.md` | Capture engine: text, voice, links, < 3 second task creation |
+| `tasks.md` | Task system, villain framing, priority, boss mechanic |
+| `focus-timer.md` | Focus sessions, distraction logging, session reports |
+| `relationships.md` | Sally's Rule, mind map, per-person tracking, effort logging |
+| `daily-briefings.md` | Morning war room, evening debrief, daily command center |
+| `notifications.md` | All notification types, timing, tone rules |
+| `metrics-gamification.md` | Performance dashboard, EF debt, gamification, streaks |
+
+### integrations/
+| File | Contents |
+|------|----------|
+| `github.md` | PR/issue tracking, webhooks, stale item detection |
+| `speech-to-text.md` | Voice input: on-device tier + Whisper API tier |
+| `background-jobs.md` | Celery tasks: async + periodic schedule |
+
+### workflows/
+| File | Contents |
+|------|----------|
+| `daily-log-analysis.md` | **Primary Claude workflow**: Obsidian log → tool calls → Django |
+| `obsidian-integration.md` | Obsidian vault ↔ media/ ↔ Django full integration |
+
+### reference/
+| File | Contents |
+|------|----------|
+| `metrics-formulas.md` | All 45 metric formulas across 9 categories with targets |
+| `design-decisions.md` | Why each major architectural decision was made |
+
+### Top-level in claude/
+| File | Contents |
+|------|----------|
+| `deployment.md` | VPS setup, systemd services, Caddy, backup strategy |
+
+## "If you need X, read Y" Lookup
+
+| Task | File(s) |
+|------|---------|
+| Implement a new Claude tool call | `intelligence/tool-calls.md` + `intelligence/agent-to-django.md` |
+| Write a new skill file | `intelligence/skill-files.md` (see existing patterns) |
+| Understand the daily log analysis flow | `workflows/daily-log-analysis.md` |
+| Set up a new Django app | `architecture/django-apps.md` + `architecture/project-structure.md` |
+| Style a new UI component | `ui/design-language.md` |
+| Add a new screen | `ui/screens.md` (patterns) + `ui/design-language.md` |
+| Add a Celery task | `integrations/background-jobs.md` |
+| Deploy or update the VPS | `deployment.md` |
+| Understand cost implications | `intelligence/context-evolution.md` |
+| Add a new metric | `reference/metrics-formulas.md` |
+
+## Agent Loading Patterns
+
+**For interactive analysis sessions (Claude Desktop/Code):**
+1. Load `intelligence/tool-calls.md` — know the tools
+2. Load `intelligence/skill-files.md` — relevant skill(s) for the task
+3. Load `media/profiles/user.md` — behavioural context
+4. RAG: retrieve relevant notes/summaries from `media/`
+
+**For daily log processing:**
+1. Follow `workflows/daily-log-analysis.md` exactly
+2. Load skills: `adhd_coach.md` + `system_evolution.md`
+3. Read last 3 days of `media/summaries/daily/` for pattern detection
+
+**For Django backend development:**
+1. Read `architecture/django-apps.md` + `architecture/project-structure.md`
+2. Read `intelligence/agent-to-django.md` for any AI integration work
+3. Read `reference/design-decisions.md` for why things are the way they are
+
+**For UI development:**
+1. Read `ui/design-language.md` first — all colors, spacing, typography
+2. Read `ui/screens.md` for the specific screen
+3. Check `ui/mobile.md` if working on Expo
+
+## Key Invariants
+
+1. **No shame language** — never "you missed" or "you failed" anywhere in UI copy
+2. **draft_message never auto-sends** — always returns text for user review
+3. **Confidence < 0.7** → call `flag_for_review` before any primary tool
+4. **Max 1 retry** on failed tool call validation, then stop and flag
+5. **media/ is the agent filesystem** — skills, profiles, summaries, notes live here as markdown
