@@ -5,7 +5,7 @@ from .models import User
 
 INPUT_CLASSES = (
     'w-full px-3 py-2 border border-stone-200 rounded-md text-[15px] '
-    'outline-none focus:border-blue-500 transition-colors'
+    'outline-none focus:border-[#EA580C] transition-colors'
 )
 
 

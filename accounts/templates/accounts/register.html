@@ -43,7 +43,7 @@
       {% if form.password2.errors %}<p class="text-red-600 text-[13px] mt-1">{{ form.password2.errors|join:", " }}</p>{% endif %}
     </div>
 
-    <button type="submit" class="mt-6 w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-md text-[15px] cursor-pointer transition-colors">
+    <button type="submit" class="mt-6 w-full py-2.5 bg-[#EA580C] hover:bg-[#C2400A] text-white font-medium rounded-md text-[15px] cursor-pointer transition-colors">
       Create account
     </button>
   </form>
@@ -64,7 +64,7 @@
   </a>
 
   <p class="text-center mt-5 text-sm text-stone-400">
-    Already have an account? <a href="{% url 'accounts:login' %}" class="text-blue-600 hover:underline">Sign in</a>
+    Already have an account? <a href="{% url 'accounts:login' %}" class="text-[#EA580C] hover:underline">Sign in</a>
   </p>
 </div>
 {% endblock %}
