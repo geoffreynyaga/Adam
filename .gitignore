@@ -7,7 +7,8 @@ archive/
 raw.txt
 
 .env
-.claude/settings.local.json
+.claude/
+settings.local.json
 
 server_setup.md
 postgres_setup.md
@@ -19,5 +20,6 @@ static/
 .django_tailwind_cli/
 staticfiles/css/tailwind.css
 staticfiles/css/.gitkeep
+
 
 

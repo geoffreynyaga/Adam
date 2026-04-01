@@ -8,7 +8,6 @@ In the **Multipass repo** only:
 
 For both: new comments, review requests, status changes, stale detection.
 
-Other repos (ADSys, authd, WSL) are not monitored automatically. Add them to the repo list in settings if needed.
 
 ## Sync Methods
 

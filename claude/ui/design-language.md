@@ -15,21 +15,47 @@ The villain framing stays in language and copy. The visual treatment is clean an
 | Border / Divider | Light gray | `#E5E7EB` | Subtle separation between elements |
 | Primary text | Near-black | `#111827` | All body text |
 | Secondary text | Gray | `#6B7280` | Metadata, timestamps, labels |
-| Canonical accent | Muted orange | `#C2440F` | Left border on Canonical cards |
-| Precision Drones accent | Muted blue | `#0369A1` | Left border on Drones cards |
-| Personal accent | Muted lavender | `#6D5FA6` | Left border on Personal cards |
+| **Accent** | **Orange** | **`#EA580C`** | **CTAs, squiggly arrows, section markers, underlines, key highlights** |
+| Accent hover | Dark orange | `#C2400A` | Hover state for orange buttons/elements |
 | Success / Completion | Green | `#16A34A` | Checkmark, completion state |
-| Stale / Overdue | Amber | `#D97706` | Overdue indicator |
-| Boss task / High danger | Red | `#DC2626` | Priority 5 indicator, boss task |
-| AI companion | Indigo | `#4F46E5` | Chat bubbles, AI messages |
+| Stale / Overdue | Amber | `#D97706` | Overdue indicator text only — no colored backgrounds |
+| Boss task / High danger | Red | `#DC2626` | Bold text + small border badge only — no filled backgrounds |
+| AI companion text | Gray | `#6B7280` | AI insight text — same as secondary text, no colored backgrounds |
+| Progress bar fill | Gray | `#9CA3AF` | Thin progress bars — never job-context colors |
 
-Job-context colors appear **as left card borders only** — not as full card backgrounds, not as full-screen accents.
+### Orange accent usage (`#EA580C`)
+
+This is the single accent color across the entire product. Use it for:
+- Primary CTA buttons and their text
+- Hand-drawn squiggly arrows and annotation text
+- Section label dashes/markers (`<span class="w-3 h-px bg-[#EA580C]">`)
+- Decorative underlines on key headline words (SVG path, `stroke="#EA580C"`)
+- Hand-drawn border badges (SVG path around text, not a filled pill)
+- The "Outthink the Overwhelm" tagline when used as a standalone statement
+- Input focus ring (`focus:border-[#EA580C]`)
+
+**Never use orange as:** a card background, a card border, a full section background, or any filled status indicator.
+
+### Badge style (not a generic pill)
+
+Badges and labels use a hand-drawn SVG rectangle border, not a rounded pill with a tinted background. Example pattern:
+```html
+<div class="inline-block relative px-5 py-2.5">
+  <svg class="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 220 38" preserveAspectRatio="none" fill="none">
+    <path d="M4 4 C70 1, 150 3, 216 5 C218 14, 217 26, 216 34 C150 37, 70 35, 4 33 C2 24, 3 13, 4 4Z"
+          stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <span class="text-xs font-semibold text-[#EA580C] relative tracking-wide">Label text</span>
+</div>
+```
+
+**Job-context colors are internal taxonomy only.** They appear as text labels — never as card borders, card backgrounds, or any colored UI chrome. Colored left borders and tinted backgrounds are a pattern to avoid — they read as boilerplate and distract from content.
 
 ---
 
 ## Typography
 
-Same two-font strategy. Same rationale. No changes.
+### App / Product UI
 
 | Mode | Font | Why |
 |------|------|-----|
@@ -39,6 +65,22 @@ Same two-font strategy. Same rationale. No changes.
 | Numbers / Metrics | Inter Tight or Tabular | 700 bold for large stat numbers |
 
 User can toggle between Focus mode (Inter) and Dump mode (Comic Neue) app-wide.
+
+### Marketing / Landing Pages
+
+Three-tier type system — do not use Inter for headlines on public-facing pages, it reads as generic:
+
+| Role | Font | Weight | Why |
+|------|------|--------|-----|
+| Hero headline (h1) | Fraunces | 700 | Variable "wonky" serif — optically distinctive at large sizes, feels human not corporate. Enable `opsz` axis. |
+| Section headings (h2), logo, taglines | Syne | 700–800 | Geometric, editorial, bold without being aggressive |
+| Annotations, section labels, hand-drawn callouts | Caveat | 600–700 | Naturally hand-drawn feel — matches the squiggly arrow illustration motif |
+| Body copy, UI copy, nav | Inter | 400–600 | Clean and readable, no fatigue |
+
+**Google Fonts import:**
+```
+https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,700&family=Syne:wght@700;800&family=Caveat:wght@600;700&family=Inter:wght@400;500;600&display=swap
+```
 
 ---
 
@@ -50,10 +92,10 @@ These are non-negotiable ADHD accommodations — not aesthetic choices:
 - **Extreme padding.** Cards have 24-32px internal padding, 16-20px gaps between.
 - **One thing at a time.** The Now Card on home shows ONE task. Everything else hides behind tabs.
 - **Large tap targets.** Buttons minimum 48px height, primary actions 56px+.
-- **Progress tracking visible** — thin progress bars (2-3px height) on tasks, gray → muted job color as work advances.
+- **Progress tracking visible** — thin progress bars (2-3px height) on tasks, gray fill only.
 - **Streak counters** always visible on the home screen.
 - **Mood check-in** accessible from home without navigation.
-- **Emergency mode** — accessible from the War Room and FAB long-press. Even calmer with the minimal design.
+- **Emergency mode** — accessible from the War Room and FAB long-press.
 
 ---
 
@@ -63,27 +105,27 @@ Cards are the primary UI element. Each card:
 
 - **Background:** `#F9FAFB`
 - **Border:** 1px `#E5E7EB`, 12px radius
-- **Left accent border:** 4px wide, job-context color (muted orange / blue / lavender)
+- **No left accent borders.** Job context is shown as a small text label, never as a colored border.
+- **No colored backgrounds.** Even for AI messages or status indicators — use white/near-white only.
 - **Internal padding:** 16-24px
 - **Shadow:** subtle, `box-shadow: 0 1px 3px rgba(0,0,0,0.06)`
-
-The left accent border is the **only** place job-context colors appear prominently.
 
 ---
 
 ## What Changes vs Dopamine-Dark
 
-| Element | Dopamine-Dark (old) | Minimal (new) |
-|---------|---------------------|---------------|
+| Element | Dopamine-Dark (old) | Minimal (current) |
+|---------|---------------------|-------------------|
 | Background | `#0A0E14` (off-black) | `#FFFFFF` (white) |
 | Card backgrounds | `#141820` | `#F9FAFB` |
-| Job-context color usage | Full card background tints | 4px left border only |
+| Job-context color usage | Full card background tints | Text label only |
 | Success celebration | Cyber lime flash + confetti | Green checkmark + brief scale animation |
-| Boss task indicator | Crimson border glow + 👹 | Bold text + red dot indicator |
-| Progress / health bars | Tall health bars with gradient | 2-3px thin progress bars |
+| Boss task indicator | Crimson border glow + 👹 | Bold text + small red-border badge |
+| Progress / health bars | Tall health bars with gradient | 2-3px thin bars, gray fill |
 | Stale item indicator | Orange pulse glow | Amber text color + small icon |
 | Emergency mode background | `#060A10` (deeper dark) | `#F8F9FA` (calm off-white) |
-| The Now Card | Dark with glowing accent | Large white card, clean, prominent |
+| The Now Card | Dark with glowing accent | Large white card, clean, no border accents |
+| AI note cards | Indigo tinted background | White card with gray border |
 
 ---
 
@@ -96,41 +138,38 @@ The left accent border is the **only** place job-context colors appear prominent
 - Progress tracking visible on tasks
 - Streak counters
 - Mood check-in
-- Emergency mode (calmer with minimal design)
+- Emergency mode
 - **Villain framing in copy/language** — tasks are still "villains," the boss is still "The Boss," completion is still "Villain Defeated" in the text. Only the visuals are calm.
 - The Comic Neue / Inter toggle
-- Job-context color coding (via 4px left border)
 - FAB for chat on every screen
 
 ---
 
 ## Animations & Feedback
 
-Less dramatic than dopamine-dark. Still satisfying:
-
 - **Task completion:** Green checkmark with a brief scale animation (1.0 → 1.2 → 1.0). No full-screen confetti.
-- **Boss task completion:** Slightly larger checkmark animation + a one-line "Boss defeated." text moment. Not a full-screen event.
-- **Progress bar:** Smooth fill as work accumulates. Gray → muted job color.
-- **Stale items:** Amber color only. No pulsing.
-- **Chat messages:** Slide in from bottom, same as before.
+- **Boss task completion:** Slightly larger checkmark animation + a one-line "Boss defeated." text moment.
+- **Progress bar:** Smooth gray fill as work accumulates. No color changes.
+- **Stale items:** Amber text color only. No pulsing, no colored backgrounds.
+- **Chat messages:** Slide in from bottom.
 - **Page transitions:** Smooth horizontal slide.
 
 ---
 
 ## Iconography
 
-Simple, geometric, monoline icons. Phosphor Icons or Lucide style. Same as before — these work on white backgrounds too.
+Simple, geometric, monoline icons. Phosphor Icons or Lucide style.
 
 ---
 
-## The Now Card (Minimal Version)
+## The Now Card
 
-Large and prominent. Clean white background with a 4px left accent border in the current task's job-context color. Contains:
+Large and prominent. Clean white card with standard gray border. Contains:
 
 - Task title (large, `#111827`, `font-weight: 600`)
-- Job-context label (small, muted, `#6B7280`)
-- Thin progress bar (2px, gray → job color)
+- Job-context label (small text, `#6B7280`)
+- Thin gray progress bar (2px)
 - Estimated time remaining
-- Large "Start Focus" button (full-width, `#111827` background, white text)
+- Large "Attack this villain" / "Start Focus" button (full-width, `#111827` background, white text)
 
-No glows. No health bars. The "villain" framing is in the copy, not the visuals: the Start button can say "Attack this villain" instead of "Start Focus."
+No glows. No colored borders. No health bars.

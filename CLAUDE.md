@@ -8,7 +8,7 @@ A single-user AI productivity companion built for a software engineer at Canonic
 
 | Context | Role | Key artifacts |
 |---------|------|---------------|
-| `canonical` | Software Engineer (Documentation) | PRs, GitHub issues, JIRA epics, Multipass/ADSys/authd |
+| `canonical` | Software Engineer (Documentation) | PRs, GitHub issues, JIRA epics, Multipass/ |
 | `precision_drones` | CEO | KCAA memos, partnership docs (HHLA Sky, Good Drone Co), tender responses |
 | `personal` | Life | Family, health, personal errands |
 
