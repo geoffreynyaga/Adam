@@ -2,17 +2,41 @@
 
 {% block title %}Sign in — ADAM{% endblock %}
 
+{% block nav %}{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,400&family=Caveat:wght@700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
 <div class="bg-white border border-stone-200 rounded-lg p-10 w-full max-w-md">
-  <h1 class="text-2xl font-semibold mb-1">Welcome back</h1>
-  <p class="text-stone-400 text-sm mb-7">Sign in to your ADAM account</p>
+
+  <!-- Header -->
+  <div class="mb-6">
+    <h1 class="font-[Fraunces,serif] text-2xl font-bold text-[#111827] leading-snug">
+      Welcome  <br><em class="not-italic text-[#EA580C]">Let's pick up where you left off.</em>
+    </h1>
+    <svg viewBox="0 0 120 8" class="w-24 mt-1.5 mb-2" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 5 C15 2, 30 7, 45 4 C60 1, 75 7, 90 3 C105 1, 112 6, 118 4"
+            stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.5"/>
+    </svg>
+    <p class="font-[Caveat,cursive] text-base text-stone-400">your brain doesn't need another barrier</p>
+  </div>
 
   {% if form.errors %}
-  <div class="bg-red-50 border border-red-200 rounded-md px-4 py-3 mb-5 text-sm text-red-700">
-    <ul class="list-disc pl-4 space-y-1">
-      {% for field in form %}{% for error in field.errors %}<li>{{ error }}</li>{% endfor %}{% endfor %}
-      {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
+  <div class="mb-5 space-y-1.5">
+    {% for field in form %}{% for error in field.errors %}
+    <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600">
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+      <span>{{ error }}</span>
+    </p>
+    {% endfor %}{% endfor %}
+    {% for error in form.non_field_errors %}
+    <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600">
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+      <span>{{ error }}</span>
+    </p>
+    {% endfor %}
   </div>
   {% endif %}
 

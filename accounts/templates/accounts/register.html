@@ -2,16 +2,35 @@
 
 {% block title %}Create account — ADAM{% endblock %}
 
+{% block nav %}{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,400&family=Caveat:wght@700&display=swap" rel="stylesheet">
+{% endblock %}
+
 {% block content %}
 <div class="bg-white border border-stone-200 rounded-lg p-10 w-full max-w-md">
-  <h1 class="text-2xl font-semibold mb-1">Create an account</h1>
-  <p class="text-stone-400 text-sm mb-7">Get started with ADAM</p>
+
+  <!-- Header -->
+  <div class="mb-6">
+    <h1 class="font-[Fraunces,serif] text-2xl font-bold text-[#111827] leading-snug">
+      New here? <em class="not-italic text-[#EA580C]">ADAM has been waiting for you.</em>
+    </h1>
+    <svg viewBox="0 0 120 8" class="w-24 mt-1.5 mb-2" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 5 C15 2, 30 7, 45 4 C60 1, 75 7, 90 3 C105 1, 112 6, 118 4"
+            stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" fill="none" opacity="0.5"/>
+    </svg>
+    <p class="font-[Caveat,cursive] text-base text-stone-400">takes 30 seconds. no overwhelm.</p>
+  </div>
 
   {% if form.non_field_errors %}
-  <div class="bg-red-50 border border-red-200 rounded-md px-4 py-3 mb-5 text-sm text-red-700">
-    <ul class="list-disc pl-4 space-y-1">
-      {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
-    </ul>
+  <div class="mb-5 space-y-1.5">
+    {% for error in form.non_field_errors %}
+    <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600">
+      <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+      <span>{{ error }}</span>
+    </p>
+    {% endfor %}
   </div>
   {% endif %}
 
@@ -21,26 +40,46 @@
     <div>
       <label for="{{ form.first_name.id_for_label }}" class="block text-sm font-medium mb-1.5 mt-4">First name</label>
       {{ form.first_name }}
-      {% if form.first_name.errors %}<p class="text-red-600 text-[13px] mt-1">{{ form.first_name.errors|join:", " }}</p>{% endif %}
+      {% if form.first_name.errors %}
+      <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600 mt-1">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+        <span>{{ form.first_name.errors|join:", " }}</span>
+      </p>
+      {% endif %}
     </div>
 
     <div>
       <label for="{{ form.email.id_for_label }}" class="block text-sm font-medium mb-1.5 mt-4">Email</label>
       {{ form.email }}
-      {% if form.email.errors %}<p class="text-red-600 text-[13px] mt-1">{{ form.email.errors|join:", " }}</p>{% endif %}
+      {% if form.email.errors %}
+      <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600 mt-1">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+        <span>{{ form.email.errors|join:", " }}</span>
+      </p>
+      {% endif %}
     </div>
 
     <div>
       <label for="{{ form.password1.id_for_label }}" class="block text-sm font-medium mb-1.5 mt-4">Password</label>
       {{ form.password1 }}
       {% if form.password1.help_text %}<p class="text-stone-400 text-[13px] mt-1">{{ form.password1.help_text }}</p>{% endif %}
-      {% if form.password1.errors %}<p class="text-red-600 text-[13px] mt-1">{{ form.password1.errors|join:", " }}</p>{% endif %}
+      {% if form.password1.errors %}
+      <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600 mt-1">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+        <span>{{ form.password1.errors|join:", " }}</span>
+      </p>
+      {% endif %}
     </div>
 
     <div>
       <label for="{{ form.password2.id_for_label }}" class="block text-sm font-medium mb-1.5 mt-4">Confirm password</label>
       {{ form.password2 }}
-      {% if form.password2.errors %}<p class="text-red-600 text-[13px] mt-1">{{ form.password2.errors|join:", " }}</p>{% endif %}
+      {% if form.password2.errors %}
+      <p class="flex items-start gap-2 font-[Caveat,cursive] text-base text-stone-600 mt-1">
+        <span class="inline-block w-1.5 h-1.5 rounded-full bg-[#EA580C] mt-2 shrink-0"></span>
+        <span>{{ form.password2.errors|join:", " }}</span>
+      </p>
+      {% endif %}
     </div>
 
     <button type="submit" class="mt-6 w-full py-2.5 bg-[#EA580C] hover:bg-[#C2400A] text-white font-medium rounded-md text-[15px] cursor-pointer transition-colors">
