@@ -1,8 +1,23 @@
+__pycache__/
 
-venv
+venv/
 
 archive/
 
 raw.txt
 
 .env
+.claude/settings.local.json
+
+server_setup.md
+postgres_setup.md
+
+# Django
+static/
+
+# Tailwind — binary and generated CSS
+.django_tailwind_cli/
+staticfiles/css/tailwind.css
+staticfiles/css/.gitkeep
+
+
