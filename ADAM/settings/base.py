@@ -51,6 +51,7 @@ THIRD_PARTY_APPS = [
 
 OUR_APPS = [
     'accounts',
+    'ui',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
@@ -143,7 +144,7 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'static'
-STATICFILES_DIRS = [BASE_DIR / 'staticfiles']
+STATICFILES_DIRS = [BASE_DIR / 'staticfiles', BASE_DIR / 'ui/static']
 
 # Tailwind CLI — output into static/ so collectstatic picks it up
 TAILWIND_CLI_DIST_CSS = 'css/tailwind.css'  # relative to STATICFILES_DIRS[0]

@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}ADAM — Outthink the Overwhelm{% endblock %}
+
+{% block nav %}{% endblock %}
+
+{% block extra_head %}
+<meta name="description" content="ADAM is an AI productivity companion for people with ADHD. It externalises executive function so you can focus on doing, not remembering." />
+<meta name="author" content="ADAM" />
+
+<meta property="og:title" content="ADAM — Outthink the Overwhelm" />
+<meta property="og:description" content="Your second brain. Built for ADHD, not around it." />
+<meta property="og:type" content="website" />
+
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="ADAM — Outthink the Overwhelm" />
+<meta name="twitter:description" content="Your second brain. Built for ADHD, not around it." />
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Caveat:wght@700&display=swap" rel="stylesheet">
+
+<style>
+  #loading-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    width: 100vw;
+    position: fixed;
+    inset: 0;
+    background: #FAFAF9;
+    z-index: 9999;
+    transition: opacity 0.4s ease;
+  }
+  #loading-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+  }
+  #root { display: none; }
+
+  /* Staggered reveal */
+  @keyframes word-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes line-grow {
+    from { width: 0; opacity: 0; }
+    to   { width: 72px; opacity: 1; }
+  }
+  @keyframes sub-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  #ls-wordmark {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: clamp(3.5rem, 9vw, 8rem);
+    color: #111827;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin: 0;
+    opacity: 0;
+    animation: word-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+  }
+  #ls-accent {
+    height: 3px;
+    background: #EA580C;
+    border-radius: 99px;
+    width: 0;
+    margin: 1.25rem auto 0;
+    animation: line-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
+  }
+  #ls-sub {
+    font-family: 'Caveat', cursive;
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    color: #9CA3AF;
+    margin: 1rem 0 0;
+    letter-spacing: 0.01em;
+    opacity: 0;
+    animation: sub-in 0.5s ease 1s forwards;
+  }
+</style>
+{% endblock %}
+
+{% block body %}
+<script>
+  window.djangoAuthenticated = '{{ user.is_authenticated|lower }}';
+</script>
+
+<div id="loading-screen">
+  <div style="text-align:center;">
+    <p id="ls-wordmark">ADAM</p>
+    <div id="ls-accent"></div>
+    <p id="ls-sub">outthink the overwhelm</p>
+  </div>
+</div>
+
+<div style="display:flex;width:100%;min-height:100vh;" id="root"></div>
+
+<script>
+  function hideLoadingShowRoot() {
+    var screen = document.getElementById('loading-screen');
+    var root = document.getElementById('root');
+    root.style.display = 'flex';
+    screen.classList.add('fade-out');
+    setTimeout(function() { screen.style.display = 'none'; }, 420);
+  }
+</script>
+
+<script src="{{ js_bundle }}" onload="hideLoadingShowRoot()" onerror="hideLoadingShowRoot()"></script>
+{% endblock %}

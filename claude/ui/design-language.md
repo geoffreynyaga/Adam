@@ -103,12 +103,29 @@ These are non-negotiable ADHD accommodations — not aesthetic choices:
 
 Cards are the primary UI element. Each card:
 
-- **Background:** `#F9FAFB`
-- **Border:** 1px `#E5E7EB`, 12px radius
+- **Background:** `#F9FAFB` (app) or `#FFFFFF` (landing page cards)
+- **Border:** 1px `#E5E7EB`, 12px–16px radius (`rounded-xl` or `rounded-2xl`)
 - **No left accent borders.** Job context is shown as a small text label, never as a colored border.
 - **No colored backgrounds.** Even for AI messages or status indicators — use white/near-white only.
-- **Internal padding:** 16-24px
-- **Shadow:** subtle, `box-shadow: 0 1px 3px rgba(0,0,0,0.06)`
+- **One exception:** A single dark card (`bg-[#111827]`) may be used in a group of cards to give visual weight to the most emotionally resonant item. White text, `#9CA3AF` for secondary text, `#EA580C` for the key phrase.
+- **Internal padding:** 16-24px (app), 24-28px (landing)
+- **Shadow:** subtle, `shadow-sm`. Upgrade to `shadow-md` on hover.
+
+### Landing page "recognition" cards (scattered layout)
+
+Cards in recognition/testimonial sections should feel like scattered notes — not a uniform grid. Patterns to use:
+
+- **Tilt + hover snap:** each card gets a slight rotation (`-rotate-1`, `rotate-1`, `-rotate-2` etc.) with `hover:rotate-0 hover:-translate-y-1 transition-all duration-300`. The snap-to-straight on hover is intentional and satisfying.
+- **Varied grid spans:** break out of uniform columns. Use a 6-col grid with cards spanning 2, 3, or full 6 cols across two rows, then a full-width anchor card.
+- **Caveat voice labels:** each card opens with a small Caveat `text-[#9CA3AF]` label that gives it a voice — e.g. `"3:47 AM thought:"`, `"every. single. day."`, `"real story:"`, `"the worst part?"`.
+- **Key phrase treatments (vary across cards, don't repeat the same style):**
+  - `text-[#EA580C] font-bold` — raw orange emphasis
+  - `underline underline-offset-2 decoration-[#EA580C] decoration-2` — orange solid underline
+  - Wavy SVG underline (inline `<svg>` beneath a `<span class="relative inline-block">`)
+  - `bg-[#FFF7ED] px-1 rounded` — warm highlight on a phrase (orange-tinted, not a card background)
+  - Fraunces display treatment for the single most resonant phrase
+- **Ghost watermark:** the full-width anchor card can have a large `text-[#F3F4F6]` Fraunces word in the background (`absolute`, `pointer-events-none`, `select-none`) — e.g. "overloaded".
+- **Dark card:** the card with the highest emotional weight uses `bg-[#111827]` with a Fraunces quote at display size in `text-[#EA580C]`.
 
 ---
 
