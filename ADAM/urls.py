@@ -1,17 +1,25 @@
 from django.conf import settings
 from django.contrib import admin
+from django.shortcuts import redirect
 from django.urls import include, path, re_path
-from django.views.generic import TemplateView
 
 from ui.views import react_view
+
+
+def landing_view(request):
+    if request.user.is_authenticated:
+        return redirect('/ui/')
+    from django.shortcuts import render
+    return render(request, 'landing.html')
+
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls', namespace='accounts')),
     path('accounts/', include('social_django.urls', namespace='social')),
     path('api/accounts/', include('accounts.api.urls')),
-    path('', TemplateView.as_view(template_name='landing.html'), name='landing'),
-     re_path(r"ui/.*", react_view, name="react"),
+    path('', landing_view, name='landing'),
+    re_path(r"ui/.*", react_view, name="react"),
 ]
 
 if settings.DEBUG:

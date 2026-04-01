@@ -11,7 +11,7 @@ class RegisterView(View):
 
     def get(self, request):
         if request.user.is_authenticated:
-            return redirect('/')
+            return redirect('/ui/')
         return render(request, self.template_name, {'form': RegisterForm()})
 
     def post(self, request):
@@ -19,7 +19,7 @@ class RegisterView(View):
         if form.is_valid():
             user = form.save()
             login(request, user, backend='django.contrib.auth.backends.ModelBackend')
-            return redirect('/')
+            return redirect('/ui/')
         return render(request, self.template_name, {'form': form})
 
 
@@ -31,4 +31,4 @@ class EmailLoginView(LoginView):
 class LogoutView(View):
     def post(self, request):
         logout(request)
-        return redirect('accounts:login')
+        return redirect('/')

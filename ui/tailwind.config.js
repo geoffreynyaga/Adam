@@ -2,6 +2,9 @@
 module.exports = {
   darkMode: ['class'],
   content: ['./src/**/*.{ts,tsx,js,jsx}'],
+  corePlugins: {
+    preflight: false,
+  },
   theme: {
     extend: {
       colors: {

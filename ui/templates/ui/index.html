@@ -3,8 +3,6 @@
 
 {% block title %}ADAM — Outthink the Overwhelm{% endblock %}
 
-{% block nav %}{% endblock %}
-
 {% block extra_head %}
 <meta name="description" content="ADAM is an AI productivity companion for people with ADHD. It externalises executive function so you can focus on doing, not remembering." />
 <meta name="author" content="ADAM" />
@@ -96,7 +94,7 @@
   </div>
 </div>
 
-<div style="display:flex;width:100%;min-height:100vh;" id="root"></div>
+<div style="display:flex;width:100%;min-height:calc(100vh - 57px);" id="root"></div>
 
 <script>
   function hideLoadingShowRoot() {
