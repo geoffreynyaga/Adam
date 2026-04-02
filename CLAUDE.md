@@ -135,3 +135,9 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 3. **Confidence < 0.7** → call `flag_for_review` before any primary tool
 4. **Max 1 retry** on failed tool call validation, then stop and flag
 5. **media/ is the agent filesystem** — skills, profiles, summaries, notes live here as markdown
+
+## Dummy / Placeholder Data Rules
+
+- **Never use real identifying names** in dummy data, fixtures, or example content. This includes: employer names (Canonical, Precision Drones Kenya), partner org names (HHLA Sky, Good Drone Co.), regulatory body names (KCAA), product names (Multipass), and real people's names (Geoff Nyaga).
+- Use generic substitutes: people = invented first + last names, orgs = fictional company names (Acme Tech, Skyline Ops, BridgeCo, Summit Partners), job contexts = "Job A" / "Job B" / "Personal" in labels.
+- Apply this rule to: `data/dummy.ts`, test fixtures, Storybook stories, screenshots, and any documentation examples.
