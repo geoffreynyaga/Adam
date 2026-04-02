@@ -146,6 +146,8 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'static'
 STATICFILES_DIRS = [BASE_DIR / 'staticfiles', BASE_DIR / 'ui/static']
 
+MEDIA_ROOT = BASE_DIR / 'media'
+
 # Tailwind CLI — output into static/ so collectstatic picks it up
 TAILWIND_CLI_DIST_CSS = 'css/tailwind.css'  # relative to STATICFILES_DIRS[0]
 

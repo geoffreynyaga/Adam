@@ -10,12 +10,15 @@ raw.txt
 .env
 .claude/
 settings.local.json
+.obsidian/
+
 
 server_setup.md
 postgres_setup.md
 
 # Django
 static/
+media/
 
 # Tailwind — binary and generated CSS
 .django_tailwind_cli/
