@@ -19,7 +19,7 @@ module.exports = (env, argv) => {
     resolve: {
       extensions: ['.js', '.jsx', '.json', '.ts', '.tsx'],
       alias: {
-        '@': path.resolve(__dirname, '.')
+        '@': path.resolve(__dirname, 'src')
       }
     },
 
