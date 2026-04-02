@@ -1,40 +1,16 @@
-import React, {createContext, useContext} from "react";
+import React from 'react';
+import { AuthContext } from '@/context/AuthContext';
+import RoutesApp from './routes';
 
-import RoutesApp from "./routes";
-
-let djangoAuth = {djangoAuthenticated: window.djangoAuthenticated || "false"}; //  this comes from the django html template inside the script tag
-
-
-// console.log(djangoAuth, "djangoAuth in App.tsx");
-
-let isAuthenticated: boolean =
-    djangoAuth["djangoAuthenticated"] === "true" ? true : false;
-
-// Create a contexts
-const AuthContext = createContext<boolean>(false);
-
-
-
-// Create a provider component
-function AuthProvider({children}) {
-    return (
-        <AuthContext.Provider value={isAuthenticated}>{children}</AuthContext.Provider>
-    );
-}
-
-
-// Custom hook to use the AuthContext
-export const useAuth = () => useContext(AuthContext);
+const isAuthenticated: boolean =
+  (window.djangoAuthenticated || 'false') === 'true';
 
 function App() {
-
-    return (
-        <div className="flex flex-col items-center justify-start w-full min-h-screen">
-                <AuthProvider>
-                        <RoutesApp />
-                </AuthProvider>
-        </div>
-    );
+  return (
+    <AuthContext.Provider value={isAuthenticated}>
+      <RoutesApp />
+    </AuthContext.Provider>
+  );
 }
 
 export default App;

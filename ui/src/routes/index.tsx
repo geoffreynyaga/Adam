@@ -1,66 +1,47 @@
-import {Route, Routes} from "react-router-dom";
+import { Route, Routes, Navigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
+import { AppLayout } from '@/components/layout/AppLayout';
 
+import { WarRoom } from '@/pages/WarRoom';
+import { Tasks } from '@/pages/Tasks';
+import { Focus } from '@/pages/Focus';
+import { People } from '@/pages/People';
+import { Metrics } from '@/pages/Metrics';
+import { Notes } from '@/pages/Notes';
+import { Settings } from '@/pages/Settings';
 
-
-import {useAuth} from "../App";
-import Dashboard from "../dashboards/results";
-
-
-function NotFound() {
-    return (
-        <div>
-            <h1>404 - Page Not Found</h1>
-            <h2>or</h2>
-            <h1>You are most likely not logged in</h1>
-            <br />
-
-            <a href="/">
-                <button className="px-4 py-2 font-bold text-white bg-blue-500 rounded hover:bg-blue-700">
-                    Go home
-                </button>
-            </a>
-        </div>
-    );
-}
-
-function SignoutComponent() {
-    return (
-        <div className="flex flex-col items-center justify-center w-full h-screen bg-gray-100">
-            <a href="/accounts/register/">
-                <button className="px-4 py-2 font-bold text-white bg-blue-500 rounded hover:bg-blue-700">
-                    Register
-                </button>
-            </a>
-        </div>
-    )
+function RequireAuth({ children }: { children: React.ReactNode }) {
+  const isAuthenticated = useAuth();
+  if (!isAuthenticated) {
+    // Redirect to Django login page — not a React route
+    window.location.href = '/accounts/login/?next=' + window.location.pathname;
+    return null;
+  }
+  return <>{children}</>;
 }
 
 function RoutesApp() {
-    const isAuthenticated = useAuth();
-    console.log(JSON.stringify(isAuthenticated, null, 2));
-
-    return (
-        <Routes>
-            <Route path="/ui/" element={<Dashboard />} />
-
-
-            {/* Public Routes */}
-
-            {isAuthenticated ? (
-                <>
-                    {/* <Route path="/ui/dashboards/user/" element={<UserDashBoard />} /> */}
-                </>
-            ) : (
-                <>
-                    <Route path="/accounts/register/" element={<SignoutComponent />} />
-
-                </>
-            )}
-
-            {/* 404 fallback route */}
-            <Route path="*" element={<NotFound />} />
-        </Routes>
-    );
+  return (
+    <Routes>
+      <Route
+        path="/ui"
+        element={
+          <RequireAuth>
+            <AppLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<WarRoom />} />
+        <Route path="tasks/" element={<Tasks />} />
+        <Route path="focus/" element={<Focus />} />
+        <Route path="people/" element={<People />} />
+        <Route path="metrics/" element={<Metrics />} />
+        <Route path="notes/" element={<Notes />} />
+        <Route path="settings/" element={<Settings />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/ui" replace />} />
+    </Routes>
+  );
 }
 
 export default RoutesApp;
