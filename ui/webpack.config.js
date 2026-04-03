@@ -1,6 +1,7 @@
 const path = require('path');
 const { WebpackManifestPlugin } = require('webpack-manifest-plugin');
 const { CleanWebpackPlugin } = require('clean-webpack-plugin');
+const CopyWebpackPlugin = require('copy-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const Dotenv = require('dotenv-webpack');
 
@@ -52,6 +53,11 @@ module.exports = (env, argv) => {
 
     plugins: [
       new CleanWebpackPlugin(),
+      new CopyWebpackPlugin({
+        patterns: [
+          { from: path.resolve(__dirname, 'public'), to: path.resolve(__dirname, 'static/ui') },
+        ],
+      }),
       new WebpackManifestPlugin({
         fileName: 'manifest.json',
         publicPath: '/static/ui/'

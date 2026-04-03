@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   HOUR_OPTIONS,
   MOOD_FACTOR_OPTIONS,
@@ -9,60 +10,52 @@ import {
   subscribeToMoodEntries,
 } from '@/lib/mood';
 import { MoodCaptureMode, MoodEntry, MoodFactor, MoodScore } from '@/types';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
+import { Player } from '@lottiefiles/react-lottie-player';
 
-function ModeToggle({ mode, onChange }: { mode: MoodCaptureMode; onChange: (mode: MoodCaptureMode) => void }) {
-  return (
-    <div className="inline-flex items-center rounded-full bg-stone-100 p-0.5">
-      {[
-        { key: 'now', label: 'Now' },
-        { key: 'range', label: 'Window' },
-      ].map(option => (
-        <button
-          key={option.key}
-          onClick={() => onChange(option.key as MoodCaptureMode)}
-          className={`px-3 py-1 text-[11px] font-medium rounded-full transition-colors ${
-            mode === option.key ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'
-          }`}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
+const LOTTIE_URL = '/static/ui/lottie/feeling.json';
+
+// How long the animation plays after a successful check-in before going idle (ms).
+const ANIM_TIMEOUT_MS = 4000;
+
+// ─── Score picker ─────────────────────────────────────────────────────────────
 
 function ScoreButton({ score, selected, onSelect }: { score: MoodScore; selected: boolean; onSelect: (score: MoodScore) => void }) {
   const meta = getMoodMeta(score);
-
   return (
     <button
       onClick={() => onSelect(score)}
-      className="flex flex-col items-center gap-2 group"
+      className="flex flex-col items-center gap-1.5 group"
       aria-label={`Mood ${score}: ${meta.label}`}
     >
       <div
-        className={`relative flex h-12 w-12 items-center justify-center rounded-full border transition-all ${
+        className={`relative flex h-10 w-10 items-center justify-center rounded-full border transition-all ${
           selected ? 'scale-105 border-stone-300 shadow-sm' : 'border-stone-200 bg-white hover:border-stone-300'
         }`}
         style={{
-          background: selected
-            ? `radial-gradient(circle at 50% 35%, ${meta.color}22, #FFFFFF 72%)`
-            : '#FFFFFF',
-          boxShadow: selected ? `0 0 0 6px ${meta.color}12` : undefined,
+          background: selected ? `radial-gradient(circle at 50% 35%, ${meta.color}22, #FFFFFF 72%)` : '#FFFFFF',
+          boxShadow: selected ? `0 0 0 5px ${meta.color}12` : undefined,
         }}
       >
-        <span className="text-sm font-semibold text-stone-900">{score}</span>
+        <span className="text-xs font-semibold text-stone-900">{score}</span>
       </div>
       <span className={`text-[10px] ${selected ? 'text-stone-700' : 'text-stone-400'}`}>{meta.label}</span>
     </button>
   );
 }
 
+// ─── Main card ────────────────────────────────────────────────────────────────
+
+type CardState = 'idle' | 'form' | 'done';
+
 export function MoodCheckInCard() {
+  const [cardState, setCardState] = useState<CardState>('idle');
+  const [animPlaying, setAnimPlaying] = useState(false);
   const [entries, setEntries] = useState<MoodEntry[]>(() => getMoodEntries());
+
+  // Form state
   const [score, setScore] = useState<MoodScore>(3);
   const [note, setNote] = useState('');
   const [mode, setMode] = useState<MoodCaptureMode>('now');
@@ -70,10 +63,31 @@ export function MoodCheckInCard() {
   const [startHour, setStartHour] = useState('09:00');
   const [endHour, setEndHour] = useState('11:00');
 
+  const playerRef = useRef<Player>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => subscribeToMoodEntries(() => setEntries(getMoodEntries())), []);
+
+  // Clean up timeout on unmount.
+  useEffect(() => () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); }, []);
 
   const selectedMeta = useMemo(() => getMoodMeta(score), [score]);
   const latestEntry = entries[0];
+
+  function playAnimThenIdle() {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    setAnimPlaying(true);
+    playerRef.current?.play();
+    timeoutRef.current = setTimeout(() => {
+      setAnimPlaying(false);
+      playerRef.current?.stop();
+    }, ANIM_TIMEOUT_MS);
+  }
+
+  // Called by Player once the animation JSON is loaded and ready.
+  function handlePlayerReady() {
+    playAnimThenIdle();
+  }
 
   function handleSave() {
     const now = new Date();
@@ -84,31 +98,31 @@ export function MoodCheckInCard() {
       factors,
       loggedAt: now.toISOString(),
       mode,
-      periodLabel:
-        mode === 'now'
-          ? `Now · ${formatLoggedMoment(now.toISOString())}`
-          : `${startHour}–${endHour}`,
+      periodLabel: mode === 'now'
+        ? `Now · ${formatLoggedMoment(now.toISOString())}`
+        : `${startHour}–${endHour}`,
       startHour: mode === 'range' ? startHour : undefined,
       endHour: mode === 'range' ? endHour : undefined,
     };
-
     saveMoodEntry(entry);
     setNote('');
     setFactors([]);
     setMode('now');
+    setCardState('done');
+    playAnimThenIdle();
   }
 
   function toggleFactor(factor: MoodFactor) {
     setFactors(prev =>
-      prev.includes(factor)
-        ? prev.filter(value => value !== factor)
-        : [...prev, factor]
+      prev.includes(factor) ? prev.filter(f => f !== factor) : [...prev, factor]
     );
   }
 
   return (
-    <div className="p-5 bg-white border rounded-xl border-stone-200">
-      <div className="flex items-start justify-between gap-4">
+    <div className="overflow-hidden bg-white border border-stone-200 rounded-xl">
+
+      {/* ── Header — always visible ─────────────────────────────────── */}
+      <div className="flex items-center justify-between px-5 pt-5 pb-3">
         <div>
           <p
             className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
@@ -116,122 +130,136 @@ export function MoodCheckInCard() {
           >
             Mood check-in
           </p>
-          <p
-            className="mt-2 text-base leading-snug text-stone-900"
-            style={{ fontFamily: 'Fraunces, ui-serif', fontWeight: 400 }}
-          >
-            How is the day sitting in your body?
-          </p>
-          <p className="mt-1 text-xs text-stone-400">Log the feeling, not the performance.</p>
+          {latestEntry && cardState !== 'form' && (
+            <p className="text-xs text-stone-400 mt-0.5">
+              Last: {formatMoodTime(latestEntry)} · {getMoodMeta(latestEntry.score).label.toLowerCase()}
+            </p>
+          )}
         </div>
-        <ModeToggle mode={mode} onChange={setMode} />
-      </div>
-
-      <div className="px-4 py-5 mt-5 border rounded-2xl border-stone-100 bg-stone-50">
-        <div
-          className="flex items-center justify-center w-20 h-20 mx-auto mb-5 border rounded-full border-stone-200"
-          style={{
-            background: `radial-gradient(circle at 50% 35%, ${selectedMeta.color}22, #FFFFFF 68%)`,
-            boxShadow: `0 0 0 10px ${selectedMeta.color}10`,
-          }}
-        >
-          <span className="text-2xl font-semibold text-stone-900">{score}</span>
-        </div>
-
-        <div className="flex items-start justify-between gap-2">
-          {[0, 1, 2, 3, 4, 5].map(value => (
-            <ScoreButton
-              key={value}
-              score={value as MoodScore}
-              selected={score === value}
-              onSelect={setScore}
-            />
-          ))}
-        </div>
-
-        <p className="mt-4 text-xs text-center" style={{ color: selectedMeta.color }}>
-          {selectedMeta.hint}
-        </p>
-      </div>
-
-      <div className="grid gap-3 mt-4 md:grid-cols-2">
-        {mode === 'now' ? (
-          null
-        ) : (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-stone-400">Start</span>
-              <select
-                value={startHour}
-                onChange={event => setStartHour(event.target.value)}
-                className="h-11 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-700 outline-none focus:border-[#EA580C]"
-              >
-                {HOUR_OPTIONS.map(option => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-stone-400">End</span>
-              <select
-                value={endHour}
-                onChange={event => setEndHour(event.target.value)}
-                className="h-11 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-700 outline-none focus:border-[#EA580C]"
-              >
-                {HOUR_OPTIONS.map(option => (
-                  <option key={option} value={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-          </>
+        {cardState !== 'form' && (
+          <Button size="sm" onClick={() => setCardState('form')}>
+            Check in
+          </Button>
         )}
       </div>
 
-      <div className="mt-3">
-        <span className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-stone-400">What is shaping it?</span>
-        <div className="flex flex-wrap gap-2">
-          {MOOD_FACTOR_OPTIONS.map(option => {
-            const selected = factors.includes(option.value);
-            return (
-              <button
-                key={option.value}
-                onClick={() => toggleFactor(option.value)}
-                className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
-                  selected
-                    ? 'border-orange-200 bg-orange-50 text-[#EA580C]'
-                    : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* ── Body ────────────────────────────────────────────────────── */}
+      <AnimatePresence mode="wait">
 
-      <label className="block mt-3">
-        <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-stone-400">Comment</span>
-        <textarea
-          value={note}
-          onChange={event => setNote(event.target.value)}
-          placeholder="Optional. A sentence is enough."
-          rows={3}
-          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-700 outline-none focus:border-[#EA580C]"
-        />
-      </label>
+        {/* Idle / done — Lottie animation */}
+        {cardState !== 'form' && (
+          <motion.div
+            key="anim"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="w-full"
+          >
+            <Player
+              ref={playerRef}
+              src={LOTTIE_URL}
+              style={{ width: '70%', height: '140px' }}
+              autoplay={true}
+              loop={animPlaying}
+              keepLastFrame
+              onEvent={event => { if (event === 'load') handlePlayerReady(); }}
+            />
+          </motion.div>
+        )}
 
-      <div className="flex items-center justify-between gap-3 mt-4">
-        <div className="min-w-0">
-          {latestEntry ? (
-            <p className="text-xs truncate text-stone-400">
-              Latest: {formatMoodTime(latestEntry)} · {getMoodMeta(latestEntry.score).label.toLowerCase()}
+        {/* Form */}
+        {cardState === 'form' && (
+          <motion.div
+            key="form"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.25 }}
+            className="px-5 pb-5 space-y-4"
+          >
+            {/* Score row */}
+            <div className="flex items-start justify-between gap-1 pt-1">
+              {[0, 1, 2, 3, 4, 5].map(v => (
+                <ScoreButton key={v} score={v as MoodScore} selected={score === v} onSelect={setScore} />
+              ))}
+            </div>
+
+            <p className="text-xs text-center" style={{ color: selectedMeta.color }}>
+              {selectedMeta.hint}
             </p>
-          ) : (
-            <p className="text-xs text-stone-400">No check-ins yet.</p>
-          )}
-        </div>
-        <Button size="sm" onClick={handleSave}>Save check-in</Button>
-      </div>
+
+            {/* Mode toggle */}
+            <div className="inline-flex items-center rounded-full bg-stone-100 p-0.5">
+              {(['now', 'range'] as MoodCaptureMode[]).map(m => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  className={`px-3 py-1 text-[11px] font-medium rounded-full transition-colors ${
+                    mode === m ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'
+                  }`}
+                >
+                  {m === 'now' ? 'Now' : 'Window'}
+                </button>
+              ))}
+            </div>
+
+            {/* Time range */}
+            {mode === 'range' && (
+              <div className="grid grid-cols-2 gap-3">
+                {[['Start', startHour, setStartHour], ['End', endHour, setEndHour]].map(([label, val, setter]) => (
+                  <label key={label as string} className="block">
+                    <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-stone-400">{label as string}</span>
+                    <select
+                      value={val as string}
+                      onChange={e => (setter as (v: string) => void)(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-700 outline-none focus:border-[#EA580C]"
+                    >
+                      {HOUR_OPTIONS.map(o => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            {/* Factors */}
+            <div>
+              <span className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-stone-400">What's shaping it?</span>
+              <div className="flex flex-wrap gap-1.5">
+                {MOOD_FACTOR_OPTIONS.map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => toggleFactor(opt.value)}
+                    className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                      factors.includes(opt.value)
+                        ? 'border-orange-200 bg-orange-50 text-[#EA580C]'
+                        : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Note */}
+            <textarea
+              value={note}
+              onChange={e => setNote(e.target.value)}
+              placeholder="Optional note. A sentence is enough."
+              rows={2}
+              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-700 outline-none focus:border-[#EA580C] resize-none"
+            />
+
+            {/* Actions */}
+            <div className="flex gap-2">
+              <Button size="sm" onClick={handleSave} className="flex-1">Save check-in</Button>
+              <Button size="sm" variant="ghost" onClick={() => setCardState('idle')}>Cancel</Button>
+            </div>
+          </motion.div>
+        )}
+
+      </AnimatePresence>
     </div>
   );
 }

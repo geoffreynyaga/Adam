@@ -138,6 +138,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 
 ## Claude Code Rules (enforced in all sessions)
 
+- **Always use `pnpm`** for the UI — never `npm` or `yarn`.
 - **Never run `makemigrations` or `migrate`** without explicit user approval. After model changes, state what migration command is needed and wait for the user to say yes.
 - **Never run destructive shell commands** (`DROP`, `rm -rf`, `flush`, `reset --hard`, etc.) without explicit user approval.
 - **Never push to git remote** without explicit user instruction.
