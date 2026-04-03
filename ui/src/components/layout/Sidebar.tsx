@@ -84,6 +84,20 @@ const nav = [
     ),
   },
   {
+    to: '/ui/singularity',
+    label: 'Singularity',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="3" />
+        <circle cx="12" cy="12" r="8" strokeDasharray="2 3" />
+        <line x1="12" y1="2" x2="12" y2="4" />
+        <line x1="12" y1="20" x2="12" y2="22" />
+        <line x1="2" y1="12" x2="4" y2="12" />
+        <line x1="20" y1="12" x2="22" y2="12" />
+      </svg>
+    ),
+  },
+  {
     to: '/ui/settings/',
     label: 'Settings',
     icon: (
@@ -101,14 +115,14 @@ interface SidebarProps {
 
 export function Sidebar({ onClose }: SidebarProps) {
   return (
-    <aside className="w-56 flex-shrink-0 bg-white border-r border-stone-200 flex flex-col h-full">
+    <aside className="flex flex-col flex-shrink-0 w-56 h-full bg-white border-r border-stone-200">
       {/* Logo + close button (mobile) */}
-      <div className="px-5 py-5 border-b border-stone-100 flex items-center justify-between">
-        <span className="font-display font-bold text-xl text-stone-900 tracking-tight">ADAM</span>
+      <div className="flex items-center justify-between px-5 py-5 border-b border-stone-100">
+        <span className="text-xl font-bold tracking-tight font-display text-stone-900">ADAM</span>
         {onClose && (
           <button
             onClick={onClose}
-            className="md:hidden text-stone-400 hover:text-stone-700 transition-colors p-1 -mr-1"
+            className="p-1 -mr-1 transition-colors md:hidden text-stone-400 hover:text-stone-700"
             aria-label="Close menu"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -119,7 +133,7 @@ export function Sidebar({ onClose }: SidebarProps) {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 overflow-y-auto py-3 px-2">
+      <nav className="flex-1 px-2 py-3 overflow-y-auto">
         {nav.map(({ to, end, label, icon }) => (
           <NavLink
             key={to}
@@ -146,14 +160,14 @@ export function Sidebar({ onClose }: SidebarProps) {
         <div className="flex items-center gap-3 mb-3">
           <Avatar initials={DUMMY_USER.initials} size="sm" />
           <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-stone-800 truncate">{DUMMY_USER.firstName}</p>
+            <p className="text-xs font-medium truncate text-stone-800">{DUMMY_USER.firstName}</p>
             <p className="text-xs text-stone-400">Lvl {DUMMY_USER.level}</p>
           </div>
           <LevelBadge level={DUMMY_USER.level} className="w-6 h-6 text-[10px]" />
         </div>
         <button
           onClick={signOut}
-          className="w-full flex items-center gap-2 px-3 py-2 rounded-md text-xs text-stone-400 hover:text-stone-700 hover:bg-stone-50 transition-colors"
+          className="flex items-center w-full gap-2 px-3 py-2 text-xs transition-colors rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-50"
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>

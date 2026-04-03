@@ -1,11 +1,13 @@
-import { PageWrapper } from '@/components/layout/PageWrapper';
-import { StatCard } from '@/components/ui/StatCard';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { XPBar } from './XPBar';
-import { DualJobTable } from './DualJobTable';
-import { ChartPlaceholder } from './ChartPlaceholder';
+import { DUMMY_ACHIEVEMENTS, DUMMY_USER, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
+
 import { AchievementsGrid } from './AchievementsGrid';
-import { DUMMY_USER, DUMMY_WEEKLY_METRICS, DUMMY_ACHIEVEMENTS } from '@/data/dummy';
+import { ChartPlaceholder } from './ChartPlaceholder';
+import { DualJobTable } from './DualJobTable';
+import { MoodPatternCard } from '@/components/mood/MoodPatternCard';
+import { PageWrapper } from '@/components/layout/PageWrapper';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { StatCard } from '@/components/ui/StatCard';
+import { XPBar } from './XPBar';
 import { formatMinutes } from '@/lib/utils';
 
 export function Metrics() {
@@ -28,8 +30,8 @@ export function Metrics() {
             <ChartPlaceholder label="Focus time chart (coming soon)" />
           </div>
           <div>
-            <SectionHeader title="Task completion trend" />
-            <ChartPlaceholder label="Completion trend chart (coming soon)" />
+            <SectionHeader title="Mood / energy pattern" />
+            <MoodPatternCard />
           </div>
         </div>
 

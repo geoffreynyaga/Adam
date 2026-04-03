@@ -1,6 +1,7 @@
 import { DUMMY_AI_SUGGESTION, DUMMY_NOW_TASK, DUMMY_TOP3, DUMMY_USER, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
 
 import { CalendarPreview } from './CalendarPreview';
+import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
 import { NowCard } from '@/components/tasks/NowCard';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PeopleToPing } from './PeopleToPing';
@@ -56,6 +57,7 @@ export function WarRoom() {
 
         {/* ── Right column ─────────────────────────────── */}
         <div className="space-y-5">
+          <MoodCheckInCard />
           <PeopleToPing />
           <CalendarPreview />
 

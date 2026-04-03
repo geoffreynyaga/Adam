@@ -1,7 +1,20 @@
 import type {
-  Task, SubTask, StaleItem, Contact, CalendarEvent, ChatMessageType,
-  Note, Achievement, WeeklyMetrics, DualJobRow, FocusSession,
-  UserProfile, JobContextSetting, Integration, TaskSource,
+  Achievement,
+  CalendarEvent,
+  ChatMessageType,
+  Contact,
+  DualJobRow,
+  FocusSession,
+  Integration,
+  JobContextSetting,
+  MoodEntry,
+  Note,
+  StaleItem,
+  SubTask,
+  Task,
+  TaskSource,
+  UserProfile,
+  WeeklyMetrics,
 } from '../types';
 
 // ─── User ─────────────────────────────────────────────────────────────────────
@@ -507,6 +520,60 @@ export const DUMMY_FOCUS_SESSION: FocusSession = {
   damageDealt: 60,
   status: 'completed',
 };
+
+// ─── Mood ─────────────────────────────────────────────────────────────────────
+
+export const DUMMY_MOOD_ENTRIES: MoodEntry[] = [
+  {
+    id: 'm1',
+    score: 2,
+    note: 'Heavy start. Needed smaller tasks before meetings.',
+    factors: ['lack_of_sleep', 'anxious'],
+    loggedAt: '2026-04-02T07:20:00Z',
+    mode: 'now',
+    periodLabel: 'Early morning',
+  },
+  {
+    id: 'm2',
+    score: 4,
+    note: 'Clearer after the standup and a short walk.',
+    factors: ['grounded', 'clear'],
+    loggedAt: '2026-04-01T11:45:00Z',
+    mode: 'range',
+    periodLabel: '10:00–12:00',
+    startHour: '10:00',
+    endHour: '12:00',
+  },
+  {
+    id: 'm3',
+    score: 3,
+    note: 'Normal energy. Good enough for admin and replies.',
+    factors: ['restless'],
+    loggedAt: '2026-03-31T15:10:00Z',
+    mode: 'now',
+    periodLabel: 'Afternoon',
+  },
+  {
+    id: 'm4',
+    score: 5,
+    note: 'Deep focus window. Hard problems felt lighter.',
+    factors: ['grounded', 'clear'],
+    loggedAt: '2026-03-30T09:00:00Z',
+    mode: 'range',
+    periodLabel: '08:00–10:00',
+    startHour: '08:00',
+    endHour: '10:00',
+  },
+  {
+    id: 'm5',
+    score: 1,
+    note: 'Too many tabs open mentally. Needed to reduce the day.',
+    factors: ['burnout', 'overstimulated', 'imbalance'],
+    loggedAt: '2026-03-29T20:30:00Z',
+    mode: 'now',
+    periodLabel: 'Evening',
+  },
+];
 
 // ─── AI suggestion ────────────────────────────────────────────────────────────
 

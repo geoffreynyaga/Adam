@@ -3,7 +3,19 @@
 export type JobContext = 'canonical' | 'precision_drones' | 'personal';
 export type TaskStatus = 'active' | 'completed' | 'snoozed' | 'stale';
 export type VillainLevel = 'normal' | 'boss';
-export type MoodScore = 1 | 2 | 3 | 4 | 5;
+export type MoodScore = 0 | 1 | 2 | 3 | 4 | 5;
+export type MoodCaptureMode = 'now' | 'range';
+export type MoodFactor =
+  | 'burnout'
+  | 'imbalance'
+  | 'crash_out'
+  | 'lack_of_sleep'
+  | 'anxious'
+  | 'restless'
+  | 'overstimulated'
+  | 'lonely'
+  | 'clear'
+  | 'grounded';
 export type DistractionType = 'youtube' | 'phone_call' | 'social_media' | 'procrastination' | 'other';
 export type FocusStep = 'select' | 'active' | 'complete';
 export type ChatRole = 'user' | 'ai';
@@ -120,10 +132,16 @@ export interface FocusSession {
 
 // ─── Mood ─────────────────────────────────────────────────────────────────────
 
-export interface MoodLog {
+export interface MoodEntry {
   id: string;
   score: MoodScore;
+  note?: string;
+  factors: MoodFactor[];
   loggedAt: string;
+  mode: MoodCaptureMode;
+  periodLabel: string;
+  startHour?: string;
+  endHour?: string;
 }
 
 // ─── Gamification ─────────────────────────────────────────────────────────────

@@ -29,8 +29,15 @@ Each column header uses the muted job-context color.
 ### Charts Section
 
 - Task completion trend (last 30 days) — line chart, color-coded by job context
-- Mood/energy pattern — sparkline chart correlating mood (1-5) with task completion rate
+- Mood/energy pattern — sparkline or calm bar chart correlating mood (0-5) with task completion rate
 - Response time trend — how fast you're responding to people and PRs over time
+
+Mood entries support:
+- score from 0-5
+- optional free-text comment
+- either a named part of day or a start/end time window
+
+This keeps the signal useful for correlation without turning check-ins into a heavy journaling task.
 
 ---
 

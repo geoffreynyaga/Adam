@@ -9,12 +9,13 @@ All screen specs using the minimal design language. See `ui/design-language.md` 
 The morning command center.
 
 **Layout (top to bottom):**
-- **Header bar:** "Good morning, Geoff" + current date. Mood check-in button (tap to log 1-5). Current level badge.
+- **Header bar:** "Good morning, Geoff" + current date. Current level badge. Mood remains on the home surface instead of becoming another destination.
 - **The Now Card:** Large white card with 4px left border in job color. Task title (large, `#111827`, semibold), job-context label (small, gray), thin progress bar, "Attack this villain" / "Start Focus" button (full-width, dark background). If it's The Boss: bold text + small red dot.
 - **Top 3 Priorities:** Three smaller cards. Each: 4px left job border, title, thin progress bar, deadline ("2 days left" in amber if near, "Overdue" in red if past).
 - **Stale Items:** Collapsible section. Header in amber: "3 items need attention." Each row: item title, days since last touch, "Reschedule" / "Archive" tappable actions.
 - **People to Ping:** Horizontal scrollable row of initials avatars. Small amber dot on anyone with an overdue follow-up.
 - **Calendar Preview:** Compact horizontal timeline bar. Events as labeled blocks, color-bordered by job context.
+- **Mood check-in:** Calm right-rail card near the top. Score 0-5, optional comment, and either a time-of-day label or a start/end window. It should feel reflective, not clinical.
 - **AI Suggestion:** Subtle card at bottom. Indigo left border (`#4F46E5`), coach-tone text. Max 2 sentences.
 
 **FAB:** Chat bubble, bottom-right, always visible.
@@ -125,6 +126,8 @@ Right panel (2/3) — The Editor:
 **Dual-Job Balance Table:** See `features/metrics-gamification.md`.
 
 **Charts:** Completion trend, mood/energy pattern, response time trend.
+
+**Mood placement:** Mood does not get its own left-sidebar entry by default. Capture belongs in War Room because it is part of the regulation ritual. Review belongs in Metrics because that is where patterns and correlations become useful.
 
 **Achievements grid:** Earned = full color; unearned = dim outline with "?".
 

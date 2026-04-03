@@ -1,14 +1,15 @@
-import { Route, Routes, Navigate } from 'react-router-dom';
-import { useAuth } from '@/context/AuthContext';
-import { AppLayout } from '@/components/layout/AppLayout';
+import { Navigate, Route, Routes } from 'react-router-dom';
 
-import { WarRoom } from '@/pages/WarRoom';
-import { Tasks } from '@/pages/Tasks';
+import { AppLayout } from '@/components/layout/AppLayout';
 import { Focus } from '@/pages/Focus';
-import { People } from '@/pages/People';
 import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
+import { People } from '@/pages/People';
 import { Settings } from '@/pages/Settings';
+import { Singularity } from '@/pages/Singularity';
+import { Tasks } from '@/pages/Tasks';
+import { WarRoom } from '@/pages/WarRoom';
+import { useAuth } from '@/context/AuthContext';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuth();
@@ -38,7 +39,10 @@ function RoutesApp() {
         <Route path="metrics/" element={<Metrics />} />
         <Route path="notes/" element={<Notes />} />
         <Route path="settings/" element={<Settings />} />
+      <Route path="singularity/" element={<Singularity />} />
       </Route>
+
+
       <Route path="*" element={<Navigate to="/ui" replace />} />
     </Routes>
   );
