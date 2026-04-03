@@ -136,6 +136,13 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 4. **Max 1 retry** on failed tool call validation, then stop and flag
 5. **media/ is the agent filesystem** — skills, profiles, summaries, notes live here as markdown
 
+## Claude Code Rules (enforced in all sessions)
+
+- **Never run `makemigrations` or `migrate`** without explicit user approval. After model changes, state what migration command is needed and wait for the user to say yes.
+- **Never run destructive shell commands** (`DROP`, `rm -rf`, `flush`, `reset --hard`, etc.) without explicit user approval.
+- **Never push to git remote** without explicit user instruction.
+- **Never auto-commit** — only commit when the user explicitly asks.
+
 ## Dummy / Placeholder Data Rules
 
 - **Never use real identifying names** in dummy data, fixtures, or example content. This includes: employer names (Canonical, Precision Drones Kenya), partner org names (HHLA Sky, Good Drone Co.), regulatory body names (KCAA), product names (Multipass), and real people's names (Geoff Nyaga).
