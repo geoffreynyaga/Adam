@@ -6,7 +6,8 @@ from people.models import Contact, Interaction, Organisation
 class OrganisationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organisation
-        fields = ['id', 'name', 'colour', 'job_context']
+        fields = ['id', 'name', 'colour', 'job_context', 'created_by']
+        read_only_fields = ['id', 'created_by']
 
 
 class ContactSerializer(serializers.ModelSerializer):
@@ -30,9 +31,10 @@ class ContactSerializer(serializers.ModelSerializer):
             'relationship_strength',
             'last_contacted_at',
             'is_active',
+            'created_by',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'created_by', 'created_at']
 
 
 class FollowUpInteractionSerializer(serializers.ModelSerializer):
@@ -51,4 +53,6 @@ class FollowUpInteractionSerializer(serializers.ModelSerializer):
             'summary',
             'occurred_at',
             'follow_up_at',
+            'created_by',
         ]
+        read_only_fields = ['id', 'created_by']

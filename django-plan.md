@@ -26,6 +26,9 @@ This plan intentionally does not copy the frontend dummy data shape. The backend
 
 #### people
 
+- `Organisation`:
+  - `created_by` — FK to AUTH_USER_MODEL (null=True) — set from request.user in perform_create
+
 - `Contact`:
   - full name
   - optional handle
@@ -35,6 +38,7 @@ This plan intentionally does not copy the frontend dummy data shape. The backend
   - last contact timestamp
   - notes ??? maybe not, since we have a notes app coming
   - active flag (for soft deletion?)
+  - `created_by` — FK to AUTH_USER_MODEL (null=True) — set from request.user in perform_create
 
 - `Interaction`:
 """
@@ -61,6 +65,7 @@ This model supports features like:
   - follow_up_required
   - follow_up_at
   - optional job context
+  - `created_by` — FK to AUTH_USER_MODEL (null=True) — set from request.user in perform_create
 
 
 contact: ForeignKey because many interactions belong to one contact.
@@ -89,15 +94,40 @@ job_context: CharField with choices because it should stay within your fixed thr
 
 ### Next Planned Slice
 
-Implement `tasks` and `focus` with:
+#### tasks
 
-- `Project`
-- `Task`
-- `TaskDependency`
-- `TaskParticipant`
-- `FocusSession`
+- `Project` (serves as epic):
+  - `title` — CharField
+  - `description` — TextField(blank=True)
+  - `job_context` — CharField(choices) from core taxonomy
+  - `status` — CharField(choices: active, completed, archived) default active
+  - `start_date` — DateField(null=True, blank=True)
+  - `deadline` — DateTimeField(null=True, blank=True)
+  - `created_by` - FK to user model
+  - `created_at` — auto
+  - `updated_at` — auto
 
-Use `Task.project = ForeignKey(Project, ...)`, not many-to-many, and use a dedicated dependency model instead of `is_blocked_by` fields.
+- `Task`:
+  - `project` — ForeignKey(Project, null=True, blank=True, on_delete=SET_NULL) — standalone tasks allowed
+  - `title` — CharField
+  - `priority` — PositiveSmallIntegerField(choices 1–5)
+  - `collaborators` — ManyToManyField(people.Contact, blank=True)
+  - `source` — InteractionType from people.models CharField(choices: github, gmail, meet, mattermost, calendar, manual) default manual
+  - `villain_level` — CharField(choices: minion, elite, boss) default minion
+  - `deadline` — DateTimeField(null=True, blank=True)
+  - `tags` — JSONField(default=list) — flat string list, no separate Tag model yet
+  - `estimated_minutes` — PositiveIntegerField(default=0)
+  - `actual_minutes` — PositiveIntegerField(null=True, blank=True) calculated later
+  - `status` — CharField(choices: active, completed, snoozed, stale) default active
+  - `created_at` — auto
+  - `completed_at` — DateTimeField(null=True, blank=True)
+  - `created_by` - FK to user model
+
+Notes:
+- `Task.project` is FK not M2M; a task belongs to at most one project.
+- No separate Tag model until there is a clear cross-entity tagging need.
+- `TaskDependency` and `TaskParticipant` dropped from this slice — no UI requires them yet.
+- `FocusSession` deferred to its own slice after tasks are stable.
 
 ### Status
 

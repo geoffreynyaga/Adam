@@ -18,11 +18,17 @@ class ContactListCreateView(generics.ListCreateAPIView):
             .order_by('full_name')
         )
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
 
 class OrganisationListCreateView(generics.ListCreateAPIView):
     serializer_class = OrganisationSerializer
     permission_classes = [IsAuthenticated]
     queryset = Organisation.objects.all().order_by('name')
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
 
 
 class FollowUpListView(generics.ListAPIView):
