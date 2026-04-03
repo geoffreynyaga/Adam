@@ -1,7 +1,9 @@
+import math
 import uuid
 
 from django.db import models
 from django.utils.text import slugify
+from django.utils import timezone
 
 from core.choices import JobContextChoices
 
@@ -41,6 +43,11 @@ class Organisation(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
 
     name = models.CharField(max_length=200, unique=True)
+    colour = models.CharField(
+        max_length=7,
+        default='#6B7280',
+        help_text='Hex colour code (e.g. #6B7280) used as the org accent in the UI.',
+    )
     job_context = models.CharField(
         max_length=32,
         choices=JobContextChoices.choices,
@@ -83,7 +90,8 @@ class Contact(models.Model):
         related_name='contacts',
     )
 
-    # Relationship health: 0–100, auto-updated by interaction signals.
+    # 0–100 score derived from interaction history via _compute_strength().
+    # Recomputed automatically on every Interaction.save(). Do not set manually.
     relationship_strength = models.PositiveSmallIntegerField(default=0)
 
     last_contacted_at = models.DateTimeField(null=True, blank=True)
@@ -107,6 +115,62 @@ class Contact(models.Model):
 
     def __str__(self) -> str:
         return self.full_name
+
+
+def _compute_strength(contact_pk) -> int:
+    """
+    Derive a 0–100 relationship-strength score from the full interaction history.
+
+    Formula
+    -------
+    score = clamp(Σ weight_i × decay_i, 0, 100)
+
+    For each interaction i:
+        weight_i  — sentiment contribution:
+                      positive  → +10
+                      neutral   →  +3
+                      negative  →  -5
+                      no_reply  →  -2   (outreach with no response; mild drag)
+
+        decay_i   — exponential recency decay:
+                      decay_i = e^(−days_since_i / HALF_LIFE)
+                      HALF_LIFE = 30 days  →  an interaction loses half its weight
+                      every 30 days, reaching ~10 % at 100 days.
+
+    Rationale
+    ---------
+    • A recent positive meeting counts ~10 pts; the same meeting 30 days ago
+      counts ~5 pts; at 90 days it contributes ~1 pt.
+    • Relationships naturally decay toward 0 if there are no new interactions —
+      no manual "reset" needed.
+    • Negative interactions and ghosted outreach actively drag the score down,
+      but their damage also fades over time.
+    • The raw sum is clamped to [0, 100] so the field stays a clean percentage.
+    """
+    HALF_LIFE = 30.0
+    WEIGHTS = {
+        Sentiment.POSITIVE: 10,
+        Sentiment.NEUTRAL: 3,
+        Sentiment.NEGATIVE: -5,
+        InteractionType.NO_REPLY: -2,
+    }
+
+    now = timezone.now()
+    interactions = Interaction.objects.filter(contact_id=contact_pk).values(
+        'sentiment', 'interaction_type', 'occurred_at'
+    )
+
+    total = 0.0
+    for ix in interactions:
+        days = max((now - ix['occurred_at']).total_seconds() / 86400, 0)
+        decay = math.exp(-days / HALF_LIFE)
+        if ix['interaction_type'] == InteractionType.NO_REPLY:
+            weight = WEIGHTS[InteractionType.NO_REPLY]
+        else:
+            weight = WEIGHTS.get(ix['sentiment'], 0)
+        total += weight * decay
+
+    return max(0, min(100, round(total)))
 
 
 class Interaction(models.Model):
@@ -154,6 +218,26 @@ class Interaction(models.Model):
             models.Index(fields=['contact', 'occurred_at']),
             models.Index(fields=['follow_up_required', 'follow_up_at']),
         ]
+
+    def save(self, *args, **kwargs) -> None:
+        super().save(*args, **kwargs)
+        contact = self.contact
+
+        # Keep last_contacted_at in sync — only advance, never overwrite with older date.
+        if contact.last_contacted_at is None or self.occurred_at > contact.last_contacted_at:
+            Contact.objects.filter(pk=contact.pk).update(last_contacted_at=self.occurred_at)
+
+        # Recompute relationship_strength from all interactions for this contact.
+        Contact.objects.filter(pk=contact.pk).update(
+            relationship_strength=_compute_strength(contact.pk),
+        )
+
+    @staticmethod
+    def compute_strength(contact_pk) -> int:
+        """Public entry point — recompute and persist the score from outside a save() call."""
+        score = _compute_strength(contact_pk)
+        Contact.objects.filter(pk=contact_pk).update(relationship_strength=score)
+        return score
 
     def __str__(self) -> str:
         type_label = InteractionType(self.interaction_type).label if self.interaction_type else self.interaction_type

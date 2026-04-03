@@ -1,15 +1,27 @@
 import React from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/context/AuthContext';
 import RoutesApp from './routes';
 
 const isAuthenticated: boolean =
   (window.djangoAuthenticated || 'false') === 'true';
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 2, // 2 min before background refetch
+      retry: 1,
+    },
+  },
+});
+
 function App() {
   return (
-    <AuthContext.Provider value={isAuthenticated}>
-      <RoutesApp />
-    </AuthContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider value={isAuthenticated}>
+        <RoutesApp />
+      </AuthContext.Provider>
+    </QueryClientProvider>
   );
 }
 

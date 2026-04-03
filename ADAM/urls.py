@@ -18,7 +18,8 @@ urlpatterns = [
     path('accounts/', include('accounts.urls', namespace='accounts')),
     path('accounts/', include('social_django.urls', namespace='social')),
     path('api/accounts/', include('accounts.api.urls')),
-    path('api/notes/', include('ui.api.urls')),
+    path('api/people/', include('people.api.urls')),
+
     path('', landing_view, name='landing'),
     re_path(r"ui/.*", react_view, name="react"),
 ]

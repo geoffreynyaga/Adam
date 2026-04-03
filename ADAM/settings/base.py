@@ -47,6 +47,7 @@ THIRD_PARTY_APPS = [
     'rest_framework.authtoken',
     'social_django',
     'phonenumber_field',
+    'corsheaders',
 ]
 
 OUR_APPS = [
@@ -60,6 +61,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',

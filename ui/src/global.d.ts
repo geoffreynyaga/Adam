@@ -6,3 +6,5 @@ declare global {
     djangoAuthenticated: string;
   }
 }
+
+declare module 'react-cookies';

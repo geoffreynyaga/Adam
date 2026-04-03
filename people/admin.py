@@ -1,4 +1,6 @@
+from django import forms
 from django.contrib import admin
+from django.utils.html import format_html
 
 from .models import Contact, Interaction, Organisation
 
@@ -10,11 +12,30 @@ class InteractionInline(admin.TabularInline):
     ordering = ('-occurred_at',)
 
 
+class OrganisationForm(forms.ModelForm):
+    colour = forms.CharField(
+        widget=forms.TextInput(attrs={'type': 'color', 'style': 'width:60px;height:36px;padding:2px;cursor:pointer;'}),
+    )
+
+    class Meta:
+        model = Organisation
+        fields = '__all__'
+
+
 @admin.register(Organisation)
 class OrganisationAdmin(admin.ModelAdmin):
-    list_display = ('name', 'job_context')
+    form = OrganisationForm
+    list_display = ('name', 'colour_swatch', 'job_context')
     list_filter = ('job_context',)
     search_fields = ('name',)
+
+    @admin.display(description='Colour')
+    def colour_swatch(self, obj):
+        return format_html(
+            '<span style="display:inline-block;width:16px;height:16px;border-radius:3px;'
+            'background:{};border:1px solid #ccc;vertical-align:middle;"></span>&nbsp;{}',
+            obj.colour, obj.colour,
+        )
 
 
 @admin.register(Contact)
