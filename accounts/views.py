@@ -26,6 +26,7 @@ class RegisterView(View):
 class EmailLoginView(LoginView):
     authentication_form = EmailLoginForm
     template_name = 'accounts/login.html'
+    redirect_authenticated_user = True
 
 
 class LogoutView(View):
