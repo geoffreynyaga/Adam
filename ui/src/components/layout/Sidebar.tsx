@@ -1,8 +1,8 @@
-import { Avatar } from '@/components/ui/Avatar';
-import { DUMMY_USER } from '@/data/dummy';
 import { LevelBadge } from '@/components/ui/LevelBadge';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { useQuery } from '@tanstack/react-query';
+import { getMe } from '@/api/accounts.api';
 
 function getCsrfToken(): string {
   const match = document.cookie.match(/csrftoken=([^;]+)/);
@@ -114,6 +114,8 @@ interface SidebarProps {
 }
 
 export function Sidebar({ onClose }: SidebarProps) {
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity });
+
   return (
     <aside className="flex flex-col flex-shrink-0 w-56 h-full bg-white border-r border-stone-200">
       {/* Logo + close button (mobile) */}
@@ -158,12 +160,17 @@ export function Sidebar({ onClose }: SidebarProps) {
       {/* User + sign out */}
       <div className="px-4 py-4 border-t border-stone-100">
         <div className="flex items-center gap-3 mb-3">
-          <Avatar initials={DUMMY_USER.initials} size="sm" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium truncate text-stone-800">{DUMMY_USER.firstName}</p>
-            <p className="text-xs text-stone-400">Lvl {DUMMY_USER.level}</p>
+          <div className="flex items-center justify-center w-7 h-7 rounded-full bg-stone-100 flex-shrink-0">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-stone-400">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
           </div>
-          <LevelBadge level={DUMMY_USER.level} className="w-6 h-6 text-[10px]" />
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-medium truncate text-stone-800">
+              {me?.first_name || '…'}
+            </p>
+          </div>
         </div>
         <button
           onClick={signOut}
