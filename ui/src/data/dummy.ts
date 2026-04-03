@@ -149,9 +149,24 @@ export const DUMMY_TASKS: Task[] = [
     progress: 0,
     createdAt: '2026-04-01T07:00:00Z',
   },
-  // STALE items
+  // NORMAL — next week
   {
     id: 't7',
+    title: 'Review open pull requests backlog',
+    priority: 2,
+    jobContext: 'canonical',
+    source: 'github' as TaskSource,
+    deadline: '2026-04-10T17:00:00Z',
+    tags: ['review', 'docs'],
+    villainLevel: 'normal',
+    estimatedMinutes: 30,
+    status: 'active',
+    progress: 0,
+    createdAt: '2026-04-02T08:00:00Z',
+  },
+  // STALE items
+  {
+    id: 't9',
     title: 'Call family — overdue catch-up',
     priority: 3,
     jobContext: 'personal',
@@ -163,7 +178,7 @@ export const DUMMY_TASKS: Task[] = [
     createdAt: '2026-03-25T08:00:00Z',
   },
   {
-    id: 't8',
+    id: 't10',
     title: 'Close stale issue on documentation repo',
     priority: 2,
     jobContext: 'canonical',
@@ -175,7 +190,7 @@ export const DUMMY_TASKS: Task[] = [
     createdAt: '2026-03-24T09:00:00Z',
   },
   {
-    id: 't9',
+    id: 't11',
     title: 'Approve operational survey flight plan',
     priority: 5,
     jobContext: 'precision_drones',
@@ -188,7 +203,7 @@ export const DUMMY_TASKS: Task[] = [
   },
   // COMPLETED
   {
-    id: 't10',
+    id: 't12',
     title: 'Update sprint planning board for Q1 docs',
     priority: 2,
     jobContext: 'canonical',
@@ -205,12 +220,13 @@ export const DUMMY_TASKS: Task[] = [
 
 export const DUMMY_NOW_TASK: Task = DUMMY_TASKS[0];
 export const DUMMY_TOP3: Task[] = DUMMY_TASKS.slice(1, 5);
+export const DUMMY_UP_NEXT: Task[] = DUMMY_TASKS.filter(t => t.status === 'active').slice(1, 7);
 export const DUMMY_ACTIVE_TASKS: Task[] = DUMMY_TASKS.filter(t => t.status === 'active');
 
 export const DUMMY_STALE_ITEMS: StaleItem[] = [
-  { taskId: 't7', title: 'Call family — overdue catch-up', daysSinceTouch: 7, jobContext: 'personal' },
-  { taskId: 't8', title: 'Close stale issue on documentation repo', daysSinceTouch: 8, jobContext: 'canonical' },
-  { taskId: 't9', title: 'Approve operational survey flight plan', daysSinceTouch: 6, jobContext: 'precision_drones' },
+  { taskId: 't9',  title: 'Call family — overdue catch-up', daysSinceTouch: 7, jobContext: 'personal' },
+  { taskId: 't10', title: 'Close stale issue on documentation repo', daysSinceTouch: 8, jobContext: 'canonical' },
+  { taskId: 't11', title: 'Approve operational survey flight plan', daysSinceTouch: 6, jobContext: 'precision_drones' },
 ];
 
 // ─── Contacts ─────────────────────────────────────────────────────────────────

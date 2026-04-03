@@ -91,66 +91,90 @@ function SubTaskRow({ subtask }: { subtask: SubTask }) {
 
 interface UrgentTaskCardProps {
   task: Task;
+  size?: 'normal' | 'large';
+  rotation?: string;
+  isHero?: boolean;
   onClick?: () => void;
 }
 
-export function UrgentTaskCard({ task, onClick }: UrgentTaskCardProps) {
-  const urgency = getUrgencyLevel(task.deadline);
-  const meta    = getMeta(urgency, task.deadline);
-  const isBoss  = task.villainLevel === 'boss';
+export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false, onClick }: UrgentTaskCardProps) {
+  const urgency    = getUrgencyLevel(task.deadline);
+  const meta       = getMeta(urgency, task.deadline);
+  const isBoss     = task.villainLevel === 'boss';
+  const isCritical = urgency === 'critical';
+  const isLarge    = size === 'large';
 
   const currentSubtask = task.subtasks?.find(
     s => s.id === task.currentSubtaskId && s.status === 'active'
   );
 
+  const tilt = rotation ?? (isLarge ? '-rotate-1' : 'rotate-1');
+
   return (
     <div
       onClick={onClick}
-      className="relative bg-white rounded-lg border border-stone-200 cursor-pointer hover:shadow-sm transition-shadow flex items-stretch"
+      style={{ fontFamily: 'Inter, ui-sans-serif' }}
+      className={cn(
+        'relative rounded-2xl border cursor-pointer transition-all duration-300 group',
+        'hover:rotate-0 hover:-translate-y-1 hover:shadow-md',
+        tilt,
+        isCritical
+          ? 'bg-[#111827] border-transparent shadow-md'
+          : isHero
+            ? 'bg-slate-100 border-slate-300 shadow-sm'
+            : 'bg-white border-stone-200 shadow-sm',
+        isLarge ? 'p-7' : 'p-5',
+      )}
     >
-      {/* ── Source icon column ─────────────────────────────────────── */}
-      <div className="flex-shrink-0 w-11 flex items-start justify-center pt-3 pl-0.5">
-        <TaskSourceIcon source={task.source} size={26} />
+      {/* Row 1 — source icon + urgency badge + job context */}
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <TaskSourceIcon source={task.source} size={isLarge ? 22 : 18} />
+          {meta.labelText && <UrgencyBadge label={meta.labelText} color={meta.labelColor} />}
+          {isBoss && <BossIndicator />}
+        </div>
+        <span className={cn('text-[11px]', isCritical ? 'text-stone-500' : 'text-stone-400')}>
+          {jobContextLabel(task.jobContext)}
+        </span>
       </div>
 
-      {/* ── Main content ───────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0 pr-3.5 py-3 flex flex-col">
+      {/* Title */}
+      <p
+        className={cn(
+          'leading-snug',
+          isLarge
+            ? isCritical
+              ? 'text-xl font-bold text-white'
+              : 'text-lg font-bold text-stone-900'
+            : isCritical
+              ? 'text-sm font-semibold text-stone-100'
+              : 'text-sm font-semibold text-stone-900',
+        )}
+      >
+        {task.title}
+      </p>
 
-        {/* Row 1 — urgency badge (left) + job context (right) */}
-        <div className="flex items-center justify-between mb-1.5">
-          <div className="flex items-center gap-1.5">
-            {meta.labelText && <UrgencyBadge label={meta.labelText} color={meta.labelColor} />}
-            {isBoss && <BossIndicator />}
-          </div>
-          <span className="text-[11px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-            {jobContextLabel(task.jobContext)}
-          </span>
+      {/* Active subtask */}
+      {currentSubtask && (
+        <div className={cn(
+          'flex items-start gap-1.5 mt-2 pt-2 border-t',
+          isCritical ? 'border-stone-700' : 'border-stone-100',
+        )}>
+          <span className={cn('select-none mt-px flex-shrink-0 text-xs font-mono', isCritical ? 'text-stone-600' : 'text-stone-300')}>└</span>
+          <p className={cn('text-xs leading-snug truncate', isCritical ? 'text-stone-400' : 'text-stone-500')}>{currentSubtask.title}</p>
         </div>
+      )}
 
-        {/* Row 2 — title */}
-        <p
-          className={cn(
-            'text-stone-900 leading-snug flex-1',
-            isBoss ? 'font-bold text-[15px]' : 'font-semibold text-sm',
-          )}
-          style={{ fontFamily: 'Inter, ui-sans-serif' }}
-        >
-          {task.title}
-        </p>
-
-        {/* Row 3 — active subtask (if any) */}
-        {currentSubtask && <SubTaskRow subtask={currentSubtask} />}
-
-        {/* Row 4 — effort (left) + live countdown (right) */}
-        <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-stone-100">
-          <div className="flex items-center gap-1 text-stone-400">
-            <HourglassIcon />
-            <span className="text-xs font-medium" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              {formatMinutes(task.estimatedMinutes)}
-            </span>
-          </div>
-          {task.deadline && <CountdownTimer deadline={task.deadline} />}
+      {/* Footer — effort + countdown */}
+      <div className={cn(
+        'flex items-center justify-between mt-3 pt-3 border-t',
+        isCritical ? 'border-stone-700' : 'border-stone-100',
+      )}>
+        <div className={cn('flex items-center gap-1', isCritical ? 'text-stone-500' : 'text-stone-400')}>
+          <HourglassIcon />
+          <span className="text-xs font-medium">{formatMinutes(task.estimatedMinutes)}</span>
         </div>
+        {task.deadline && <CountdownTimer deadline={task.deadline} />}
       </div>
     </div>
   );
