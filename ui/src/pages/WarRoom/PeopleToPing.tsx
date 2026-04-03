@@ -1,72 +1,107 @@
-import { Contact, ContactChannel } from '@/types';
-import { DUMMY_PEOPLE_TO_PING } from '@/data/dummy';
+import { useQuery } from '@tanstack/react-query';
+import { getFollowUps } from '@/api/people.api';
+import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
-const channelConfig: Record<ContactChannel, { label: string; color: string }> = {
-  email:       { label: 'Email',  color: 'bg-blue-50 text-blue-700 border-blue-200' },
-  mattermost:  { label: 'MM',     color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  whatsapp:    { label: 'WA',     color: 'bg-green-50 text-green-700 border-green-200' },
-  meet:        { label: 'Meet',   color: 'bg-amber-50 text-amber-700 border-amber-200' },
-  call:        { label: 'Call',   color: 'bg-stone-50 text-stone-600 border-stone-200' },
-  sms:         { label: 'SMS',    color: 'bg-purple-50 text-purple-700 border-purple-200' },
-};
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-function ChannelCapsule({ channel }: { channel: ContactChannel }) {
-  const { label, color } = channelConfig[channel];
+interface FollowUp {
+  id: string;
+  contact_name: string;
+  contact_handle: string | null;
+  organisation: { id: string; name: string; colour: string; job_context: string } | null;
+  interaction_type: string;
+  summary: string;
+  occurred_at: string;
+  follow_up_at: string | null;
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function isToday(dateStr: string): boolean {
+  const d = new Date(dateStr);
+  const now = new Date();
+  return d.getFullYear() === now.getFullYear()
+    && d.getMonth() === now.getMonth()
+    && d.getDate() === now.getDate();
+}
+
+function DueDisplay({ followUpAt }: { followUpAt: string | null }) {
+  if (!followUpAt) {
+    return <span className="text-[10px] text-stone-400">no date set</span>;
+  }
+
+  // Due today or already overdue — live ticking countdown
+  if (isToday(followUpAt) || new Date(followUpAt) < new Date()) {
+    return <CountdownTimer deadline={followUpAt} />;
+  }
+
+  // Future — plain day count is clearer than an animating timer
+  const days = Math.ceil((new Date(followUpAt).getTime() - Date.now()) / 86400000);
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${color}`}>
-      {label}
-    </span>
+    <span className="text-[10px] text-stone-400">in {days}d</span>
   );
 }
 
-function daysAgo(dateStr: string): string {
-  const now = new Date();
-  const past = new Date(dateStr);
-  const days = Math.round((now.getTime() - past.getTime()) / (1000 * 60 * 60 * 24));
-  if (days === 0) return 'today';
-  if (days === 1) return 'yesterday';
-  return `${days}d ago`;
-}
+// ─── Card ─────────────────────────────────────────────────────────────────────
 
-export function PeopleToPing() {
-  if (!DUMMY_PEOPLE_TO_PING.length) return null;
+function PingCard({ item }: { item: FollowUp }) {
+  const orgColour = item.organisation?.colour ?? '#6B7280';
 
   return (
-    <div>
-      <SectionHeader title="People to ping" />
-      <div className="grid grid-cols-2 gap-2">
-        {DUMMY_PEOPLE_TO_PING.map(contact => (
-          <PingCard key={contact.id} contact={contact} />
-        ))}
+    <div className="bg-white border border-stone-200 rounded-xl px-4 py-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm font-semibold text-stone-900 leading-tight"
+          style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          {item.contact_name}
+        </p>
+        <div className="flex-shrink-0 mt-0.5">
+          <DueDisplay followUpAt={item.follow_up_at} />
+        </div>
+      </div>
+
+      {item.organisation && (
+        <div className="flex items-center gap-1.5 mt-0.5">
+          <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: orgColour }} />
+          <p className="text-xs text-stone-400 truncate">{item.organisation.name}</p>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 mt-2">
+        <span className="text-[10px] font-medium text-stone-400 border border-stone-200 rounded px-1.5 py-0.5">
+          {item.interaction_type}
+        </span>
+        {item.summary && (
+          <p className="text-[11px] text-stone-400 truncate">{item.summary}</p>
+        )}
       </div>
     </div>
   );
 }
 
-function PingCard({ contact }: { contact: Contact }) {
-  return (
-    <div className="bg-white border border-stone-200 rounded-lg px-4 py-3">
-      {/* Name + org */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p
-            className="text-sm font-semibold text-stone-900 leading-tight"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
-          >
-            {contact.name}
-          </p>
-          <p className="text-xs text-stone-400 mt-0.5">{contact.org}</p>
-        </div>
-        <span className="text-[10px] text-[#D97706] font-semibold flex-shrink-0 mt-0.5">
-          {daysAgo(contact.lastContactDate)}
-        </span>
-      </div>
+// ─── Section ──────────────────────────────────────────────────────────────────
 
-      {/* Channel capsules */}
-      <div className="flex gap-1.5 mt-2.5 flex-wrap">
-        {contact.preferredChannels.map(ch => (
-          <ChannelCapsule key={ch} channel={ch} />
+export function PeopleToPing() {
+  const { data: items = [], isLoading } = useQuery<FollowUp[]>({
+    queryKey: ['follow-ups'],
+    queryFn: getFollowUps,
+  });
+
+  if (isLoading) return (
+    <div>
+      <SectionHeader title="People to ping" />
+      <p className="text-xs text-stone-400">Loading…</p>
+    </div>
+  );
+
+  if (!items.length) return null;
+
+  return (
+    <div>
+      <SectionHeader title="People to ping" />
+      <div className="space-y-2">
+        {items.map(item => (
+          <PingCard key={item.id} item={item} />
         ))}
       </div>
     </div>

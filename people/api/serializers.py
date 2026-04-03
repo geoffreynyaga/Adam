@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from people.models import Contact, Organisation
+from people.models import Contact, Interaction, Organisation
 
 
 class OrganisationSerializer(serializers.ModelSerializer):
@@ -33,3 +33,22 @@ class ContactSerializer(serializers.ModelSerializer):
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']
+
+
+class FollowUpInteractionSerializer(serializers.ModelSerializer):
+    contact_name = serializers.CharField(source='contact.full_name', read_only=True)
+    contact_handle = serializers.CharField(source='contact.handle', read_only=True)
+    organisation = OrganisationSerializer(source='contact.organisation', read_only=True)
+
+    class Meta:
+        model = Interaction
+        fields = [
+            'id',
+            'contact_name',
+            'contact_handle',
+            'organisation',
+            'interaction_type',
+            'summary',
+            'occurred_at',
+            'follow_up_at',
+        ]
