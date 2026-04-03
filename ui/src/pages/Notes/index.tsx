@@ -23,7 +23,7 @@ export function Notes() {
 
   // Fetch tree on mount
   useEffect(() => {
-    fetch('/api/notes/tree/')
+    fetch('/api/notes/tree/', { credentials: 'include' })
       .then(r => r.json())
       .then(data => setTree(data.tree ?? []))
       .catch(() => setTree([]))
@@ -34,7 +34,7 @@ export function Notes() {
   useEffect(() => {
     if (!selectedPath) return;
     setLoadingFile(true);
-    fetch(`/api/notes/file/?path=${encodeURIComponent(selectedPath)}`)
+    fetch(`/api/notes/file/?path=${encodeURIComponent(selectedPath)}`, { credentials: 'include' })
       .then(r => r.json())
       .then(data => setNote({ path: data.path, name: data.name, content: data.content }))
       .catch(() => setNote(null))
@@ -44,6 +44,7 @@ export function Notes() {
   const handleSave = async (path: string, content: string) => {
     const res = await fetch('/api/notes/file/save/', {
       method: 'POST',
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         'X-CSRFToken': getCsrfToken(),

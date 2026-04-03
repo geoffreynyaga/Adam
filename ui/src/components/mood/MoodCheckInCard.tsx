@@ -17,8 +17,8 @@ import { Player } from '@lottiefiles/react-lottie-player';
 
 const LOTTIE_URL = '/static/ui/lottie/feeling.json';
 
-// How long the animation plays after a successful check-in before going idle (ms).
-const ANIM_TIMEOUT_MS = 4000;
+// Pause between replays (ms) — animation plays, then waits this long before playing again.
+const REPLAY_PAUSE_MS = 5000;
 
 // ─── Score picker ─────────────────────────────────────────────────────────────
 
@@ -64,29 +64,29 @@ export function MoodCheckInCard() {
   const [endHour, setEndHour] = useState('11:00');
 
   const playerRef = useRef<Player>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => subscribeToMoodEntries(() => setEntries(getMoodEntries())), []);
 
-  // Clean up timeout on unmount.
-  useEffect(() => () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); }, []);
+  // Clean up interval on unmount.
+  useEffect(() => () => { if (intervalRef.current) clearInterval(intervalRef.current); }, []);
 
   const selectedMeta = useMemo(() => getMoodMeta(score), [score]);
   const latestEntry = entries[0];
 
-  function playAnimThenIdle() {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setAnimPlaying(true);
+  function startReplayLoop() {
+    if (intervalRef.current) clearInterval(intervalRef.current);
     playerRef.current?.play();
-    timeoutRef.current = setTimeout(() => {
-      setAnimPlaying(false);
+    intervalRef.current = setInterval(() => {
       playerRef.current?.stop();
-    }, ANIM_TIMEOUT_MS);
+      playerRef.current?.play();
+    }, REPLAY_PAUSE_MS);
   }
 
   // Called by Player once the animation JSON is loaded and ready.
   function handlePlayerReady() {
-    playAnimThenIdle();
+    setAnimPlaying(true);
+    startReplayLoop();
   }
 
   function handleSave() {
@@ -109,7 +109,7 @@ export function MoodCheckInCard() {
     setFactors([]);
     setMode('now');
     setCardState('done');
-    playAnimThenIdle();
+    startReplayLoop();
   }
 
   function toggleFactor(factor: MoodFactor) {
@@ -161,7 +161,7 @@ export function MoodCheckInCard() {
               src={LOTTIE_URL}
               style={{ width: '70%', height: '140px' }}
               autoplay={true}
-              loop={animPlaying}
+              loop={false}
               keepLastFrame
               onEvent={event => { if (event === 'load') handlePlayerReady(); }}
             />
