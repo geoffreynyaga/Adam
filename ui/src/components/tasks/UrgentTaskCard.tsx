@@ -1,5 +1,5 @@
 import { SubTask, Task, UrgencyLevel } from '@/types';
-import { cn, daysFromNow, formatMinutes, getUrgencyLevel, jobContextLabel } from '@/lib/utils';
+import { cn, daysFromNow, formatMinutes, getUrgencyLevel } from '@/lib/utils';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
@@ -134,7 +134,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
           {isBoss && <BossIndicator />}
         </div>
         <span className={cn('text-[11px]', isCritical ? 'text-stone-500' : 'text-stone-400')}>
-          {jobContextLabel(task.jobContext)}
+          {task.jobContext.replace('_', ' ')}
         </span>
       </div>
 

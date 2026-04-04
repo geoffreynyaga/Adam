@@ -1,4 +1,4 @@
-import { JobContext, PendingCapture, TaskSource, TaskStatus } from '@/types';
+import { JobContext, PendingCapture, Task, TaskSource, TaskStatus } from '@/types';
 import { useCallback, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 

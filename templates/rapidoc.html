@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}API Docs — ADAM{% endblock %}
+
+{% block extra_head %}
+  <script type="module" src="https://unpkg.com/rapidoc/dist/rapidoc-min.js"></script>
+{% endblock %}
+
+{% block body %}
+<div class="flex flex-col" style="height: calc(100vh - 57px)">
+
+  <div class="flex items-center justify-between px-8 py-3 border-b border-stone-200 bg-white flex-shrink-0">
+    <div class="flex items-center gap-3">
+      <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-widest bg-orange-50 text-[#EA580C] border border-orange-200">
+        v1.0
+      </span>
+      <p class="text-sm font-semibold text-stone-800" style="font-family: Syne, ui-sans-serif;">
+        ADAM API Reference
+      </p>
+    </div>
+    <a href="/api/schema/yaml/"
+       class="text-xs text-stone-400 hover:text-stone-700 transition-colors px-3 py-1.5 rounded hover:bg-stone-100">
+      Download YAML
+    </a>
+  </div>
+
+  <rapi-doc
+    spec-url="{{ schema_url }}"
+    theme="light"
+    bg-color="#FAFAF9"
+    text-color="#1C1917"
+    primary-color="#EA580C"
+    nav-bg-color="#FFFFFF"
+    nav-text-color="#44403C"
+    nav-hover-bg-color="#FFF7ED"
+    nav-hover-text-color="#EA580C"
+    nav-accent-color="#EA580C"
+    font-size="default"
+    show-header="false"
+    show-info="true"
+    allow-authentication="true"
+    render-style="read"
+    layout="column"
+    schema-style="table"
+    style="flex: 1; --font-regular: 'Inter', ui-sans-serif; --font-mono: ui-monospace, monospace;"
+  ></rapi-doc>
+
+</div>
+{% endblock %}

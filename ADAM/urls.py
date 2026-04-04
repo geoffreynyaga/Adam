@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.contrib import admin
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import include, path, re_path
+
+from drf_spectacular.views import SpectacularAPIView
 
 from ui.views import react_view
 
@@ -9,8 +11,13 @@ from ui.views import react_view
 def landing_view(request):
     if request.user.is_authenticated:
         return redirect('/ui/')
-    from django.shortcuts import render
     return render(request, 'landing.html')
+
+
+def rapidoc_view(request):
+    return render(request, 'rapidoc.html', {
+        'schema_url': request.build_absolute_uri('/api/schema/yaml/'),
+    })
 
 
 urlpatterns = [
@@ -21,6 +28,10 @@ urlpatterns = [
     path('api/people/', include('people.api.urls')),
     path('api/tasks/', include('tasks.api.urls')),
     path('api/notes/', include('ui.api.urls')),
+
+    # Schema
+    path('api/schema/yaml/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/schema/', rapidoc_view, name='rapidoc'),
 
     path('', landing_view, name='landing'),
     re_path(r"ui/.*", react_view, name="react"),

@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { CircularTimer } from '@/components/focus/CircularTimer';
 import { DistractionPicker } from '@/components/focus/DistractionPicker';
 import { Button } from '@/components/ui/Button';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
 import type { DistractionLog, DistractionType, Task } from '@/types';
 
 const DEFAULT_MINUTES = 25;
@@ -70,7 +69,7 @@ export function TimerActive() {
     <div className="flex flex-col items-center py-8 gap-6 max-w-sm mx-auto">
       <div className="text-center">
         <p className="text-sm font-medium text-stone-800 mb-0.5">{task.title}</p>
-        <JobContextLabel context={task.jobContext} />
+        <span className="text-xs text-stone-400 font-medium">{task.jobContext.replace('_', ' ')}</span>
       </div>
 
       <CircularTimer totalSeconds={totalSeconds} remainingSeconds={remaining} size={220} />

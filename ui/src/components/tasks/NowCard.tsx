@@ -2,10 +2,9 @@ import { formatMinutes, getUrgencyLevel, naturalDate } from '@/lib/utils';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { Button } from '@/components/ui/Button';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
+import { CountdownTimer } from '@/components/ui/CountdownTimer';
 import { Task } from '@/types';
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
-import { CountdownTimer } from '@/components/ui/CountdownTimer';
 
 interface NowCardProps {
   task: Task;
@@ -33,7 +32,7 @@ export function NowCard({ task, onFocus }: NowCardProps) {
           Focus now
         </p>
         <div className="flex items-center gap-2.5">
-          <JobContextLabel context={task.jobContext} className="text-[#6B7280]" />
+          <span className="text-xs text-[#6B7280] font-medium">{task.jobContext.replace('_', ' ')}</span>
           <span className="text-xs text-[#6B7280]" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {formatMinutes(task.estimatedMinutes)}
           </span>
@@ -44,12 +43,12 @@ export function NowCard({ task, onFocus }: NowCardProps) {
       {/* Task title */}
       <div className="flex items-start gap-2">
         <p
-          className="text-white leading-snug flex-1 font-semibold text-base"
+          className="flex-1 text-base font-semibold leading-snug text-white"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           {task.title}
         </p>
-        {isBoss && <BossIndicator className="mt-1 flex-shrink-0" />}
+        {isBoss && <BossIndicator className="flex-shrink-0 mt-1" />}
       </div>
 
       {/* Project — zsh-style indent under title */}
@@ -74,14 +73,14 @@ export function NowCard({ task, onFocus }: NowCardProps) {
 
       {/* Live countdown — ticking every second */}
       {task.deadline && (
-        <div className="mt-3 pt-3 border-t border-white/10">
+        <div className="pt-3 mt-3 border-t border-white/10">
           <CountdownTimer deadline={task.deadline} large />
         </div>
       )}
 
       {/* Current subtask */}
       {currentSubtask && (
-        <div className="flex items-start gap-2 mt-3 pt-3 border-t border-white/10">
+        <div className="flex items-start gap-2 pt-3 mt-3 border-t border-white/10">
           <span
             className="text-[#4B5563] select-none mt-px flex-shrink-0 text-xs"
             style={{ fontFamily: 'monospace' }}
@@ -113,7 +112,7 @@ export function NowCard({ task, onFocus }: NowCardProps) {
       </div>
 
       <div className="mt-4">
-        <Button variant="light" size="sm" onClick={onFocus} className="w-full justify-center font-semibold">
+        <Button variant="light" size="sm" onClick={onFocus} className="justify-center w-full font-semibold">
           Start focus session
         </Button>
       </div>

@@ -100,6 +100,7 @@ export interface Contact {
   name: string;
   initials: string;
   org: string;
+  orgColour?: string;
   jobContext: JobContext;
   relationshipScore: number;
   relationshipStrength: RelationshipStrength;

@@ -1,5 +1,5 @@
 import '@xyflow/react/dist/style.css';
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
 
 import {
   ReactFlow,
@@ -14,9 +14,9 @@ import {
   NodeProps,
   Handle,
   Position,
+  useInternalNode,
   useNodesState,
   useEdgesState,
-  useInternalNode,
   BackgroundVariant,
   InternalNode,
 } from '@xyflow/react';
@@ -75,7 +75,7 @@ function borderPoint(node: InternalNode, toward: Point, isCircle = false): Point
 type FloatingEdgeData = {
   color: string;
   width: number;
-  dashed: boolean;
+  dashArray?: string;
 };
 
 /** Which face of a node should the edge exit/enter based on relative position */
@@ -112,7 +112,7 @@ function FloatingEdge({ id, source, target, data }: EdgeProps) {
     curvature:      0.35,
   });
 
-  const { color, width, dashed } = data as FloatingEdgeData;
+  const { color, width, dashArray } = data as FloatingEdgeData;
 
   return (
     <BaseEdge
@@ -121,9 +121,8 @@ function FloatingEdge({ id, source, target, data }: EdgeProps) {
       style={{
         stroke:          color,
         strokeWidth:     width,
-        strokeOpacity:   0.6,
-        strokeDasharray: dashed ? '6 4' : undefined,
-        animation:       dashed ? 'dashmove 1.2s linear infinite' : undefined,
+        strokeOpacity:   0.65,
+        strokeDasharray: dashArray,
       }}
     />
   );
@@ -131,22 +130,14 @@ function FloatingEdge({ id, source, target, data }: EdgeProps) {
 
 // ─── Score ring ───────────────────────────────────────────────────────────────
 
-function ScoreRing({ score, strength }: { score: number; strength: RelationshipStrength }) {
-  const size = 40;
-  const r    = 17;
-  const circ = 2 * Math.PI * r;
-  const dash = (score / 100) * circ;
+function ScoreBar({ score, strength }: { score: number; strength: RelationshipStrength }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E5E7EB" strokeWidth="2.5" />
-      <circle
-        cx={size / 2} cy={size / 2} r={r}
-        fill="none" stroke={strengthColor[strength]} strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeDasharray={`${dash} ${circ}`}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
+    <div className="w-full h-1.5 rounded-full bg-stone-100 overflow-hidden">
+      <div
+        className="h-full rounded-full"
+        style={{ width: `${score}%`, backgroundColor: strengthColor[strength] }}
       />
-    </svg>
+    </div>
   );
 }
 
@@ -176,24 +167,14 @@ function ContactNode({ data }: NodeProps) {
           ${isSelected ? 'border-stone-500 shadow-md' : 'border-stone-200 hover:shadow-sm'}`}
         style={{ width: 104 }}
       >
-        <div className="relative flex justify-center mb-2" style={{ height: 40 }}>
-          <div className="relative" style={{ width: 40, height: 40 }}>
-            <ScoreRing score={contact.relationshipScore} strength={contact.relationshipStrength} />
-            <div className="absolute inset-0 flex items-center justify-center">
-              <div className="w-6 h-6 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold flex items-center justify-center">
-                {contact.initials}
-              </div>
-            </div>
-          </div>
-          {contact.hasOverdueFollowUp && (
-            <span className="absolute top-0 right-4 w-2 h-2 bg-[#D97706] rounded-full border border-white" />
-          )}
-        </div>
-        <p className="text-[11px] font-semibold text-stone-900 text-center leading-tight truncate"
+        <p className="text-[11px] font-semibold text-stone-900 text-center leading-tight truncate mb-2"
            style={{ fontFamily: 'Syne, ui-sans-serif' }}>
           {contact.name.split(' ')[0]}
         </p>
-        <p className="text-[10px] text-stone-400 text-center truncate">{contact.org}</p>
+        <ScoreBar score={contact.relationshipScore} strength={contact.relationshipStrength} />
+        {contact.hasOverdueFollowUp && (
+          <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-[#D97706] rounded-full" />
+        )}
       </div>
     </>
   );
@@ -201,22 +182,30 @@ function ContactNode({ data }: NodeProps) {
 
 // ─── Custom node: Group ───────────────────────────────────────────────────────
 
-const groupColors: Record<JobContext, { border: string; bg: string; text: string }> = {
-  canonical:        { border: '#BFDBFE', bg: 'rgba(239,246,255,0.6)',  text: '#3B82F6' },
-  precision_drones: { border: '#BBF7D0', bg: 'rgba(240,253,244,0.6)',  text: '#16A34A' },
-  personal:         { border: '#E9D5FF', bg: 'rgba(250,245,255,0.6)',  text: '#9333EA' },
-};
+function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
 
-function GroupNode({ data, id }: NodeProps) {
-  const { label } = data as { label: string };
-  const context   = id.replace('group-', '') as JobContext;
-  const c         = groupColors[context] ?? { border: '#E5E7EB', bg: 'rgba(249,250,251,0.6)', text: '#6B7280' };
+function GroupNode({ data }: NodeProps) {
+  const { label, colour } = data as { label: string; colour: string };
+  const display = label.replace(/_/g, ' ');
   return (
-    <div className="w-full h-full rounded-2xl relative"
-         style={{ border: `1.5px dashed ${c.border}`, background: c.bg }}>
-      <p className="absolute top-3 left-4 text-[9px] font-black uppercase tracking-widest"
-         style={{ fontFamily: 'Syne, ui-sans-serif', color: c.text }}>
-        {label}
+    <div
+      className="w-full h-full rounded-2xl relative"
+      style={{
+        border:     `1.5px dashed ${colour}`,
+        background: hexToRgba(colour, 0.07),
+      }}
+    >
+      <p
+        className="absolute top-3 left-4 text-[9px] font-black uppercase tracking-widest"
+        style={{ fontFamily: 'Syne, ui-sans-serif', color: colour }}
+      >
+        {display}
       </p>
     </div>
   );
@@ -240,55 +229,92 @@ function YouNode(_: NodeProps) {
 
 // ─── Node / edge builders ─────────────────────────────────────────────────────
 
-const jobContextGroup: Record<JobContext, string> = {
-  canonical:        'group-canonical',
-  precision_drones: 'group-drones',
-  personal:         'group-personal',
-};
+const COLS      = 2;
+const NODE_W    = 122;   // node width (104) + horizontal gap
+const NODE_H    = 100;   // node height (~90) + vertical gap
+const GP_TOP    = 48;    // room for group label
+const GP_SIDE   = 16;
+const GP_BOTTOM = 14;
 
-const inGroupPos: Record<string, { x: number; y: number }> = {
-  c2: { x: 18,  y: 55  },  // Morgan   — canonical left
-  c4: { x: 165, y: 55  },  // Riley    — canonical right
-  c1: { x: 18,  y: 55  },  // Jordan   — drones top-left
-  c3: { x: 163, y: 55  },  // Sam      — drones top-right
-  c6: { x: 90,  y: 165 },  // Dana     — drones bottom-centre
-  c5: { x: 33,  y: 50  },  // Casey    — personal
-};
+function groupSize(count: number) {
+  const cols = Math.min(count, COLS) || 1;
+  const rows = Math.ceil(count / COLS) || 1;
+  return {
+    width:  GP_SIDE * 2 + cols * NODE_W,
+    height: GP_TOP + rows * NODE_H + GP_BOTTOM,
+  };
+}
+
+const DEFAULT_GROUP_COLOUR = '#6B7280';
+
+function groupNode(
+  id: string, label: string,
+  position: { x: number; y: number },
+  size: { width: number; height: number },
+  colour: string,
+): Node {
+  return { id, type: 'groupNode', position, data: { label, colour }, style: { width: size.width, height: size.height }, selectable: false, zIndex: 0 };
+}
 
 function buildNodes(contacts: Contact[], onSelect: (c: Contact) => void, selectedId: string | null): Node[] {
-  return [
-    // Groups
-    { id: 'group-canonical', type: 'groupNode', position: { x: 30,  y: 30  }, data: { label: 'Job A'     }, style: { width: 295, height: 190 }, selectable: false, zIndex: 0 },
-    { id: 'group-drones',    type: 'groupNode', position: { x: 595, y: 30  }, data: { label: 'Job B'     }, style: { width: 280, height: 270 }, selectable: false, zIndex: 0 },
-    { id: 'group-personal',  type: 'groupNode', position: { x: 310, y: 455 }, data: { label: 'Personal'  }, style: { width: 170, height: 140 }, selectable: false, zIndex: 0 },
-    // You
-    { id: 'you', type: 'youNode', position: { x: 390, y: 270 }, data: {}, selectable: false, zIndex: 10 },
-    // Contacts
-    ...contacts.map(contact => ({
+  const byCtx: Record<string, Contact[]> = { canonical: [], precision_drones: [], personal: [] };
+  contacts.forEach(c => { (byCtx[c.jobContext] ??= []).push(c); });
+
+  const canonicalSz = groupSize(byCtx.canonical.length);
+  const dronesSz    = groupSize(byCtx.precision_drones.length);
+  const personalSz  = groupSize(byCtx.personal.length);
+
+  const colourOf = (ctx: string) => byCtx[ctx]?.[0]?.orgColour ?? DEFAULT_GROUP_COLOUR;
+
+  const groupIdOf = (ctx: JobContext) =>
+    ctx === 'precision_drones' ? 'group-drones' : `group-${ctx}`;
+
+  const contactNodes: Node[] = contacts.map(contact => {
+    const group = byCtx[contact.jobContext] ?? [];
+    const idx   = group.indexOf(contact);
+    const col   = idx % COLS;
+    const row   = Math.floor(idx / COLS);
+    return {
       id:       contact.id,
       type:     'contactNode',
-      parentId: jobContextGroup[contact.jobContext],
+      parentId: groupIdOf(contact.jobContext),
       extent:   'parent' as const,
-      position: inGroupPos[contact.id] ?? { x: 20, y: 60 },
+      position: { x: GP_SIDE + col * NODE_W, y: GP_TOP + row * NODE_H },
       data:     { contact, isSelected: contact.id === selectedId, onSelect },
       zIndex:   5,
       selectable: false,
-    })),
+    };
+  });
+
+  return [
+    groupNode('group-canonical', 'canonical',        { x: 30,  y: 30  }, canonicalSz, colourOf('canonical')),
+    groupNode('group-drones',    'precision_drones',  { x: 595, y: 30  }, dronesSz,    colourOf('precision_drones')),
+    groupNode('group-personal',  'personal',          { x: 310, y: 455 }, personalSz,  colourOf('personal')),
+    { id: 'you', type: 'youNode', position: { x: 390, y: 270 }, data: {}, selectable: false, zIndex: 10 },
+    ...contactNodes,
   ];
 }
 
 function buildEdges(contacts: Contact[]): Edge[] {
-  return contacts.map(contact => ({
-    id:     `you-${contact.id}`,
-    source: 'you',
-    target: contact.id,
-    type:   'floating',
-    data: {
-      color:  strengthColor[contact.relationshipStrength],
-      width:  Math.max(1.5, (contact.relationshipScore / 100) * 4),
-      dashed: contact.hasOverdueFollowUp,
-    },
-  }));
+  return contacts.map(contact => {
+    const score = contact.relationshipScore;
+    // Width scales linearly with score: 1px at 0, 4px at 100
+    const width = 1 + (score / 100) * 3;
+    // Dash pattern encodes strength tier:
+    //   green (70+): solid
+    //   amber (40–69): long dashes  "10 5"
+    //   red (<40): short dashes "4 5"
+    const dashArray =
+      contact.relationshipStrength === 'green' ? undefined :
+      contact.relationshipStrength === 'amber' ? '10 5' : '4 5';
+    return {
+      id:     `you-${contact.id}`,
+      source: 'you',
+      target: contact.id,
+      type:   'floating',
+      data:   { color: strengthColor[contact.relationshipStrength], width, dashArray },
+    };
+  });
 }
 
 const nodeTypes = { contactNode: ContactNode, groupNode: GroupNode, youNode: YouNode };
@@ -303,23 +329,32 @@ interface RelationshipGraphProps {
 }
 
 export function RelationshipGraph({ contacts, selectedId, onSelect }: RelationshipGraphProps) {
-  const [nodes, , onNodesChange] = useNodesState(buildNodes(contacts, onSelect, selectedId));
-  const [edges, , onEdgesChange] = useEdgesState(buildEdges(contacts));
+  const initialNodes = useMemo(() => buildNodes(contacts, onSelect, selectedId), []);  // eslint-disable-line react-hooks/exhaustive-deps
+  const initialEdges = useMemo(() => buildEdges(contacts), []);                         // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nodesWithSelection = nodes.map(n => {
-    if (n.type !== 'contactNode') return n;
-    const contact = (n.data as ContactNodeData).contact;
-    return { ...n, data: { ...n.data, isSelected: contact.id === selectedId, onSelect } };
-  });
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
+  // Reset graph when contacts load/change, preserving any positions the user dragged
+  useEffect(() => {
+    setNodes(buildNodes(contacts, onSelect, selectedId));
+    setEdges(buildEdges(contacts));
+  }, [contacts]);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Update selection state without resetting positions
+  useEffect(() => {
+    setNodes(prev => prev.map(n => {
+      if (n.type !== 'contactNode') return n;
+      const contact = (n.data as ContactNodeData).contact;
+      return { ...n, data: { ...n.data, isSelected: contact.id === selectedId, onSelect } };
+    }));
+  }, [selectedId, onSelect]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <>
-      {/* Dashed-line march animation for overdue contacts */}
-      <style>{`@keyframes dashmove { to { stroke-dashoffset: -20; } }`}</style>
-
       <div className="w-full h-full rounded-xl overflow-hidden border border-stone-200">
         <ReactFlow
-          nodes={nodesWithSelection}
+          nodes={nodes}
           edges={edges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}

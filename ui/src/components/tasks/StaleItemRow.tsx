@@ -1,5 +1,4 @@
 import { StaleItem } from '@/types';
-import { jobContextLabel } from '@/lib/utils';
 
 interface StaleItemRowProps {
   item: StaleItem;
@@ -30,7 +29,7 @@ export function StaleItemRow({ item, onDismiss, onReactivate }: StaleItemRowProp
       {/* ── Title + context ──────────────────────────────────────────── */}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-stone-900 leading-snug truncate">{item.title}</p>
-        <p className="text-xs text-stone-400 mt-0.5">{jobContextLabel(item.jobContext)}</p>
+        <p className="text-xs text-stone-400 mt-0.5">{item.jobContext.replace('_', ' ')}</p>
       </div>
 
       {/* ── Actions ──────────────────────────────────────────────────── */}

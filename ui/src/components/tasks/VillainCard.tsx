@@ -1,7 +1,6 @@
 import { daysFromNow, formatMinutes } from '@/lib/utils';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Task } from '@/types';
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
@@ -194,7 +193,7 @@ export function VillainCard({ task, featured = false, onClick }: VillainCardProp
       )}
 
       <div className="flex items-center gap-2 flex-wrap mt-3 mb-3">
-        <JobContextLabel context={task.jobContext} />
+        <span className="text-xs text-[#9CA3AF] font-medium">{task.jobContext.replace('_', ' ')}</span>
       </div>
 
       <ProgressBar value={task.progress} />

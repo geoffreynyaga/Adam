@@ -1,6 +1,5 @@
 import { ActionCardData } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
 import { formatMinutes } from '@/lib/utils';
 
 interface ActionCardProps {
@@ -15,7 +14,7 @@ export function ActionCard({ data }: ActionCardProps) {
         <p className="text-xs font-semibold text-[#EA580C] mb-1.5">Task created</p>
         <p className="text-sm font-medium text-stone-900">{task.title}</p>
         <div className="flex items-center gap-2 mt-1">
-          <JobContextLabel context={task.jobContext} />
+          <span className="text-xs text-stone-400 font-medium">{task.jobContext.replace('_', ' ')}</span>
           <span className="text-xs text-stone-400">{formatMinutes(task.estimatedMinutes)}</span>
         </div>
       </div>

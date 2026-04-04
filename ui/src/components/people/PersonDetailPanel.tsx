@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion';
 import { Contact } from '@/types';
 import { Avatar } from '@/components/ui/Avatar';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
 import { RelationshipStrengthBar } from './RelationshipStrengthBar';
 import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
@@ -35,7 +34,7 @@ export function PersonDetailPanel({ contact, onClose }: PersonDetailPanelProps) 
           <div>
             <p className="font-semibold text-stone-900">{contact.name}</p>
             <p className="text-xs text-stone-400">{contact.org}</p>
-            <JobContextLabel context={contact.jobContext} className="mt-0.5" />
+            <span className="text-xs text-stone-400 font-medium mt-0.5">{contact.jobContext.replace('_', ' ')}</span>
           </div>
         </div>
         <button onClick={onClose} className="text-stone-400 hover:text-stone-700 transition-colors p-1">

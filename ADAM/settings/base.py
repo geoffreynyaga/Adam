@@ -48,6 +48,7 @@ THIRD_PARTY_APPS = [
     'social_django',
     'phonenumber_field',
     'corsheaders',
+    'drf_spectacular',
 ]
 
 OUR_APPS = [
@@ -175,6 +176,14 @@ REST_FRAMEWORK = {
         'rest_framework.authentication.TokenAuthentication',
         'rest_framework.authentication.SessionAuthentication',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'ADAM API',
+    'DESCRIPTION': 'AI productivity companion — backend API',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 # Python Social Auth — Google OAuth2

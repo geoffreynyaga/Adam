@@ -50,14 +50,6 @@ export function formatMinutes(minutes: number): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-export function jobContextLabel(ctx: string): string {
-  const map: Record<string, string> = {
-    canonical: 'Job A',
-    precision_drones: 'Job B',
-    personal: 'Personal',
-  };
-  return map[ctx] ?? ctx;
-}
 
 export function getUrgencyLevel(deadline?: string): UrgencyLevel {
   if (!deadline) return 'normal';

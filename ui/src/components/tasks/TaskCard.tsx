@@ -1,6 +1,5 @@
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { DeadlineLabel } from '@/components/ui/DeadlineLabel';
-import { JobContextLabel } from '@/components/ui/JobContextLabel';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { TagPill } from '@/components/ui/TagPill';
 import { Task } from '@/types';
@@ -44,7 +43,7 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
 
       {/* Metadata */}
       <div className="flex items-center gap-2 mt-2 flex-wrap">
-        <JobContextLabel context={task.jobContext} />
+        <span className="text-xs text-stone-400 font-medium">{task.jobContext.replace('_', ' ')}</span>
         {task.deadline && <DeadlineLabel deadline={task.deadline} />}
         <span className="text-xs text-stone-400">{formatMinutes(task.estimatedMinutes)}</span>
       </div>

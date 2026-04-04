@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { getTasks } from '@/api/tasks.api';
-import { DUMMY_AI_SUGGESTION, DUMMY_USER, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
+import { getMe } from '@/api/accounts.api';
+import { DUMMY_AI_SUGGESTION, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
 import type { Task } from '@/types';
 import { formatMinutes } from '@/lib/utils';
 
@@ -103,12 +104,20 @@ export function WarRoom() {
     queryFn: () => getTasks(),
   });
 
-  const sorted = sortByUrgency(tasks);
+  const { data: me } = useQuery({
+    queryKey: ['me'],
+    queryFn: () => getMe(),
+  });
+
+  const staleTasks = tasks.filter(t => t.status === 'stale');
+  const sorted = sortByUrgency(tasks.filter(t => t.status !== 'stale'));
   const [nowTask, ...upNext] = sorted;
+
+  const greeting = me?.first_name ? `Good morning, ${me.first_name}.` : 'Good morning.';
 
   return (
     <PageWrapper
-      title={`Good morning, ${DUMMY_USER.firstName}.`}
+      title={greeting}
       aiMessage={DUMMY_AI_SUGGESTION.message}
     >
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -136,7 +145,7 @@ export function WarRoom() {
             </div>
           )}
 
-          <StaleItemsSection />
+          <StaleItemsSection tasks={staleTasks} />
         </div>
 
         {/* ── Right column ─────────────────────────────── */}

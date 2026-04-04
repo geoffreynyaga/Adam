@@ -4,25 +4,53 @@ import { formatDate } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import type { Contact, JobContext, RelationshipStrength } from '@/types';
+import { RelationshipGraph } from '@/components/people/RelationshipGraph';
+import { ViewToggle } from './ViewToggle';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
+// ─── API shape ────────────────────────────────────────────────────────────────
 
-interface Organisation {
+interface ApiOrganisation {
   id: string;
   name: string;
   colour: string;
   job_context: string;
 }
 
-interface Contact {
+interface ApiContact {
   id: string;
   full_name: string;
   handle: string | null;
-  organisation: Organisation | null;
+  organisation: ApiOrganisation | null;
   relationship_strength: number;
   last_contacted_at: string | null;
   is_active: boolean;
   created_at: string;
+}
+
+// ─── Adapter: API → Contact type ─────────────────────────────────────────────
+
+function adaptContact(c: ApiContact): Contact {
+  const score = c.relationship_strength;
+  const strength: RelationshipStrength = score >= 70 ? 'green' : score >= 40 ? 'amber' : 'red';
+  const inits = c.full_name.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  return {
+    id:                   c.id,
+    name:                 c.full_name,
+    initials:             inits,
+    org:                  c.organisation?.name ?? '',
+    orgColour:            c.organisation?.colour,
+    jobContext:           (c.organisation?.job_context as JobContext) ?? 'personal',
+    relationshipScore:    score,
+    relationshipStrength: strength,
+    lastContactDate:      c.last_contacted_at ?? '',
+    hasOverdueFollowUp:   false,
+    preferredChannels:    [],
+    interactionTimeline:  [],
+    effortLog:            [],
+    mapX:                 50,
+    mapY:                 50,
+  };
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -30,6 +58,8 @@ interface Contact {
 function initials(fullName: string) {
   return fullName.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
 }
+
+type PeopleView = 'list' | 'map';
 
 function strengthColor(score: number) {
   if (score >= 70) return '#16A34A';
@@ -57,7 +87,7 @@ function ScoreRing({ score, size = 44 }: { score: number; size?: number }) {
 
 // ─── Card ─────────────────────────────────────────────────────────────────────
 
-function PersonCard({ contact, isSelected, onClick }: { contact: Contact; isSelected: boolean; onClick: () => void }) {
+function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isSelected: boolean; onClick: () => void }) {
   const size = 44;
   const orgColour = contact.organisation?.colour ?? '#6B7280';
   return (
@@ -103,7 +133,7 @@ function PersonCard({ contact, isSelected, onClick }: { contact: Contact; isSele
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
-function PersonDetail({ contact, onClose }: { contact: Contact; onClose: () => void }) {
+function PersonDetail({ contact, onClose }: { contact: ApiContact; onClose: () => void }) {
   const orgColour = contact.organisation?.colour ?? '#6B7280';
   return (
     <div className="flex flex-col flex-shrink-0 h-full overflow-y-auto bg-white border-l w-72 border-stone-200">
@@ -158,30 +188,43 @@ function PersonDetail({ contact, onClose }: { contact: Contact; onClose: () => v
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function People() {
-  const [selected, setSelected] = useState<Contact | null>(null);
+  const [selected, setSelected] = useState<ApiContact | null>(null);
   const [orgFilter, setOrgFilter] = useState<string | null>(null);
+  const [view, setView] = useState<PeopleView>('list');
 
-  const { data: contacts = [] as Contact[], isLoading, isError } = useQuery<Contact[]>({
+  const { data: apiContacts = [] as ApiContact[], isLoading, isError } = useQuery<ApiContact[]>({
     queryKey: ['people'],
     queryFn: getPeopleList,
   });
 
   const orgs = useMemo(() => {
-    const seen = new Map<string, Organisation>();
-    contacts.forEach(c => {
+    const seen = new Map<string, ApiOrganisation>();
+    apiContacts.forEach(c => {
       if (c.organisation && !seen.has(c.organisation.id)) {
         seen.set(c.organisation.id, c.organisation);
       }
     });
     return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
-  }, [contacts]);
+  }, [apiContacts]);
 
   const filtered = orgFilter
-    ? contacts.filter(c => c.organisation?.id === orgFilter)
-    : contacts;
+    ? apiContacts.filter(c => c.organisation?.id === orgFilter)
+    : apiContacts;
 
-  function handleSelect(contact: Contact) {
+  // Adapted contacts for the graph
+  const graphContacts = useMemo(() => apiContacts.map(adaptContact), [apiContacts]);
+  const selectedGraphContact = useMemo(
+    () => selected ? adaptContact(selected) : null,
+    [selected],
+  );
+
+  function handleSelect(contact: ApiContact) {
     setSelected(prev => prev?.id === contact.id ? null : contact);
+  }
+
+  function handleGraphSelect(contact: Contact) {
+    const api = apiContacts.find(c => c.id === contact.id) ?? null;
+    setSelected(prev => prev?.id === api?.id ? null : api);
   }
 
   return (
@@ -190,9 +233,10 @@ export function People() {
         <PageWrapper
           title="People"
           subtitle={isLoading ? 'Loading…' : `${filtered.length} contacts`}
+          action={<ViewToggle active={view} onChange={setView} />}
         >
-          {/* Org filters */}
-          {!isLoading && !isError && orgs.length > 0 && (
+          {/* Org filters — list view only */}
+          {view === 'list' && !isLoading && !isError && orgs.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-4">
               <button
                 onClick={() => setOrgFilter(null)}
@@ -235,7 +279,8 @@ export function People() {
               Could not load contacts.
             </div>
           )}
-          {!isLoading && !isError && (
+
+          {!isLoading && !isError && view === 'list' && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {filtered.map(contact => (
                 <PersonCard
@@ -245,6 +290,16 @@ export function People() {
                   onClick={() => handleSelect(contact)}
                 />
               ))}
+            </div>
+          )}
+
+          {!isLoading && !isError && view === 'map' && (
+            <div style={{ height: '70vh' }}>
+              <RelationshipGraph
+                contacts={graphContacts}
+                selectedId={selectedGraphContact?.id ?? null}
+                onSelect={handleGraphSelect}
+              />
             </div>
           )}
         </PageWrapper>
