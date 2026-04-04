@@ -52,6 +52,16 @@ export function NowCard({ task, onFocus }: NowCardProps) {
         {isBoss && <BossIndicator className="mt-1 flex-shrink-0" />}
       </div>
 
+      {/* Project — zsh-style indent under title */}
+      {task.project && (
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className="text-[#4B5563] select-none text-xs" style={{ fontFamily: 'monospace' }}>└</span>
+          <p className="text-xs text-[#6B7280] truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            {task.project.title}
+          </p>
+        </div>
+      )}
+
       {/* Overdue callout */}
       {isOverdue && task.deadline && (
         <p

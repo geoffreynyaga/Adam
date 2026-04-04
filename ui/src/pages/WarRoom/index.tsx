@@ -1,8 +1,12 @@
-import { DUMMY_AI_SUGGESTION, DUMMY_NOW_TASK, DUMMY_UP_NEXT, DUMMY_USER, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
 import { motion } from 'framer-motion';
 import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+
+import { getTasks } from '@/api/tasks.api';
+import { DUMMY_AI_SUGGESTION, DUMMY_USER, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
 import type { Task } from '@/types';
-import { daysFromNow } from '@/lib/utils';
+import { formatMinutes } from '@/lib/utils';
 
 import { CalendarPreview } from './CalendarPreview';
 import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
@@ -12,10 +16,31 @@ import { PeopleToPing } from './PeopleToPing';
 import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
-import { formatMinutes } from '@/lib/utils';
-import { useNavigate } from 'react-router-dom';
 
-// ─── Up Next grid — landing-page-style staggered tilt layout ─────────────────
+// ─── Urgency sort ─────────────────────────────────────────────────────────────
+// 1. Overdue tasks first, most overdue (largest abs days) first
+// 2. Non-overdue tasks, nearest deadline first
+// 3. No-deadline tasks last
+
+function sortByUrgency(tasks: Task[]): Task[] {
+  const now = Date.now();
+  return [...tasks].sort((a, b) => {
+    const aMs = a.deadline ? new Date(a.deadline).getTime() : null;
+    const bMs = b.deadline ? new Date(b.deadline).getTime() : null;
+    const aOverdue = aMs !== null && aMs < now;
+    const bOverdue = bMs !== null && bMs < now;
+
+    if (aOverdue && bOverdue) return aMs! - bMs!;   // most overdue (earliest) first
+    if (aOverdue) return -1;
+    if (bOverdue) return 1;
+    if (aMs !== null && bMs !== null) return aMs - bMs; // nearest deadline first
+    if (aMs !== null) return -1;
+    if (bMs !== null) return 1;
+    return 0;
+  });
+}
+
+// ─── Up Next grid ─────────────────────────────────────────────────────────────
 
 const TILT_POOL = [
   '-rotate-1', 'rotate-2', '-rotate-2', 'rotate-1',
@@ -31,23 +56,13 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function overdueScore(t: Task): number {
-  if (!t.deadline) return 0;
-  const d = daysFromNow(t.deadline);
-  return d < 0 ? Math.abs(d) : 0;
-}
-
 function UpNextGrid({ tasks }: { tasks: Task[] }) {
   if (!tasks.length) return null;
-
-  const sorted = [...tasks].sort((a, b) => overdueScore(b) - overdueScore(a));
-
-  // Shuffled once on mount — stable for the session, random across page loads.
   const tilts = useMemo(() => shuffle(TILT_POOL), []);
 
   return (
     <div className="columns-2 md:columns-3 gap-3">
-      {sorted.map((task, i) => (
+      {tasks.map((task, i) => (
         <motion.div
           key={task.id}
           className="break-inside-avoid mb-5"
@@ -78,8 +93,18 @@ function RightSideLabel({ children }: { children: string }) {
   );
 }
 
+// ─── Page ─────────────────────────────────────────────────────────────────────
+
 export function WarRoom() {
   const navigate = useNavigate();
+
+  const { data: tasks = [], isLoading } = useQuery({
+    queryKey: ['tasks'],
+    queryFn: () => getTasks(),
+  });
+
+  const sorted = sortByUrgency(tasks);
+  const [nowTask, ...upNext] = sorted;
 
   return (
     <PageWrapper
@@ -90,19 +115,26 @@ export function WarRoom() {
 
         {/* ── Main column ──────────────────────────────── */}
         <div className="md:col-span-2 space-y-5">
-          {DUMMY_NOW_TASK && (
-            <NowCard task={DUMMY_NOW_TASK} onFocus={() => navigate('/ui/focus/')} />
+
+          {isLoading && (
+            <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />
           )}
 
-          <div>
-            <p
-              className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3"
-              style={{ fontFamily: 'Syne, ui-sans-serif' }}
-            >
-              Up next
-            </p>
-            <UpNextGrid tasks={DUMMY_UP_NEXT} />
-          </div>
+          {!isLoading && nowTask && (
+            <NowCard task={nowTask} onFocus={() => navigate('/ui/focus/')} />
+          )}
+
+          {!isLoading && upNext.length > 0 && (
+            <div>
+              <p
+                className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3"
+                style={{ fontFamily: 'Syne, ui-sans-serif' }}
+              >
+                Up next
+              </p>
+              <UpNextGrid tasks={upNext} />
+            </div>
+          )}
 
           <StaleItemsSection />
         </div>

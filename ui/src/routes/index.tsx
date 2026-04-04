@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { AppLayout } from '@/components/layout/AppLayout';
 import { Focus } from '@/pages/Focus';
+import { SessionComplete } from '@/pages/Focus/SessionComplete';
+import { TimerActive } from '@/pages/Focus/TimerActive';
+import { VillainSelection } from '@/pages/Focus/VillainSelection';
 import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
 import { People } from '@/pages/People';
@@ -34,7 +37,11 @@ function RoutesApp() {
       >
         <Route index element={<WarRoom />} />
         <Route path="tasks/" element={<Tasks />} />
-        <Route path="focus/" element={<Focus />} />
+        <Route path="focus/" element={<Focus />}>
+          <Route index element={<VillainSelection />} />
+          <Route path="session/" element={<TimerActive />} />
+          <Route path="complete/" element={<SessionComplete />} />
+        </Route>
         <Route path="people/" element={<People />} />
         <Route path="metrics/" element={<Metrics />} />
         <Route path="notes/" element={<Notes />} />

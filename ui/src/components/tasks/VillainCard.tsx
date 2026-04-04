@@ -115,9 +115,17 @@ export function VillainCard({ task, featured = false, onClick }: VillainCardProp
           {urgencyLabel && <HandDrawnBadge label={urgencyLabel} />}
         </div>
 
-        <p className="text-white font-bold text-xl leading-snug mb-5 group-hover:text-[#EA580C] transition-colors duration-200">
+        <p className="text-white font-bold text-xl leading-snug group-hover:text-[#EA580C] transition-colors duration-200">
           {task.title}
         </p>
+
+        {task.project && (
+          <div className="flex items-center gap-1.5 mt-1 mb-5">
+            <span className="text-[#4B5563] select-none text-xs font-mono">└</span>
+            <p className="text-xs text-[#6B7280] truncate">{task.project.title}</p>
+          </div>
+        )}
+        {!task.project && <div className="mb-5" />}
 
         <div className="flex items-center gap-2 flex-wrap mb-5">
           <span className="text-[#6B7280] text-[11px] uppercase tracking-wider">
@@ -171,14 +179,21 @@ export function VillainCard({ task, featured = false, onClick }: VillainCardProp
       </div>
 
       <p
-        className={`text-sm leading-snug flex-1 mb-3 ${
+        className={`text-sm leading-snug ${
           isOverdue ? 'font-bold text-[#111827]' : 'font-medium text-[#374151]'
         }`}
       >
         {task.title}
       </p>
 
-      <div className="flex items-center gap-2 flex-wrap mb-3">
+      {task.project && (
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className="text-[#D1D5DB] select-none text-xs font-mono">└</span>
+          <p className="text-xs text-[#9CA3AF] truncate">{task.project.title}</p>
+        </div>
+      )}
+
+      <div className="flex items-center gap-2 flex-wrap mt-3 mb-3">
         <JobContextLabel context={task.jobContext} />
       </div>
 

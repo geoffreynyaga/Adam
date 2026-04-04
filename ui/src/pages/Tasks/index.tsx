@@ -1,9 +1,10 @@
-import { JobContext, PendingCapture, Task, TaskSource, TaskStatus } from '@/types';
+import { JobContext, PendingCapture, TaskSource, TaskStatus } from '@/types';
 import { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
+import { getTasks } from '@/api/tasks.api';
 import { Button } from '@/components/ui/Button';
 import { CaptureInput, CapturePayload } from './CaptureInput';
-import { DUMMY_TASKS } from '@/data/dummy';
 import { FilterBar } from './FilterBar';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PendingSection } from './PendingSection';
@@ -60,7 +61,10 @@ function simulateLLMCapture(payload: CapturePayload, captureId: string): Task {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function Tasks() {
-  const [tasks, setTasks] = useState<Task[]>(DUMMY_TASKS);
+  const { data: apiTasks = [] } = useQuery({
+    queryKey: ['tasks', 'all'],
+    queryFn: () => getTasks('all'),
+  });
   const [pendingCaptures, setPendingCaptures] = useState<PendingCapture[]>([]);
   const [activeContext, setActiveContext] = useState<JobContext | 'all'>('all');
   const [activeStatus, setActiveStatus] = useState<TaskStatus | 'all'>('active');
@@ -89,8 +93,6 @@ export function Tasks() {
     }, 700);
 
     setTimeout(() => {
-      const newTask = simulateLLMCapture(payload, id);
-      setTasks(prev => [newTask, ...prev]);
       setPendingCaptures(prev =>
         prev.map(c => c.id === id ? { ...c, status: 'done' } : c)
       );
@@ -101,7 +103,7 @@ export function Tasks() {
     }, 4800);
   }, []);
 
-  const filtered = tasks.filter(t => {
+  const filtered = apiTasks.filter(t => {
     const ctxMatch = activeContext === 'all' || t.jobContext === activeContext;
     const statusMatch = activeStatus === 'all' || t.status === activeStatus;
     return ctxMatch && statusMatch;

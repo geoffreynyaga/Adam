@@ -42,12 +42,16 @@ class TaskListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
-        qs = (
-            Task.objects
-            .filter(created_by=request.user)
-            .exclude(status='completed')
-            .order_by('priority', '-created_at')
-        )
+        qs = Task.objects.filter(created_by=request.user)
+
+        status_param = request.query_params.get('status')
+        if status_param and status_param != 'all':
+            qs = qs.filter(status=status_param)
+        elif not status_param:
+            # Default: exclude completed — used by WarRoom and Focus
+            qs = qs.exclude(status='completed')
+
+        qs = qs.order_by('priority', '-created_at')
         serializer = TaskSerializer(qs, many=True)
         return Response(serializer.data)
 

@@ -30,9 +30,17 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
       </div>
 
       {/* Title */}
-      <p className={`text-sm text-stone-900 leading-snug flex-1 ${isBoss ? 'font-bold' : 'font-medium'}`}>
+      <p className={`text-sm text-stone-900 leading-snug ${isBoss ? 'font-bold' : 'font-medium'}`}>
         {task.title}
       </p>
+
+      {/* Project */}
+      {task.project && (
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className="text-stone-300 select-none text-xs font-mono">└</span>
+          <p className="text-xs text-stone-400 truncate">{task.project.title}</p>
+        </div>
+      )}
 
       {/* Metadata */}
       <div className="flex items-center gap-2 mt-2 flex-wrap">

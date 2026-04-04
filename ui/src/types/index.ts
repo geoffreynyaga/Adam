@@ -69,6 +69,7 @@ export interface Task {
   completedAt?: string;
   subtasks?: SubTask[];
   currentSubtaskId?: string;
+  project?: { id: string; title: string } | null;
 }
 
 export interface StaleItem {

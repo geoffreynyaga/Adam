@@ -138,7 +138,6 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
         </span>
       </div>
 
-      {/* Title */}
       <p
         className={cn(
           'leading-snug',
@@ -153,6 +152,14 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
       >
         {task.title}
       </p>
+
+      {/* Project — zsh-style indent under title */}
+      {task.project && (
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className={cn('select-none text-xs font-mono', isCritical ? 'text-stone-600' : 'text-stone-300')}>└</span>
+          <p className={cn('text-xs truncate', isCritical ? 'text-stone-500' : 'text-stone-400')}>{task.project.title}</p>
+        </div>
+      )}
 
       {/* Active subtask */}
       {currentSubtask && (

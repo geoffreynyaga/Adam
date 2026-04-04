@@ -135,6 +135,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 3. **Confidence < 0.7** → call `flag_for_review` before any primary tool
 4. **Max 1 retry** on failed tool call validation, then stop and flag
 5. **media/ is the agent filesystem** — skills, profiles, summaries, notes live here as markdown
+6. **Task titles always start with a verb** — imperative, action-first format. Examples: "Review auth middleware PR", "Submit Q2 budget forecast", "Call Sarah re: partnership proposal". Never noun-first ("Q2 budget forecast submission") or gerund-first ("Reviewing the PR"). Apply to all tool call output that produces task `title` fields.
 
 ## Claude Code Rules (enforced in all sessions)
 

@@ -1,10 +1,15 @@
-import { DUMMY_ACTIVE_TASKS } from '@/data/dummy';
-import { Task } from '@/types';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { getTasks } from '@/api/tasks.api';
 import { VillainCard } from '@/components/tasks/VillainCard';
+import type { JobContext, Task } from '@/types';
 
-interface VillainSelectionProps {
-  onSelect: (task: Task) => void;
-}
+const JOB_CONTEXT_LABELS: Record<JobContext, string> = {
+  canonical: 'Canonical',
+  precision_drones: 'Precision Drones',
+  personal: 'Personal',
+};
 
 function sortByUrgency(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
@@ -15,9 +20,22 @@ function sortByUrgency(tasks: Task[]): Task[] {
   });
 }
 
-export function VillainSelection({ onSelect }: VillainSelectionProps) {
-  const sorted = sortByUrgency(DUMMY_ACTIVE_TASKS);
+export function VillainSelection() {
+  const navigate = useNavigate();
+  const [activeFilter, setActiveFilter] = useState<JobContext | null>(null);
+
+  const { data: tasks = [], isLoading, isError } = useQuery({
+    queryKey: ['tasks'],
+    queryFn: () => getTasks(),
+  });
+
+  const filtered = activeFilter ? tasks.filter(t => t.jobContext === activeFilter) : tasks;
+  const sorted = sortByUrgency(filtered);
   const [featured, ...rest] = sorted;
+
+  function handleSelect(task: Task) {
+    navigate('session/', { state: { task } });
+  }
 
   return (
     <div className="max-w-3xl mx-auto py-6">
@@ -25,7 +43,6 @@ export function VillainSelection({ onSelect }: VillainSelectionProps) {
         Choose your{' '}
         <span className="relative inline-block">
           villain
-          {/* Hand-drawn orange underline — signature orange accent, not a background fill */}
           <svg
             className="absolute -bottom-0.5 left-0 w-full overflow-visible pointer-events-none"
             viewBox="0 0 52 5"
@@ -42,19 +59,51 @@ export function VillainSelection({ onSelect }: VillainSelectionProps) {
           </svg>
         </span>
       </h2>
-      <p className="text-sm text-[#6B7280] mb-6">Pick the task you'll defeat in this session.</p>
+      <p className="text-sm text-[#6B7280] mb-4">Pick the task you'll defeat in this session.</p>
 
-      {/* The most overdue task looms full-width — you have to face it or choose to skip it */}
+      {/* Job context filter */}
+      <div className="flex gap-2 mb-6">
+        <button
+          onClick={() => setActiveFilter(null)}
+          className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+            activeFilter === null
+              ? 'bg-stone-900 text-white border-stone-900'
+              : 'text-stone-500 border-stone-200 hover:border-stone-400'
+          }`}
+        >
+          All
+        </button>
+        {(Object.keys(JOB_CONTEXT_LABELS) as JobContext[]).map(ctx => (
+          <button
+            key={ctx}
+            onClick={() => setActiveFilter(ctx === activeFilter ? null : ctx)}
+            className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+              activeFilter === ctx
+                ? 'bg-stone-900 text-white border-stone-900'
+                : 'text-stone-500 border-stone-200 hover:border-stone-400'
+            }`}
+          >
+            {JOB_CONTEXT_LABELS[ctx]}
+          </button>
+        ))}
+      </div>
+
+      {isLoading && <p className="text-sm text-stone-400">Loading tasks…</p>}
+      {isError && <p className="text-sm text-red-400">Could not load tasks.</p>}
+
+      {!isLoading && !isError && sorted.length === 0 && (
+        <p className="text-sm text-stone-400">No open tasks. Add one from the Tasks page.</p>
+      )}
+
       {featured && (
         <div className="mb-4">
-          <VillainCard task={featured} featured onClick={() => onSelect(featured)} />
+          <VillainCard task={featured} featured onClick={() => handleSelect(featured)} />
         </div>
       )}
 
-      {/* Remaining tasks in 2-col grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {rest.map((task) => (
-          <VillainCard key={task.id} task={task} onClick={() => onSelect(task)} />
+        {rest.map(task => (
+          <VillainCard key={task.id} task={task} onClick={() => handleSelect(task)} />
         ))}
       </div>
     </div>
