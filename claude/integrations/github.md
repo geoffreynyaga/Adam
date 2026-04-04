@@ -9,11 +9,11 @@ In the **Multipass repo** only:
 For both: new comments, review requests, status changes, stale detection.
 
 
-## Sync Methods
+## Sync Method
 
-**Webhooks (real-time):** GitHub webhook → `POST /api/v1/integrations/github/webhook/` → Celery `sync_github` task. Handles: PR comments, review requests, issue state changes.
+**Polling only — every hour** via `poll_github` Celery beat task.
 
-**Polling (fallback):** `poll_github` Celery task runs every 6 hours. Catches anything missed by webhooks.
+No webhooks. The Multipass repo is on a company GitHub account where outbound webhooks to personal servers cannot be configured. Hourly polling is sufficient — PR review cycles don't move faster than that.
 
 ## Data Model
 
@@ -42,5 +42,4 @@ PRs and issues can be linked to tasks via `linked_task_id`. When a PR is merged,
 ## Setup
 
 1. GitHub Personal Access Token stored in `.env` as `GITHUB_TOKEN`
-2. Webhook secret stored as `GITHUB_WEBHOOK_SECRET`
-3. Repos to monitor configured in settings (list of `owner/repo` strings)
+2. Repos to monitor configured in settings (list of `owner/repo` strings)

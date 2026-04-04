@@ -89,6 +89,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 | File | Contents |
 |------|----------|
 | `deployment.md` | VPS setup, systemd services, Caddy, backup strategy |
+| `vps-sync.md` | **Local Claude analysis against prod data + notes S3 sync.** fetch_context.py flow, S3 file structure, index_notes command, auth pattern |
 
 ## "If you need X, read Y" Lookup
 
@@ -102,6 +103,8 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 | Add a new screen | `ui/screens.md` (patterns) + `ui/design-language.md` |
 | Add a Celery task | `integrations/background-jobs.md` |
 | Deploy or update the VPS | `deployment.md` |
+| Run Claude analysis against prod data | `vps-sync.md` |
+| Sync notes to S3 / rebuild note index | `vps-sync.md` |
 | Understand cost implications | `intelligence/context-evolution.md` |
 | Add a new metric | `reference/metrics-formulas.md` |
 

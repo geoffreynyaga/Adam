@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { getTasks } from '@/api/tasks.api';
 import { Button } from '@/components/ui/Button';
+import { NewTaskPanel } from '@/components/tasks/NewTaskPanel';
 import { CaptureInput, CapturePayload } from './CaptureInput';
 import { FilterBar } from './FilterBar';
 import { PageWrapper } from '@/components/layout/PageWrapper';
@@ -65,6 +66,7 @@ export function Tasks() {
     queryKey: ['tasks', 'all'],
     queryFn: () => getTasks('all'),
   });
+  const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [pendingCaptures, setPendingCaptures] = useState<PendingCapture[]>([]);
   const [activeContext, setActiveContext] = useState<JobContext | 'all'>('all');
   const [activeStatus, setActiveStatus] = useState<TaskStatus | 'all'>('active');
@@ -110,10 +112,11 @@ export function Tasks() {
   });
 
   return (
+    <>
     <PageWrapper
       title="Tasks"
       subtitle={`${filtered.length} task${filtered.length !== 1 ? 's' : ''}`}
-      action={<Button size="sm">+ New task</Button>}
+      action={<Button size="sm" onClick={() => setNewTaskOpen(true)}>+ New task</Button>}
     >
       <div className="space-y-4">
         <CaptureInput onCapture={handleCapture} />
@@ -138,5 +141,8 @@ export function Tasks() {
         )}
       </div>
     </PageWrapper>
+
+    <NewTaskPanel open={newTaskOpen} onClose={() => setNewTaskOpen(false)} />
+    </>
   );
 }

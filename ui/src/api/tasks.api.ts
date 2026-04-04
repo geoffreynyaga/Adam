@@ -1,4 +1,4 @@
-import { get } from './utils';
+import { get, post } from './utils';
 import type { JobContext, Task, TaskSource, TaskStatus } from '@/types';
 
 // Shape returned by /api/tasks/ — snake_case from Django
@@ -43,4 +43,29 @@ export async function getTasks(status?: 'all' | 'active' | 'completed' | 'snooze
   const query = status ? `?status=${status}` : '';
   const data: ApiTask[] = await get(`/api/tasks/${query}`);
   return data.map(adaptTask);
+}
+
+export interface ApiProject {
+  id: number;
+  title: string;
+  job_context: string;
+}
+
+export async function getProjects(): Promise<ApiProject[]> {
+  return get('/api/tasks/projects/');
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  job_context: string;
+  priority: number;
+  project_id?: number | null;
+  collaborator_ids?: number[];
+  deadline?: string | null;
+  estimated_minutes?: number;
+}
+
+export async function createTask(payload: CreateTaskPayload): Promise<Task> {
+  const data: ApiTask = await post('/api/tasks/create/', payload);
+  return adaptTask(data);
 }

@@ -15,12 +15,10 @@ export function AppLayout() {
       {/* Mobile sidebar — slide-in drawer */}
       {sidebarOpen && (
         <>
-          {/* Backdrop */}
           <div
             className="fixed inset-0 z-30 bg-black/30 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
-          {/* Drawer */}
           <div className="fixed inset-y-0 left-0 z-40 md:hidden">
             <Sidebar onClose={() => setSidebarOpen(false)} />
           </div>
