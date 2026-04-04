@@ -19,6 +19,7 @@ urlpatterns = [
     path('accounts/', include('social_django.urls', namespace='social')),
     path('api/accounts/', include('accounts.api.urls')),
     path('api/people/', include('people.api.urls')),
+    path('api/tasks/', include('tasks.api.urls')),
     path('api/notes/', include('ui.api.urls')),
 
     path('', landing_view, name='landing'),

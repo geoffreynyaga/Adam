@@ -113,9 +113,8 @@ job_context: CharField with choices because it should stay within your fixed thr
   - `priority` — PositiveSmallIntegerField(choices 1–5)
   - `collaborators` — ManyToManyField(people.Contact, blank=True)
   - `source` — InteractionType from people.models CharField(choices: github, gmail, meet, mattermost, calendar, manual) default manual
-  - `villain_level` — CharField(choices: minion, elite, boss) default minion
+  - `villain_level` — computed `@property` from priority (1–2 → boss, 3 → elite, 4–5 → minion); not stored
   - `deadline` — DateTimeField(null=True, blank=True)
-  - `tags` — JSONField(default=list) — flat string list, no separate Tag model yet
   - `estimated_minutes` — PositiveIntegerField(default=0)
   - `actual_minutes` — PositiveIntegerField(null=True, blank=True) calculated later
   - `status` — CharField(choices: active, completed, snoozed, stale) default active
@@ -125,9 +124,11 @@ job_context: CharField with choices because it should stay within your fixed thr
 
 Notes:
 - `Task.project` is FK not M2M; a task belongs to at most one project.
+- `job_context` is required on Task even for standalone tasks — every record must map to the three-context taxonomy.
 - No separate Tag model until there is a clear cross-entity tagging need.
 - `TaskDependency` and `TaskParticipant` dropped from this slice — no UI requires them yet.
 - `FocusSession` deferred to its own slice after tasks are stable.
+- Celery files across all apps use `jobs.py` not `tasks.py` to avoid collision with the `tasks` app name. Autodiscover must set `related_name='jobs'`.
 
 ### Status
 
