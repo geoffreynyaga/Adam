@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from tasks.models import Project, Task
 
-from .serializers import ProjectSerializer, TaskSerializer
+from .serializers import ProjectSerializer, TaskCreateSerializer, TaskListSerializer
 
 
 # ─── Projects ─────────────────────────────────────────────────────────────────
@@ -60,14 +60,14 @@ class TaskListView(APIView):
         tags=['Tasks'],
         summary='List tasks',
         description="""
-Returns tasks owned by the authenticated user.
+            Returns tasks owned by the authenticated user.
 
-**Status filtering via `?status=` query param:**
-- No param — excludes completed tasks (default; used by WarRoom and Focus)
-- `all` — returns every task including completed
-- `active` / `completed` / `snoozed` / `stale` — returns only that status
+            **Status filtering via `?status=` query param:**
+            - No param — excludes completed tasks (default; used by WarRoom and Focus)
+            - `all` — returns every task including completed
+            - `active` / `completed` / `snoozed` / `stale` — returns only that status
 
-Tasks are ordered by priority (1 first) then most recently created.
+            Tasks are ordered by priority (1 first) then most recently created.
         """,
         parameters=[
             OpenApiParameter(
@@ -79,7 +79,7 @@ Tasks are ordered by priority (1 first) then most recently created.
                 enum=['all', 'active', 'completed', 'snoozed', 'stale'],
             ),
         ],
-        responses={200: TaskSerializer(many=True)},
+        responses={200: TaskListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
         qs = Task.objects.filter(created_by=request.user)
@@ -92,7 +92,7 @@ Tasks are ordered by priority (1 first) then most recently created.
             qs = qs.exclude(status='completed')
 
         qs = qs.order_by('priority', '-created_at')
-        serializer = TaskSerializer(qs, many=True)
+        serializer = TaskListSerializer(qs, many=True)
         return Response(serializer.data)
 
 
@@ -103,24 +103,24 @@ class TaskCreateView(APIView):
         tags=['Tasks'],
         summary='Create a task',
         description="""
-Creates a new task. `created_by` is set automatically from the authenticated user.
+            Creates a new task. `created_by` is set automatically from the authenticated user.
 
-**Field notes:**
-- `priority` — 1 (highest) to 5 (lowest). Drives the computed `villain_level` property.
-- `villain_level` — read-only, derived from priority: 1–2 → boss, 3 → elite, 4–5 → minion.
-- `actual_minutes` — read-only, populated later by the focus session system.
-- `project_id` — optional UUID of an existing project. Omit for standalone tasks.
-- `collaborator_ids` — optional list of contact UUIDs.
-- Task `title` must start with a verb (e.g. "Review auth PR", "Submit Q2 forecast").
+            **Field notes:**
+            - `priority` — 1 (highest) to 5 (lowest). Drives the computed `villain_level` property.
+            - `villain_level` — read-only, derived from priority: 1–2 → boss, 3 → elite, 4–5 → minion.
+            - `actual_minutes` — read-only, populated later by the focus session system.
+            - `project_id` — optional UUID of an existing project. Omit for standalone tasks.
+            - `collaborator_ids` — optional list of contact UUIDs.
+            - Task `title` must start with a verb (e.g. "Review auth PR", "Submit Q2 forecast").
         """,
-        request=TaskSerializer,
+        request=TaskCreateSerializer,
         responses={
-            201: TaskSerializer,
+            201: TaskCreateSerializer,
             400: OpenApiResponse(description='Validation error'),
         },
     )
     def post(self, request: Request) -> Response:
-        serializer = TaskSerializer(data=request.data)
+        serializer = TaskCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(created_by=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -132,6 +132,10 @@ Creates a new task. `created_by` is set automatically from the authenticated use
     description='Fetch full task detail or partially update fields. `villain_level` and `actual_minutes` are read-only.',
 )
 class TaskRetrieveUpdateView(generics.RetrieveUpdateAPIView):
-    serializer_class = TaskSerializer
     permission_classes = [IsAuthenticated]
     queryset = Task.objects.all()
+
+    def get_serializer_class(self):
+        if self.request.method in ('PUT', 'PATCH'):
+            return TaskCreateSerializer
+        return TaskListSerializer

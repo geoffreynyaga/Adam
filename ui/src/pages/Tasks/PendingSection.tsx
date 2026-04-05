@@ -1,19 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { JobContext, PendingCapture } from '@/types';
+import { JobContext, JobContextSetting, PendingCapture } from '@/types';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const CONTEXT_COLOR: Record<JobContext, string> = {
-  canonical:        '#0EA5E9',
-  precision_drones: '#10B981',
-  personal:         '#8B5CF6',
-};
-
-const CONTEXT_LABEL: Record<JobContext, string> = {
-  canonical:        'Job A',
-  precision_drones: 'Job B',
-  personal:         'Personal',
-};
+import { getJobContexts } from '@/api/contexts.api';
+import { useQuery } from '@tanstack/react-query';
 
 // ─── Animated thinking dots ───────────────────────────────────────────────────
 
@@ -37,6 +26,10 @@ function ThinkingDots() {
 function PendingCard({ capture }: { capture: PendingCapture }) {
   const { status, raw, meta } = capture;
   const ctx = meta.contextHint;
+  const { data: jobContexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
+  const ctxMeta = ctx ? (jobContexts as JobContextSetting[]).find(c => c.slug === ctx) : null;
+  const ctxColor = ctxMeta?.colorHex ?? '#64748B';
+  const ctxLabel = ctxMeta?.name ?? ctx;
 
   return (
     <motion.div
@@ -52,7 +45,7 @@ function PendingCard({ capture }: { capture: PendingCapture }) {
         {ctx && (
           <div
             className="w-0.5 rounded-full self-stretch flex-shrink-0 mt-0.5"
-            style={{ background: CONTEXT_COLOR[ctx], minHeight: '1rem' }}
+            style={{ background: ctxColor, minHeight: '1rem' }}
           />
         )}
 
@@ -72,12 +65,12 @@ function PendingCard({ capture }: { capture: PendingCapture }) {
                 <span
                   className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
                   style={{
-                    color: CONTEXT_COLOR[ctx],
-                    background: `${CONTEXT_COLOR[ctx]}18`,
+                    color: ctxColor,
+                    background: `${ctxColor}18`,
                     fontFamily: 'Inter, ui-sans-serif',
                   }}
                 >
-                  {CONTEXT_LABEL[ctx]}
+                  {ctxLabel}
                 </span>
               )}
               {meta.typeHints.map(t => (

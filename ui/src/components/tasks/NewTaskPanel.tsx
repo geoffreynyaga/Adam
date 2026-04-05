@@ -3,18 +3,14 @@ import { createTask, getProjects } from '@/api/tasks.api';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { JobContextSetting } from '@/types';
 import { cn } from '@/lib/utils';
+import { getJobContexts } from '@/api/contexts.api';
 import { getPeopleList } from '@/api/people.api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type JobContext = 'canonical' | 'precision_drones' | 'personal';
-
-const JOB_CONTEXTS: { value: JobContext; label: string }[] = [
-  { value: 'canonical',        label: 'Canonical'       },
-  { value: 'precision_drones', label: 'Precision Drones' },
-  { value: 'personal',         label: 'Personal'         },
-];
+type JobContext = string;
 
 const PRIORITY_META: Record<number, { label: string; color: string }> = {
   1: { label: 'Boss',   color: '#DC2626' },
@@ -88,6 +84,12 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
     enabled: open,
   });
 
+  const { data: jobContextOptions = [], isLoading: contextsLoading } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+    enabled: open,
+  });
+
   // Active context: project's context takes precedence over selected context
   const selectedProject = projects.find(p => p.id === projectId) ?? null;
   const activeContext = selectedProject?.context?.slug ?? jobContext;
@@ -112,7 +114,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       handleClose();
     },
-    onError: (err: Error) => setError(err.message),
+    onError: () => setError('Could not save task. Please try again.'),
   });
 
   // ── Handlers ────────────────────────────────────────────────────────────────
@@ -208,27 +210,37 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
               {/* Job context */}
               <div>
                 <FieldLabel>Context *</FieldLabel>
-                <div className="flex gap-2">
-                  {JOB_CONTEXTS.map(({ value, label }) => (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => {
-                        setJobContext(value);
-                        setProjectId(null);
-                        setCollaboratorIds([]);
-                      }}
-                      className={cn(
-                        'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
-                        jobContext === value
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                {contextsLoading ? (
+                  <div className="flex gap-2">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="flex-1 h-8 rounded-lg bg-stone-100 animate-pulse" />
+                    ))}
+                  </div>
+                ) : jobContextOptions.length === 0 ? (
+                  <p className="text-xs text-stone-400 italic">No contexts configured. Add one in admin.</p>
+                ) : (
+                  <div className="flex gap-2 flex-wrap">
+                    {(jobContextOptions as JobContextSetting[]).map(ctx => (
+                      <button
+                        key={ctx.slug}
+                        type="button"
+                        onClick={() => {
+                          setJobContext(ctx.slug);
+                          setProjectId(null);
+                          setCollaboratorIds([]);
+                        }}
+                        className={cn(
+                          'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+                          jobContext === ctx.slug
+                            ? 'bg-stone-900 text-white border-stone-900'
+                            : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300',
+                        )}
+                      >
+                        {ctx.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Project */}

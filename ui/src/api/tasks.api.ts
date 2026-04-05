@@ -6,16 +6,17 @@ interface ApiTask {
   id: number;
   title: string;
   priority: 1 | 2 | 3 | 4 | 5;
-  context: { id: number; name: string; slug: string; color_hex: string } | null;
-  source: string;
   villain_level: 'minion' | 'elite' | 'boss';
+  status: string;
+  source: string;
   deadline: string | null;
   estimated_minutes: number;
   actual_minutes: number | null;
-  status: string;
   created_at: string;
   completed_at: string | null;
+  context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
+  collaborators: { id: number; handle: string }[];
 }
 
 function adaptTask(api: ApiTask): Task {

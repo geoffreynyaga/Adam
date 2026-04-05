@@ -10,12 +10,13 @@
  */
 
 import { AnimatePresence, motion } from 'framer-motion';
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
+import type { JobContext, JobContextSetting } from '@/types';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { confirmCapture, discardCapture, CapturePreviewItem } from '@/api/capture.api';
-import type { JobContext } from '@/types';
 import { cn } from '@/lib/utils';
+import { getJobContexts } from '@/api/contexts.api';
+import { useState } from 'react';
 
 // ─── Priority labels ───────────────────────────────────────────────────────────
 
@@ -25,12 +26,6 @@ const PRIORITY_META: Record<number, { label: string; color: string }> = {
   3: { label: 'Elite',  color: '#D97706' },
   4: { label: 'Minion', color: '#6B7280' },
   5: { label: 'Minion', color: '#6B7280' },
-};
-
-const JOB_CONTEXT_LABEL: Record<JobContext, string> = {
-  canonical:        'Job A',
-  precision_drones: 'Job B',
-  personal:         'Personal',
 };
 
 // ─── Single preview card ───────────────────────────────────────────────────────
@@ -44,6 +39,9 @@ interface CapturePreviewCardProps {
 
 export function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePreviewCardProps) {
   const queryClient = useQueryClient();
+  const { data: jobContexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
+  const ctxMeta = (jobContexts as JobContextSetting[]).find(c => c.slug === job_context);
+  const ctxLabel = ctxMeta?.name ?? job_context;
 
   // Editable fields — pre-populated from Claude's output
   const [title, setTitle]             = useState(item.task.title);
@@ -100,7 +98,7 @@ export function CapturePreviewCard({ item, raw, job_context, onDismiss }: Captur
             P{priority} · {meta.label}
           </span>
           <span className="text-[10px] text-stone-400">
-            {JOB_CONTEXT_LABEL[job_context] ?? job_context}
+            {ctxLabel}
           </span>
         </div>
       </div>

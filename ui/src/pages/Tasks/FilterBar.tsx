@@ -1,4 +1,4 @@
-import { JobContext, TaskStatus } from '@/types';
+import { JobContext, JobContextSetting, TaskStatus } from '@/types';
 import { cn } from '@/lib/utils';
 
 interface FilterBarProps {
@@ -6,21 +6,16 @@ interface FilterBarProps {
   activeStatus: TaskStatus | 'all';
   onContextChange: (ctx: JobContext | 'all') => void;
   onStatusChange: (status: TaskStatus | 'all') => void;
+  jobContexts: JobContextSetting[];
+  contextsLoading?: boolean;
 }
 
-const contexts: { key: JobContext | 'all'; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'canonical', label: 'Job A' },
-  { key: 'precision_drones', label: 'Job B' },
-  { key: 'personal', label: 'Personal' },
-];
-
 const statuses: { key: TaskStatus | 'all'; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'active', label: 'Active' },
-  { key: 'completed', label: 'Done' },
-  { key: 'snoozed', label: 'Snoozed' },
-  { key: 'stale', label: 'Stale' },
+  { key: 'all',       label: 'All'     },
+  { key: 'active',    label: 'Active'  },
+  { key: 'completed', label: 'Done'    },
+  { key: 'snoozed',   label: 'Snoozed' },
+  { key: 'stale',     label: 'Stale'   },
 ];
 
 function PillGroup<T extends string>({
@@ -52,10 +47,23 @@ function PillGroup<T extends string>({
   );
 }
 
-export function FilterBar({ activeContext, activeStatus, onContextChange, onStatusChange }: FilterBarProps) {
+export function FilterBar({ activeContext, activeStatus, onContextChange, onStatusChange, jobContexts, contextsLoading }: FilterBarProps) {
+  const contextOptions: { key: JobContext | 'all'; label: string }[] = [
+    { key: 'all', label: 'All' },
+    ...jobContexts.map(ctx => ({ key: ctx.slug as JobContext, label: ctx.name })),
+  ];
+
   return (
     <div className="flex items-center gap-4 flex-wrap">
-      <PillGroup options={contexts} active={activeContext} onChange={onContextChange} />
+      {contextsLoading ? (
+        <div className="flex gap-1">
+          {[80, 64, 72].map(w => (
+            <div key={w} className="h-7 rounded-md bg-stone-100 animate-pulse" style={{ width: w }} />
+          ))}
+        </div>
+      ) : (
+        <PillGroup options={contextOptions} active={activeContext} onChange={onContextChange} />
+      )}
       <div className="w-px h-4 bg-stone-200" />
       <PillGroup options={statuses} active={activeStatus} onChange={onStatusChange} />
     </div>

@@ -1,16 +1,11 @@
-import type { JobContext, Task } from '@/types';
+import type { JobContext, JobContextSetting, Task } from '@/types';
 
 import { VillainCard } from '@/components/tasks/VillainCard';
+import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-
-const JOB_CONTEXT_LABELS: Record<string, string> = {
-  canonical: 'Canonical',
-  precision_drones: 'Precision Drones',
-  personal: 'Personal',
-};
 
 function sortByUrgency(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
@@ -28,6 +23,10 @@ export function VillainSelection() {
   const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: ['tasks'],
     queryFn: () => getTasks(),
+  });
+  const { data: jobContexts = [], isLoading: contextsLoading } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
   });
 
   const filtered = activeFilter ? tasks.filter(t => t.jobContext === activeFilter) : tasks;
@@ -74,19 +73,27 @@ export function VillainSelection() {
         >
           All
         </button>
-        {(Object.keys(JOB_CONTEXT_LABELS) as JobContext[]).map(ctx => (
-          <button
-            key={ctx}
-            onClick={() => setActiveFilter(ctx === activeFilter ? null : ctx)}
-            className={`text-xs px-3 py-1 rounded-full border transition-colors ${
-              activeFilter === ctx
-                ? 'bg-stone-900 text-white border-stone-900'
-                : 'text-stone-500 border-stone-200 hover:border-stone-400'
-            }`}
-          >
-            {JOB_CONTEXT_LABELS[ctx]}
-          </button>
-        ))}
+        {contextsLoading ? (
+          [80, 96, 72].map(w => (
+            <div key={w} className="h-6 rounded-full bg-stone-100 animate-pulse" style={{ width: w }} />
+          ))
+        ) : jobContexts.length === 0 ? (
+          <span className="text-xs text-stone-400 italic">No contexts configured.</span>
+        ) : (
+          (jobContexts as JobContextSetting[]).map(ctx => (
+            <button
+              key={ctx.slug}
+              onClick={() => setActiveFilter(ctx.slug === activeFilter ? null : ctx.slug as JobContext)}
+              className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+                activeFilter === ctx.slug
+                  ? 'bg-stone-900 text-white border-stone-900'
+                  : 'text-stone-500 border-stone-200 hover:border-stone-400'
+              }`}
+            >
+              {ctx.name}
+            </button>
+          ))
+        )}
       </div>
 
       {isLoading && <p className="text-sm text-stone-400">Loading tasks…</p>}

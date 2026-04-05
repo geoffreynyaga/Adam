@@ -9,6 +9,7 @@ import { NewTaskPanel } from '@/components/tasks/NewTaskPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { TaskCard } from '@/components/tasks/TaskCard';
 import { TaskEmptyState } from './TaskEmptyState';
+import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -19,6 +20,10 @@ export function Tasks() {
   const { data: apiTasks = [] } = useQuery({
     queryKey: ['tasks', 'all'],
     queryFn: () => getTasks('all'),
+  });
+  const { data: jobContexts = [], isLoading: contextsLoading } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
   });
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [activeContext, setActiveContext] = useState<JobContext | 'all'>('all');
@@ -92,6 +97,8 @@ export function Tasks() {
           activeStatus={activeStatus}
           onContextChange={setActiveContext}
           onStatusChange={setActiveStatus}
+          jobContexts={jobContexts}
+          contextsLoading={contextsLoading}
         />
 
         {filtered.length === 0 ? (

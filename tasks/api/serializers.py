@@ -1,7 +1,6 @@
 from rest_framework import serializers
 
 from core.models import JobContext
-from people.api.serializers import ContactSerializer
 from people.models import Contact
 from tasks.models import Project, Task
 
@@ -41,15 +40,64 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'slug', 'created_by', 'created_at', 'updated_at']
 
 
-class TaskSerializer(serializers.ModelSerializer):
+class TaskListSerializer(serializers.ModelSerializer):
+    """Lightweight read-only serializer for task list endpoints."""
+
     villain_level = serializers.CharField(read_only=True)
-    collaborators = ContactSerializer(many=True, read_only=True)
-    collaborator_ids = serializers.PrimaryKeyRelatedField(
-        many=True,
+
+    # Collaborators: just the handle (display name), nothing heavy
+    collaborators = serializers.SerializerMethodField(read_only=True)
+
+    # Project: id + title only
+    project = serializers.SerializerMethodField(read_only=True)
+
+    # Context: name + color for rendering pills
+    context = serializers.SerializerMethodField(read_only=True)
+
+    def get_collaborators(self, obj):
+        return [{'id': c.id, 'handle': c.handle} for c in obj.collaborators.all()]
+
+    def get_project(self, obj):
+        if obj.project:
+            return {'id': obj.project.id, 'title': obj.project.title}
+        return None
+
+    def get_context(self, obj):
+        if obj.context:
+            return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
+        return None
+
+    class Meta:
+        model = Task
+        fields = [
+            'id',
+            'title',
+            'priority',
+            'villain_level',
+            'status',
+            'source',
+            'deadline',
+            'estimated_minutes',
+            'actual_minutes',
+            'created_at',
+            'completed_at',
+            'context',
+            'project',
+            'collaborators',
+        ]
+        read_only_fields = fields
+
+
+class TaskCreateSerializer(serializers.ModelSerializer):
+    """Write serializer for task creation. Returns the same lightweight shape on success."""
+
+    context_slug = serializers.SlugRelatedField(
+        slug_field='slug',
+        queryset=JobContext.objects.all(),
+        source='context',
         write_only=True,
-        source='collaborators',
-        queryset=Contact.objects.all(),
         required=False,
+        allow_null=True,
     )
     project_id = serializers.PrimaryKeyRelatedField(
         queryset=Project.objects.all(),
@@ -58,28 +106,45 @@ class TaskSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
-    project = ProjectSerializer(read_only=True)
+    collaborator_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        write_only=True,
+        source='collaborators',
+        queryset=Contact.objects.all(),
+        required=False,
+    )
+
+    # Read fields returned after save
+    villain_level = serializers.CharField(read_only=True)
+    context = serializers.SerializerMethodField(read_only=True)
+    project = serializers.SerializerMethodField(read_only=True)
+
+    def get_context(self, obj):
+        if obj.context:
+            return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
+        return None
+
+    def get_project(self, obj):
+        if obj.project:
+            return {'id': obj.project.id, 'title': obj.project.title}
+        return None
 
     class Meta:
         model = Task
         fields = [
             'id',
-            'project',
-            'project_id',
             'title',
             'priority',
-            'villain_level',
-            'context',
             'context_slug',
-            'collaborators',
+            'project_id',
             'collaborator_ids',
-            'source',
             'deadline',
             'estimated_minutes',
-            'actual_minutes',
+            # read-only response fields
+            'villain_level',
+            'context',
+            'project',
             'status',
-            'created_by',
             'created_at',
-            'completed_at',
         ]
-        read_only_fields = ['id', 'villain_level', 'actual_minutes', 'created_by', 'created_at', 'completed_at']
+        read_only_fields = ['id', 'villain_level', 'status', 'created_at']
