@@ -1,0 +1,243 @@
+/**
+ * CapturePreview — shown after Claude processes a capture note.
+ *
+ * Left: rendered task card preview
+ * Right: editable fields (title, priority, deadline, estimated time, project)
+ * Bottom: warnings for unresolved @handles or /slugs
+ *
+ * Confirm → POST /api/capture/confirm/
+ * Discard → POST /api/capture/discard/
+ */
+
+import { AnimatePresence, motion } from 'framer-motion';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { confirmCapture, discardCapture, CapturePreviewItem } from '@/api/capture.api';
+import type { JobContext } from '@/types';
+import { cn } from '@/lib/utils';
+
+// ─── Priority labels ───────────────────────────────────────────────────────────
+
+const PRIORITY_META: Record<number, { label: string; color: string }> = {
+  1: { label: 'Boss',   color: '#DC2626' },
+  2: { label: 'Boss',   color: '#DC2626' },
+  3: { label: 'Elite',  color: '#D97706' },
+  4: { label: 'Minion', color: '#6B7280' },
+  5: { label: 'Minion', color: '#6B7280' },
+};
+
+const JOB_CONTEXT_LABEL: Record<JobContext, string> = {
+  canonical:        'Job A',
+  precision_drones: 'Job B',
+  personal:         'Personal',
+};
+
+// ─── Single preview card ───────────────────────────────────────────────────────
+
+interface CapturePreviewCardProps {
+  item: CapturePreviewItem;
+  raw: string;
+  job_context: JobContext;
+  onDismiss: () => void;
+}
+
+export function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePreviewCardProps) {
+  const queryClient = useQueryClient();
+
+  // Editable fields — pre-populated from Claude's output
+  const [title, setTitle]             = useState(item.task.title);
+  const [priority, setPriority]       = useState<1|2|3|4|5>(item.task.priority);
+  const [deadline, setDeadline]       = useState(item.task.deadline ?? '');
+  const [estMinutes, setEstMinutes]   = useState(String(item.task.estimated_minutes ?? 30));
+
+  const confirmMutation = useMutation({
+    mutationFn: () =>
+      confirmCapture({
+        task: {
+          ...item.task,
+          title,
+          priority,
+          deadline: deadline || null,
+          estimated_minutes: parseInt(estMinutes) || 30,
+        },
+        claude_output: item.claude_output,
+        raw,
+        job_context,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onDismiss();
+    },
+  });
+
+  const discardMutation = useMutation({
+    mutationFn: () =>
+      discardCapture({ raw, job_context, claude_output: item.claude_output }),
+    onSuccess: onDismiss,
+  });
+
+  const meta = PRIORITY_META[priority] ?? PRIORITY_META[3];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.18 }}
+      className="bg-white border border-stone-200 rounded-lg shadow-sm overflow-hidden"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100 bg-stone-50">
+        <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          AI Preview
+        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+            style={{ background: `${meta.color}18`, color: meta.color }}
+          >
+            P{priority} · {meta.label}
+          </span>
+          <span className="text-[10px] text-stone-400">
+            {JOB_CONTEXT_LABEL[job_context] ?? job_context}
+          </span>
+        </div>
+      </div>
+
+      <div className="p-4 space-y-3">
+        {/* Unresolved warnings */}
+        {(item.warnings.unresolved_handles.length > 0 || item.warnings.unresolved_project) && (
+          <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 space-y-0.5">
+            {item.warnings.unresolved_handles.length > 0 && (
+              <p>Unresolved people: {item.warnings.unresolved_handles.join(', ')} — assign manually after saving</p>
+            )}
+            {item.warnings.unresolved_project && (
+              <p>Project <span className="font-mono">/{item.warnings.unresolved_project}</span> not found — task will be saved without a project</p>
+            )}
+          </div>
+        )}
+
+        {/* Title */}
+        <div>
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Title</label>
+          <input
+            type="text"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            className="w-full border border-stone-200 rounded-md px-3 py-1.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
+          />
+        </div>
+
+        <div className="flex gap-3">
+          {/* Priority */}
+          <div className="flex-1">
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Priority</label>
+            <div className="flex gap-1">
+              {([1,2,3,4,5] as const).map(p => {
+                const m = PRIORITY_META[p];
+                return (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPriority(p)}
+                    className={cn(
+                      'flex-1 py-1.5 rounded border text-xs font-semibold transition-colors',
+                      priority === p ? 'border-transparent text-white' : 'bg-white border-stone-200 text-stone-400',
+                    )}
+                    style={priority === p ? { backgroundColor: m.color } : {}}
+                  >
+                    {p}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Estimated */}
+          <div className="w-24">
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Est. min</label>
+            <input
+              type="number"
+              min="0"
+              value={estMinutes}
+              onChange={e => setEstMinutes(e.target.value)}
+              className="w-full border border-stone-200 rounded-md px-2 py-1.5 text-sm text-stone-900 text-center focus:outline-none focus:ring-2 focus:ring-orange-200 transition-colors"
+            />
+          </div>
+        </div>
+
+        {/* Deadline */}
+        <div>
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Deadline</label>
+          <input
+            type="datetime-local"
+            value={deadline ? deadline.slice(0, 16) : ''}
+            onChange={e => setDeadline(e.target.value ? `${e.target.value}:00` : '')}
+            className="w-full border border-stone-200 rounded-md px-3 py-1.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 transition-colors"
+          />
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => discardMutation.mutate()}
+            disabled={discardMutation.isPending}
+            className="px-3 py-1.5 text-xs text-stone-400 hover:text-stone-700 transition-colors"
+          >
+            Discard
+          </button>
+          <button
+            type="button"
+            onClick={() => confirmMutation.mutate()}
+            disabled={confirmMutation.isPending || !title.trim()}
+            className="px-4 py-1.5 bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
+          >
+            {confirmMutation.isPending ? 'Saving…' : 'Confirm'}
+          </button>
+        </div>
+
+        {confirmMutation.isError && (
+          <p className="text-xs text-red-500">Save failed — check the fields and try again.</p>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+// ─── Container — renders all previews for a single capture ────────────────────
+
+interface CapturePreviewListProps {
+  previews: CapturePreviewItem[];
+  raw: string;
+  job_context: JobContext;
+  onAllDismissed: () => void;
+}
+
+export function CapturePreviewList({ previews, raw, job_context, onAllDismissed }: CapturePreviewListProps) {
+  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
+
+  function dismiss(index: number) {
+    const next = new Set(dismissed);
+    next.add(index);
+    setDismissed(next);
+    if (next.size === previews.length) onAllDismissed();
+  }
+
+  return (
+    <AnimatePresence>
+      {previews.map((item, i) =>
+        dismissed.has(i) ? null : (
+          <CapturePreviewCard
+            key={i}
+            item={item}
+            raw={raw}
+            job_context={job_context}
+            onDismiss={() => dismiss(i)}
+          />
+        )
+      )}
+    </AnimatePresence>
+  );
+}

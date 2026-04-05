@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils.text import slugify
 
 from core.choices import JobContextChoices
 from people.models import Contact
@@ -37,6 +38,11 @@ class Project(models.Model):
     """
 
     title = models.CharField(max_length=255)
+    slug = models.SlugField(
+        max_length=100,
+        blank=True,
+        help_text='Auto-generated from title. Used in capture text as /slug syntax.',
+    )
     description = models.TextField(blank=True)
     job_context = models.CharField(max_length=32, choices=JobContextChoices.choices)
     status = models.CharField(
@@ -59,6 +65,11 @@ class Project(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.title)[:100]
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.title

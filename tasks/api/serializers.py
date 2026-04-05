@@ -11,6 +11,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'title',
+            'slug',
             'description',
             'job_context',
             'status',
@@ -20,7 +21,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'slug', 'created_by', 'created_at', 'updated_at']
 
 
 class TaskSerializer(serializers.ModelSerializer):

@@ -1,8 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { ApiProject, getProjects } from '@/api/tasks.api';
+import { CaptureMetadata, JobContext, JobContextSetting } from '@/types';
 import { KeyboardEvent, useCallback, useRef, useState } from 'react';
 
-import { CaptureMetadata, JobContext } from '@/types';
-import { DUMMY_CONTACTS } from '@/data/dummy';
+import { getJobContexts } from '@/api/contexts.api';
+import { getPeopleList } from '@/api/people.api';
+import { useQuery } from '@tanstack/react-query';
 
 // ─── Public payload type ──────────────────────────────────────────────────────
 
@@ -17,39 +20,26 @@ export interface CapturePayload {
 interface MentionOption {
   id: string;
   name: string;
+  handle: string;
   initials: string;
   org: string;
   jobContext: JobContext;
-}
-
-interface CommandOption {
-  context: JobContext;
-  command: string;    // text after /  e.g. "canonical"
-  label: string;      // display name  e.g. "Job A"
   color: string;
 }
 
-const ALL_MENTIONS: MentionOption[] = DUMMY_CONTACTS.map(c => ({
-  id: c.id,
-  name: c.name,
-  initials: c.initials,
-  org: c.org,
-  jobContext: c.jobContext,
-}));
-
-const COMMANDS: CommandOption[] = [
-  { context: 'canonical',         command: 'canonical', label: 'Job A',    color: '#0EA5E9' },
-  { context: 'precision_drones',  command: 'precision', label: 'Job B',    color: '#10B981' },
-  { context: 'personal',          command: 'personal',  label: 'Personal', color: '#8B5CF6' },
-];
+interface CommandOption {
+  slug: string;       // project slug  e.g. "tender-q2"
+  label: string;      // project title
+  color: string;
+}
 
 const TYPE_PILLS = ['Reminder', 'Follow-up', 'Meeting note', 'Idea'];
 
-const CONTEXT_COLOR: Record<JobContext, string> = {
-  canonical:        '#0EA5E9',
-  precision_drones: '#10B981',
-  personal:         '#8B5CF6',
-};
+const PROJECT_COLOR = '#EA580C';
+
+function projectToCommand(p: ApiProject): CommandOption {
+  return { slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR };
+}
 
 // ─── Trigger detection ────────────────────────────────────────────────────────
 
@@ -75,18 +65,17 @@ function detectTrigger(text: string, cursorPos: number): TriggerMatch | null {
   return null;
 }
 
-// ─── Extract @mentions from submitted text ────────────────────────────────────
+// ─── Extract @handles from submitted text (raw strings — server resolves IDs) ─
 
-function extractMentions(text: string): string[] {
-  const ids: string[] = [];
-  const regex = /@(\w+(?:\s\w+)*)/g;
+function extractMentionHandles(text: string): string[] {
+  const handles: string[] = [];
+  const regex = /@(\w+)/g;
   let m: RegExpExecArray | null;
   while ((m = regex.exec(text)) !== null) {
-    const query = m[1].toLowerCase();
-    const found = ALL_MENTIONS.find(c => c.name.toLowerCase().startsWith(query));
-    if (found && !ids.includes(found.id)) ids.push(found.id);
+    const handle = `@${m[1]}`;
+    if (!handles.includes(handle)) handles.push(handle);
   }
-  return ids;
+  return handles;
 }
 
 // ─── Autocomplete dropdown ────────────────────────────────────────────────────
@@ -99,7 +88,22 @@ interface DropdownProps {
 }
 
 function AutocompleteDropdown({ type, options, activeIndex, onSelect }: DropdownProps) {
-  if (options.length === 0) return null;
+  if (type === 'mention' && options.length === 0) return null;
+  if (type === 'command' && options.length === 0) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -4 }}
+        transition={{ duration: 0.1 }}
+        className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
+      >
+        <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          No projects yet — create one in the admin.
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
@@ -107,7 +111,7 @@ function AutocompleteDropdown({ type, options, activeIndex, onSelect }: Dropdown
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
       transition={{ duration: 0.1 }}
-      className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-stone-200 rounded-lg shadow-lg overflow-hidden"
+      className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
     >
       {type === 'mention' &&
         (options as MentionOption[]).map((opt, i) => (
@@ -119,9 +123,9 @@ function AutocompleteDropdown({ type, options, activeIndex, onSelect }: Dropdown
             }`}
           >
             <div
-              className="w-6 h-6 rounded-full flex items-center justify-center text-white flex-shrink-0"
+              className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-white rounded-full"
               style={{
-                background: CONTEXT_COLOR[opt.jobContext],
+                background: opt.color,
                 fontSize: 9,
                 fontFamily: 'Inter, ui-sans-serif',
                 fontWeight: 700,
@@ -129,10 +133,10 @@ function AutocompleteDropdown({ type, options, activeIndex, onSelect }: Dropdown
             >
               {opt.initials}
             </div>
-            <span className="text-sm text-stone-800 font-medium" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            <span className="text-sm font-medium text-stone-800" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
               {opt.name}
             </span>
-            <span className="text-xs text-stone-400 ml-1" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
               {opt.org}
             </span>
           </button>
@@ -141,15 +145,15 @@ function AutocompleteDropdown({ type, options, activeIndex, onSelect }: Dropdown
       {type === 'command' &&
         (options as CommandOption[]).map((opt, i) => (
           <button
-            key={opt.command}
+            key={opt.slug}
             onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
               i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'
             }`}
           >
-            <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: opt.color }} />
-            <span className="text-sm text-stone-500 font-mono">/{opt.command}</span>
-            <span className="text-xs text-stone-400 ml-1" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            <div className="flex-shrink-0 w-2 h-2 rounded-full" style={{ background: opt.color }} />
+            <span className="font-mono text-sm text-stone-500">/{opt.slug}</span>
+            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
               — {opt.label}
             </span>
           </button>
@@ -217,6 +221,49 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // ── API data ────────────────────────────────────────────────────────────────
+
+  const { data: apiPeople = [] } = useQuery({
+    queryKey: ['people'],
+    queryFn: getPeopleList,
+  });
+
+  const { data: apiProjects = [] } = useQuery({
+    queryKey: ['projects'],
+    queryFn: getProjects,
+  });
+
+  const { data: jobContexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+  });
+
+  const contextColorMap = (jobContexts as JobContextSetting[]).reduce(
+    (acc, ctx) => {
+      acc[ctx.key] = ctx.colorHex;
+      return acc;
+    },
+    {} as Partial<Record<JobContext, string>>
+  );
+
+  const allMentions: MentionOption[] = (apiPeople as any[]).map(c => ({
+    id: String(c.id),
+    name: c.full_name ?? c.name ?? '',
+    handle: String(c.handle ?? '').trim(),
+    initials: (c.full_name ?? c.name ?? '?').split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase(),
+    org: c.organisation?.name ?? '',
+    jobContext: (c.organisation?.job_context ?? 'personal') as JobContext,
+    color: contextColorMap[(c.organisation?.job_context ?? 'personal') as JobContext] ?? '#64748B',
+  })).filter(c => c.handle.length > 0);
+
+  const allCommands: CommandOption[] = (apiProjects as ApiProject[]).map(projectToCommand);
+
+  const contextPills = (jobContexts as JobContextSetting[]).map(ctx => ({
+    context: ctx.key,
+    label: ctx.label,
+    color: ctx.colorHex,
+  }));
+
   // ── Autocomplete filtering ──────────────────────────────────────────────────
 
   const updateAutocomplete = useCallback((value: string, cursorPos: number) => {
@@ -225,7 +272,9 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
 
     if (trigger.type === 'mention') {
       const q = trigger.query.toLowerCase();
-      const filtered = ALL_MENTIONS.filter(c => c.name.toLowerCase().includes(q));
+      const filtered = allMentions.filter(
+        c => c.name.toLowerCase().includes(q) || c.handle.toLowerCase().includes(q)
+      );
       setAutocomplete(
         filtered.length > 0
           ? { type: 'mention', options: filtered.slice(0, 6), activeIndex: 0 }
@@ -233,16 +282,14 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       );
     } else {
       const q = trigger.query.toLowerCase();
-      const filtered = COMMANDS.filter(
-        c => c.command.startsWith(q) || c.label.toLowerCase().startsWith(q)
+      const filtered = allCommands.filter(
+        c => c.slug.toLowerCase().includes(q) || c.label.toLowerCase().includes(q)
       );
-      setAutocomplete(
-        filtered.length > 0
-          ? { type: 'command', options: filtered, activeIndex: 0 }
-          : null
-      );
+      // Always show the dropdown for commands — even when empty, so user sees "no projects" hint
+      setAutocomplete({ type: 'command', options: filtered, activeIndex: 0 });
     }
-  }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allMentions, allCommands]);
 
   // ── Apply selected option ───────────────────────────────────────────────────
 
@@ -257,11 +304,10 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       let replacement: string;
 
       if (trigger.type === 'mention') {
-        replacement = `@${(option as MentionOption).name} `;
+        replacement = `@${(option as MentionOption).handle} `;
       } else {
         const cmd = option as CommandOption;
-        replacement = `/${cmd.command} `;
-        setContextHint(cmd.context);  // sync pill
+        replacement = `/${cmd.slug} `;
       }
 
       const newText = before + replacement + after;
@@ -338,7 +384,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       meta: {
         contextHint: contextHint ?? undefined,
         typeHints: Array.from(typeHints),
-        mentions: extractMentions(trimmed),
+        mentions: extractMentionHandles(trimmed),
       },
     });
     setText('');
@@ -356,13 +402,13 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     >
       {/* ── Quick context pills ─────────────────────────────────────────── */}
       <div className="flex items-center gap-1.5 flex-wrap px-4 pt-3 pb-2.5 border-b border-stone-100">
-        {COMMANDS.map(cmd => (
+        {contextPills.map(({ context, label, color }) => (
           <ContextPill
-            key={cmd.context}
-            label={cmd.label}
-            color={cmd.color}
-            selected={contextHint === cmd.context}
-            onClick={() => setContextHint(prev => prev === cmd.context ? null : cmd.context)}
+            key={context}
+            label={label}
+            color={color}
+            selected={contextHint === context}
+            onClick={() => setContextHint(prev => prev === context ? null : context)}
           />
         ))}
         <div className="w-px h-3 bg-stone-200 mx-0.5" />
@@ -395,9 +441,9 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             // Delay so onMouseDown on dropdown items fires first
             setTimeout(() => setAutocomplete(null), 150);
           }}
-          placeholder="Dump anything here — tasks, notes, reminders. Use @ for people, / for context."
+          placeholder="Dump anything here — tasks, notes, reminders. Use @ for people, / for projects."
           rows={2}
-          className="w-full px-4 pt-3 pb-2 text-sm text-stone-800 placeholder-stone-400 resize-none outline-none bg-transparent leading-relaxed"
+          className="w-full px-4 pt-3 pb-2 text-sm leading-relaxed bg-transparent outline-none resize-none text-stone-800 placeholder-stone-400"
           style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '72px', maxHeight: '240px' }}
         />
 
@@ -421,7 +467,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.12 }}
-            className="flex items-center justify-between px-4 pb-3 pt-1 overflow-hidden"
+            className="flex items-center justify-between px-4 pt-1 pb-3 overflow-hidden"
           >
             <span className="text-[11px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
               ⌘↵ to send
@@ -436,6 +482,18 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* ── DEBUG: live payload preview — delete when done ───────────── */}
+      {text.trim().length > 0 && (
+        <pre className="mx-4 mb-3 p-2 text-[10px] rounded bg-stone-50 border border-dashed border-stone-300 text-stone-500 overflow-auto">
+          {JSON.stringify({
+            raw: text.trim(),
+            job_context: contextHint ?? 'personal',
+            mentions: extractMentionHandles(text),
+            type_hints: Array.from(typeHints),
+          }, null, 2)}
+        </pre>
+      )}
     </div>
   );
 }

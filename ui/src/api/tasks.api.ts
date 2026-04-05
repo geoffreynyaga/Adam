@@ -48,6 +48,7 @@ export async function getTasks(status?: 'all' | 'active' | 'completed' | 'snooze
 export interface ApiProject {
   id: number;
   title: string;
+  slug: string;
   job_context: string;
 }
 
