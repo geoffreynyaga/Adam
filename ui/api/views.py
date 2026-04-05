@@ -1,46 +1,84 @@
-from pathlib import Path
+import json as _json
+from pathlib import PurePosixPath
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.http import HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_http_methods
 
 
-def _user_notes_root(user) -> Path:
-    """Absolute path to this user's notes folder inside media/notes/."""
-    return Path(settings.MEDIA_ROOT) / 'notes' / user.email
+def _storage_listdir(path: str) -> tuple[list[str], list[str]]:
+    try:
+        directories, files = default_storage.listdir(path)
+    except (FileNotFoundError, NotADirectoryError, OSError):
+        return [], []
+    return sorted(directories), sorted(files)
 
 
-def _build_tree(directory: Path, base: Path) -> list:
+def _path_has_entries(path: str) -> bool:
+    directories, files = _storage_listdir(path)
+    return bool(directories or files)
+
+
+def _user_notes_root(user) -> str:
+    """Storage-relative root for the notes tree exposed in the UI."""
+    notes_root = 'notes'
+    user_root = f'{notes_root}/{user.email}'
+
+    if _path_has_entries(user_root):
+        return user_root
+
+    return notes_root
+
+
+def _build_tree(directory: str, base: str) -> list:
     """
     Recursively build a JSON-serialisable tree of dicts.
     Skips hidden entries (dot-prefixed names).
     """
     entries = []
-    try:
-        items = sorted(directory.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
-    except PermissionError:
-        return entries
+    directories, files = _storage_listdir(directory)
 
-    for item in items:
-        if item.name.startswith('.'):
+    for name in directories:
+        if name.startswith('.'):
             continue
-        rel = str(item.relative_to(base))
-        if item.is_dir():
-            entries.append({
-                'name': item.name,
-                'type': 'folder',
-                'path': rel,
-                'children': _build_tree(item, base),
-            })
-        else:
-            entries.append({
-                'name': item.name,
-                'type': 'file',
-                'path': rel,
-            })
+        child_path = f'{directory}/{name}' if directory else name
+        rel = str(PurePosixPath(child_path).relative_to(base))
+        entries.append({
+            'name': name,
+            'type': 'folder',
+            'path': rel,
+            'children': _build_tree(child_path, base),
+        })
+
+    for name in files:
+        if name.startswith('.'):
+            continue
+        child_path = f'{directory}/{name}' if directory else name
+        rel = str(PurePosixPath(child_path).relative_to(base))
+        entries.append({
+            'name': name,
+            'type': 'file',
+            'path': rel,
+        })
+
     return entries
+
+
+def _resolve_note_path(root: str, rel_path: str) -> str | None:
+    rel_path = rel_path.strip()
+    if not rel_path:
+        return None
+
+    normalized = PurePosixPath(rel_path)
+    if normalized.is_absolute() or '..' in normalized.parts:
+        return None
+
+    if normalized == PurePosixPath('.'):
+        return None
+
+    return str(PurePosixPath(root) / normalized)
 
 
 @login_required
@@ -51,18 +89,18 @@ def notes_tree(request):
     Returns the directory tree for the logged-in user's notes folder.
     """
     root = _user_notes_root(request.user)
-    if not root.exists():
+    if not _path_has_entries(root):
         return JsonResponse({
             'tree': [],
             'debug': {
-                'root': str(root),
+                'root': root,
                 'exists': False,
-                'media_root': str(settings.MEDIA_ROOT),
+                'storage': default_storage.__class__.__name__,
                 'user_email': request.user.email,
             }
         })
     tree = _build_tree(root, root)
-    return JsonResponse({'tree': tree, 'debug': {'root': str(root), 'count': len(tree)}})
+    return JsonResponse({'tree': tree, 'debug': {'root': root, 'count': len(tree), 'storage': default_storage.__class__.__name__}})
 
 
 @login_required
@@ -78,23 +116,21 @@ def note_content(request):
         return HttpResponseBadRequest('Missing path parameter')
 
     root = _user_notes_root(request.user)
-    # Resolve and confirm the target is strictly inside the user's notes dir
-    try:
-        resolved = (root / rel_path).resolve()
-        root_resolved = root.resolve()
-        resolved.relative_to(root_resolved)  # raises ValueError if outside
-    except (ValueError, OSError):
+    storage_path = _resolve_note_path(root, rel_path)
+    if not storage_path:
         return HttpResponseForbidden('Access denied')
 
-    if not resolved.is_file():
+    if not default_storage.exists(storage_path):
         return HttpResponseBadRequest('Not a file')
 
     try:
-        content = resolved.read_text(encoding='utf-8')
+        with default_storage.open(storage_path, 'r') as note_file:
+            content = note_file.read()
     except UnicodeDecodeError:
-        content = resolved.read_text(encoding='latin-1', errors='replace')
+        with default_storage.open(storage_path, 'rb') as note_file:
+            content = note_file.read().decode('latin-1', errors='replace')
 
-    return JsonResponse({'content': content, 'path': rel_path, 'name': resolved.name})
+    return JsonResponse({'content': content, 'path': rel_path, 'name': PurePosixPath(storage_path).name})
 
 
 @login_required
@@ -105,7 +141,6 @@ def note_save(request):
     Body JSON: {"path": "relative/path.md", "content": "..."}
     Writes content back to the file. Path traversal is prevented.
     """
-    import json as _json
     try:
         body = _json.loads(request.body)
     except (ValueError, KeyError):
@@ -118,15 +153,15 @@ def note_save(request):
         return HttpResponseBadRequest('Missing path')
 
     root = _user_notes_root(request.user)
-    try:
-        resolved = (root / rel_path).resolve()
-        root_resolved = root.resolve()
-        resolved.relative_to(root_resolved)
-    except (ValueError, OSError):
+    storage_path = _resolve_note_path(root, rel_path)
+    if not storage_path:
         return HttpResponseForbidden('Access denied')
 
-    if not resolved.suffix == '.md':
+    if PurePosixPath(storage_path).suffix != '.md':
         return HttpResponseBadRequest('Only .md files can be saved')
 
-    resolved.write_text(content, encoding='utf-8')
+    if default_storage.exists(storage_path):
+        default_storage.delete(storage_path)
+    default_storage.save(storage_path, ContentFile(content.encode('utf-8')))
+
     return JsonResponse({'ok': True, 'path': rel_path})
