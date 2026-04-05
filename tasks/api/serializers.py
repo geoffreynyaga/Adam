@@ -84,6 +84,8 @@ class TaskListSerializer(serializers.ModelSerializer):
             'context',
             'project',
             'collaborators',
+            'ai_generated',
+            'ai_description',
         ]
         read_only_fields = fields
 
@@ -140,11 +142,13 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'collaborator_ids',
             'deadline',
             'estimated_minutes',
+            'ai_description',
             # read-only response fields
+            'ai_generated',
             'villain_level',
             'context',
             'project',
             'status',
             'created_at',
         ]
-        read_only_fields = ['id', 'villain_level', 'status', 'created_at']
+        read_only_fields = ['id', 'ai_generated', 'villain_level', 'status', 'created_at']
