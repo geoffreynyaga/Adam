@@ -40,7 +40,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 | `django-apps.md` | All Django apps and their responsibilities |
 | `media-filesystem.md` | `media/` directory structure, naming conventions, agent navigation |
 
-### intelligence/
+### agents/
 | File | Contents |
 |------|----------|
 | `agent-to-django.md` | **Start here for agent integration.** Tool use pattern, DRF validation, retry logic, auth |
@@ -48,17 +48,18 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 | `skill-files.md` | Actual content of every `media/skills/*.md` file |
 | `context-evolution.md` | Context management, tiered memory, self-improvement loop, cost reality (~$23/month) |
 
-### ui/
+### product/ui/
 | File | Contents |
 |------|----------|
 | `design-language.md` | **Minimal Notion-like design spec** — colors, typography, layout principles |
 | `screens.md` | All screen specs adapted for minimal design |
 | `mobile.md` | Expo/React Native mobile app spec |
 
-### features/
+### product/features/
 | File | Contents |
 |------|----------|
 | `capture.md` | Capture engine: text, voice, links, < 3 second task creation |
+| `ai-input-capture.md` | **Full pipeline for the CaptureInput text box** — handle resolution, Claude tool calls, preview/confirm flow, skill file, self-improvement loop |
 | `tasks.md` | Task system, villain framing, priority, boss mechanic |
 | `focus-timer.md` | Focus sessions, distraction logging, session reports |
 | `relationships.md` | Sally's Rule, mind map, per-person tracking, effort logging |
@@ -85,7 +86,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 | `metrics-formulas.md` | All 45 metric formulas across 9 categories with targets |
 | `design-decisions.md` | Why each major architectural decision was made |
 
-### Top-level in claude/
+### operations/
 | File | Contents |
 |------|----------|
 | `deployment.md` | VPS setup, systemd services, Caddy, backup strategy |
@@ -95,24 +96,24 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 
 | Task | File(s) |
 |------|---------|
-| Implement a new Claude tool call | `intelligence/tool-calls.md` + `intelligence/agent-to-django.md` |
-| Write a new skill file | `intelligence/skill-files.md` (see existing patterns) |
+| Implement a new Claude tool call | `agents/tool-calls.md` + `agents/agent-to-django.md` |
+| Write a new skill file | `agents/skill-files.md` (see existing patterns) |
 | Understand the daily log analysis flow | `workflows/daily-log-analysis.md` |
 | Set up a new Django app | `architecture/django-apps.md` + `architecture/project-structure.md` |
-| Style a new UI component | `ui/design-language.md` |
-| Add a new screen | `ui/screens.md` (patterns) + `ui/design-language.md` |
+| Style a new UI component | `product/ui/design-language.md` |
+| Add a new screen | `product/ui/screens.md` (patterns) + `product/ui/design-language.md` |
 | Add a Celery task | `integrations/background-jobs.md` |
-| Deploy or update the VPS | `deployment.md` |
-| Run Claude analysis against prod data | `vps-sync.md` |
-| Sync notes to S3 / rebuild note index | `vps-sync.md` |
-| Understand cost implications | `intelligence/context-evolution.md` |
+| Deploy or update the VPS | `operations/deployment.md` |
+| Run Claude analysis against prod data | `operations/vps-sync.md` |
+| Sync notes to S3 / rebuild note index | `operations/vps-sync.md` |
+| Understand cost implications | `agents/context-evolution.md` |
 | Add a new metric | `reference/metrics-formulas.md` |
 
 ## Agent Loading Patterns
 
 **For interactive analysis sessions (Claude Desktop/Code):**
-1. Load `intelligence/tool-calls.md` — know the tools
-2. Load `intelligence/skill-files.md` — relevant skill(s) for the task
+1. Load `agents/tool-calls.md` — know the tools
+2. Load `agents/skill-files.md` — relevant skill(s) for the task
 3. Load `media/profiles/user.md` — behavioural context
 4. RAG: retrieve relevant notes/summaries from `media/`
 
@@ -123,13 +124,13 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 
 **For Django backend development:**
 1. Read `architecture/django-apps.md` + `architecture/project-structure.md`
-2. Read `intelligence/agent-to-django.md` for any AI integration work
+2. Read `agents/agent-to-django.md` for any AI integration work
 3. Read `reference/design-decisions.md` for why things are the way they are
 
 **For UI development:**
-1. Read `ui/design-language.md` first — all colors, spacing, typography
-2. Read `ui/screens.md` for the specific screen
-3. Check `ui/mobile.md` if working on Expo
+1. Read `product/ui/design-language.md` first — all colors, spacing, typography
+2. Read `product/ui/screens.md` for the specific screen
+3. Check `product/ui/mobile.md` if working on Expo
 
 ## Key Invariants
 

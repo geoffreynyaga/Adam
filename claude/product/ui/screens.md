@@ -1,6 +1,6 @@
 # Screens
 
-All screen specs using the minimal design language. See `ui/design-language.md` for colors, typography, and layout rules.
+All screen specs using the minimal design language. See `product/ui/design-language.md` for colors, typography, and layout rules.
 
 ---
 
@@ -123,7 +123,7 @@ Right panel (2/3) — The Editor:
 
 **Gamification row:** Level badge + XP progress bar + current streak + longest streak.
 
-**Dual-Job Balance Table:** See `features/metrics-gamification.md`.
+**Dual-Job Balance Table:** See `product/features/metrics-gamification.md`.
 
 **Charts:** Completion trend, mood/energy pattern, response time trend.
 

@@ -68,7 +68,7 @@ Apply these principles using the colour palette from agents.md.
 
 ## Supabase vs Self-Hosted
 
-**Self-hosted from day one.** You need filesystem access for agents, and you're a single user. Self-hosted PostgreSQL on a VPS is simpler for this architecture. Full reasoning in `specs/deployment.md`.
+**Self-hosted from day one.** You need filesystem access for agents, and you're a single user. Self-hosted PostgreSQL on a VPS is simpler for this architecture. Full reasoning in `operations/deployment.md`.
 
 ---
 

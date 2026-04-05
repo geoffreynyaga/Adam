@@ -71,7 +71,7 @@ Full stack with rationale. These decisions are final for MVP — don't revisit w
 | Voice transcription | Whisper API | Best STT accuracy |
 | Privacy-sensitive / offline fallback | Ollama (local Llama) | Zero cost, on-device |
 
-**Cost:** ~$23/month total ($20 interactive + $3 scheduled). See `intelligence/context-evolution.md`.
+**Cost:** ~$23/month total ($20 interactive + $3 scheduled). See `agents/context-evolution.md`.
 
 **Internal intelligence app structure** (`server/intelligence/`):
 - `tools.py` — all tool definitions as JSON schemas
@@ -123,4 +123,4 @@ See `integrations/background-jobs.md` for the full schedule.
 
 One Ubuntu 24.04 LTS VPS, systemd services, no Docker in production.
 
-See `deployment.md` for full setup.
+See `operations/deployment.md` for full setup.

@@ -57,7 +57,7 @@ meeting notes, or whatever's on the mind.
 
 ## Claude's Analysis Sequence
 
-Process in this order. Each step uses the tool calls defined in `intelligence/tool-calls.md`.
+Process in this order. Each step uses the tool calls defined in `agents/tool-calls.md`.
 
 ### 1. Log mood (`log_mood`)
 Extract mood and energy from the "Mood & Energy" section.
