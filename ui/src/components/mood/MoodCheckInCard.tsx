@@ -11,11 +11,12 @@ import {
 } from '@/lib/mood';
 import { MoodCaptureMode, MoodEntry, MoodFactor, MoodScore } from '@/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveStaticAssetUrl } from '@/utils';
 
 import { Button } from '@/components/ui/Button';
 import { Player } from '@lottiefiles/react-lottie-player';
 
-const LOTTIE_URL = '/static/ui/lottie/feeling.json';
+const LOTTIE_URL = resolveStaticAssetUrl('/static/ui/lottie/feeling.json');
 
 // Pause between replays (ms) — animation plays, then waits this long before playing again.
 const REPLAY_PAUSE_MS = 5000;

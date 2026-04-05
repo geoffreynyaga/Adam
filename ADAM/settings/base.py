@@ -49,6 +49,7 @@ THIRD_PARTY_APPS = [
     'phonenumber_field',
     'corsheaders',
     'drf_spectacular',
+    'storages',
 ]
 
 OUR_APPS = [
@@ -153,6 +154,7 @@ STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'static'
 STATICFILES_DIRS = [BASE_DIR / 'staticfiles', BASE_DIR / 'ui/static']
 
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 # Tailwind CLI — output into static/ so collectstatic picks it up
