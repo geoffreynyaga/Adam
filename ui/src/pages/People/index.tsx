@@ -1,32 +1,36 @@
+import type { Contact, JobContext, RelationshipStrength } from '@/types';
+import { useMemo, useState } from 'react';
+
 import { AnimatePresence } from 'framer-motion';
+import { Button } from '@/components/ui/Button';
+import { NewPersonPanel } from '@/components/people/NewPersonPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
+import { RelationshipGraph } from '@/components/people/RelationshipGraph';
+import { ViewToggle } from './ViewToggle';
 import { formatDate } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
-import type { Contact, JobContext, RelationshipStrength } from '@/types';
-import { RelationshipGraph } from '@/components/people/RelationshipGraph';
-import { ViewToggle } from './ViewToggle';
 
 // ─── API shape ────────────────────────────────────────────────────────────────
 
-interface ApiOrganisation {
-  id: string;
+interface ApiContext {
+  id: number;
   name: string;
-  colour: string;
-  job_context: string;
+  slug: string;
+  color_hex: string;
 }
 
 interface ApiContact {
   id: string;
   full_name: string;
   handle: string | null;
-  organisation: ApiOrganisation | null;
+  context: ApiContext | null;
   relationship_strength: number;
   last_contacted_at: string | null;
   is_active: boolean;
   created_at: string;
 }
+
 
 // ─── Adapter: API → Contact type ─────────────────────────────────────────────
 
@@ -38,9 +42,9 @@ function adaptContact(c: ApiContact): Contact {
     id:                   c.id,
     name:                 c.full_name,
     initials:             inits,
-    org:                  c.organisation?.name ?? '',
-    orgColour:            c.organisation?.colour,
-    jobContext:           (c.organisation?.job_context as JobContext) ?? 'personal',
+    org:                  c.context?.name ?? '',
+    orgColour:            c.context?.color_hex,
+    jobContext:           (c.context?.slug as JobContext) ?? '',
     relationshipScore:    score,
     relationshipStrength: strength,
     lastContactDate:      c.last_contacted_at ?? '',
@@ -89,7 +93,7 @@ function ScoreRing({ score, size = 44 }: { score: number; size?: number }) {
 
 function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isSelected: boolean; onClick: () => void }) {
   const size = 44;
-  const orgColour = contact.organisation?.colour ?? '#6B7280';
+  const orgColour = contact.context?.color_hex ?? '#6B7280';
   return (
     <button
       onClick={onClick}
@@ -101,7 +105,7 @@ function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isS
       <span
         className="absolute top-3 right-3 w-2 h-2 rounded-full"
         style={{ backgroundColor: orgColour }}
-        title={contact.organisation?.name}
+        title={contact.context?.name}
       />
 
       <div className="flex items-center gap-3">
@@ -119,8 +123,8 @@ function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isS
             style={{ fontFamily: 'Syne, ui-sans-serif' }}>
             {contact.full_name}
           </p>
-          {contact.organisation && (
-            <p className="text-xs truncate text-stone-400">{contact.organisation.name}</p>
+          {contact.context && (
+            <p className="text-xs truncate text-stone-400">{contact.context.name}</p>
           )}
           <p className="text-[11px] text-stone-300 mt-0.5">
             {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never contacted'}
@@ -134,7 +138,7 @@ function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isS
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
 function PersonDetail({ contact, onClose }: { contact: ApiContact; onClose: () => void }) {
-  const orgColour = contact.organisation?.colour ?? '#6B7280';
+  const orgColour = contact.context?.color_hex ?? '#6B7280';
   return (
     <div className="flex flex-col flex-shrink-0 h-full overflow-y-auto bg-white border-l w-72 border-stone-200">
       <div
@@ -143,8 +147,8 @@ function PersonDetail({ contact, onClose }: { contact: ApiContact; onClose: () =
       >
         <div>
           <p className="font-semibold text-stone-900">{contact.full_name}</p>
-          {contact.organisation && (
-            <p className="text-xs mt-0.5" style={{ color: orgColour }}>{contact.organisation.name}</p>
+          {contact.context && (
+            <p className="text-xs mt-0.5" style={{ color: orgColour }}>{contact.context.name}</p>
           )}
           {contact.handle && (
             <p className="text-xs text-stone-400">@{contact.handle}</p>
@@ -189,26 +193,27 @@ function PersonDetail({ contact, onClose }: { contact: ApiContact; onClose: () =
 
 export function People() {
   const [selected, setSelected] = useState<ApiContact | null>(null);
-  const [orgFilter, setOrgFilter] = useState<string | null>(null);
+  const [contextFilter, setContextFilter] = useState<number | null>(null);
   const [view, setView] = useState<PeopleView>('list');
+  const [createOpen, setCreateOpen] = useState(false);
 
   const { data: apiContacts = [] as ApiContact[], isLoading, isError } = useQuery<ApiContact[]>({
     queryKey: ['people'],
     queryFn: getPeopleList,
   });
 
-  const orgs = useMemo(() => {
-    const seen = new Map<string, ApiOrganisation>();
+  const contexts = useMemo(() => {
+    const seen = new Map<number, ApiContext>();
     apiContacts.forEach(c => {
-      if (c.organisation && !seen.has(c.organisation.id)) {
-        seen.set(c.organisation.id, c.organisation);
+      if (c.context && !seen.has(c.context.id)) {
+        seen.set(c.context.id, c.context);
       }
     });
     return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [apiContacts]);
 
-  const filtered = orgFilter
-    ? apiContacts.filter(c => c.organisation?.id === orgFilter)
+  const filtered = contextFilter !== null
+    ? apiContacts.filter(c => c.context?.id === contextFilter)
     : apiContacts;
 
   // Adapted contacts for the graph
@@ -233,37 +238,44 @@ export function People() {
         <PageWrapper
           title="People"
           subtitle={isLoading ? 'Loading…' : `${filtered.length} contacts`}
-          action={<ViewToggle active={view} onChange={setView} />}
+          action={
+            <div className="flex items-center gap-2">
+              <ViewToggle active={view} onChange={setView} />
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                + New person
+              </Button>
+            </div>
+          }
         >
-          {/* Org filters — list view only */}
-          {view === 'list' && !isLoading && !isError && orgs.length > 0 && (
+          {/* Context filters — list view only */}
+          {view === 'list' && !isLoading && !isError && contexts.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-4">
               <button
-                onClick={() => setOrgFilter(null)}
+                onClick={() => setContextFilter(null)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                  orgFilter === null
+                  contextFilter === null
                     ? 'bg-stone-800 text-white'
                     : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
                 }`}
               >
                 All
               </button>
-              {orgs.map(org => (
+              {contexts.map(ctx => (
                 <button
-                  key={org.id}
-                  onClick={() => setOrgFilter(prev => prev === org.id ? null : org.id)}
+                  key={ctx.id}
+                  onClick={() => setContextFilter(prev => prev === ctx.id ? null : ctx.id)}
                   className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                    orgFilter === org.id
+                    contextFilter === ctx.id
                       ? 'text-white border-transparent'
                       : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
                   }`}
-                  style={orgFilter === org.id ? { backgroundColor: org.colour, borderColor: org.colour } : {}}
+                  style={contextFilter === ctx.id ? { backgroundColor: ctx.color_hex, borderColor: ctx.color_hex } : {}}
                 >
                   <span
                     className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: orgFilter === org.id ? 'rgba(255,255,255,0.7)' : org.colour }}
+                    style={{ backgroundColor: contextFilter === ctx.id ? 'rgba(255,255,255,0.7)' : ctx.color_hex }}
                   />
-                  {org.name}
+                  {ctx.name}
                 </button>
               ))}
             </div>
@@ -314,6 +326,8 @@ export function People() {
           />
         )}
       </AnimatePresence>
+
+      <NewPersonPanel open={createOpen} onClose={() => setCreateOpen(false)} />
     </div>
   );
 }

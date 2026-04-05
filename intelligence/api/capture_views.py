@@ -64,6 +64,21 @@ def _extract_slug(text):
     return match.group(1) if match else None
 
 
+def _extract_handles(text: str) -> list[str]:
+    """Extract @handles from free text, preserving order and de-duplicating."""
+    if not text:
+        return []
+    found = re.findall(r'@([A-Za-z0-9._-]+)', text)
+    seen = set()
+    handles = []
+    for h in found:
+        key = h.lower()
+        if key not in seen:
+            seen.add(key)
+            handles.append(h)
+    return handles
+
+
 def _build_diff(original, confirmed):
     diff = {}
     for key in set(original) | set(confirmed):
@@ -146,6 +161,18 @@ class ProcessCaptureView(APIView):
                     dl = f', due {str(t["deadline"])[:10]}' if t['deadline'] else ''
                     context_lines.append(f'    - {t["title"]} (priority {t["priority"]}{dl})')
 
+        # Inject known contacts so Claude can match names/spellings to real handles
+        known_contacts = list(
+            Contact.objects.filter(created_by=request.user)
+            .values('full_name', 'handle')
+            .order_by('full_name')
+        )
+        if known_contacts:
+            context_lines.append('Known contacts (full name → @handle):')
+            for c in known_contacts:
+                if c['handle']:
+                    context_lines.append(f'  - {c["full_name"]} → @{c["handle"]}')
+
         skill_text = _load_skill()
         context_text = '\n'.join(context_lines)
 
@@ -197,14 +224,51 @@ class ProcessCaptureView(APIView):
         for tool_output in tool_calls:
             collaborator_ids = []
             unresolved_handles = []
-            for raw_handle in tool_output.get('collaborators', []):
+
+            # Primary path: collaborators from tool output
+            collaborator_tokens = [
+                str(token).strip()
+                for token in tool_output.get('collaborators', [])
+                if str(token).strip()
+            ]
+
+            # Fallback path: if Claude omitted collaborators, infer from @mentions in title/raw text
+            if not collaborator_tokens:
+                inferred = [
+                    f'@{h}' for h in (
+                        _extract_handles(tool_output.get('title', ''))
+                        + _extract_handles(raw)
+                    )
+                ]
+                seen = set()
+                collaborator_tokens = []
+                for token in inferred:
+                    key = token.lstrip('@').lower()
+                    if key not in seen:
+                        seen.add(key)
+                        collaborator_tokens.append(token)
+
+            for raw_handle in collaborator_tokens:
+                token = str(raw_handle).strip()
+                normalized = token.lstrip('@')
                 contact = Contact.objects.filter(
-                    handle=str(raw_handle).lstrip('@'), created_by=request.user
+                    handle__iexact=normalized, created_by=request.user
                 ).first()
+
+                # If token is a plain name rather than @handle, try a best-effort name match
+                if not contact and '@' not in token:
+                    contact = Contact.objects.filter(
+                        full_name__icontains=token,
+                        created_by=request.user,
+                    ).order_by('id').first()
+
                 if contact:
                     collaborator_ids.append(contact.pk)
                 else:
-                    unresolved_handles.append(str(raw_handle))
+                    unresolved_handles.append(token)
+
+            # Ensure stable, de-duplicated IDs in payload
+            collaborator_ids = list(dict.fromkeys(collaborator_ids))
 
             resolved_project_id = None
             unresolved_project = None

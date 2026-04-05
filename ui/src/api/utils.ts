@@ -37,3 +37,17 @@ export function post(endpoint, body) {
     body: JSON.stringify(body),
   }).then(handleResponse);
 }
+
+export function patch(endpoint, body) {
+  const csrfToken = cookie.load('csrftoken');
+  return fetch(endpoint, {
+    method: 'PATCH',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'X-CSRFToken': csrfToken,
+    },
+    body: JSON.stringify(body),
+  }).then(handleResponse);
+}

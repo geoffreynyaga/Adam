@@ -152,3 +152,66 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'created_at',
         ]
         read_only_fields = ['id', 'ai_generated', 'villain_level', 'status', 'created_at']
+
+
+class TaskUpdateSerializer(serializers.ModelSerializer):
+    """Partial-update serializer: allows editing title, status, and collaborators only."""
+
+    collaborator_ids = serializers.PrimaryKeyRelatedField(
+        many=True,
+        write_only=True,
+        source='collaborators',
+        queryset=Contact.objects.all(),
+        required=False,
+    )
+    status = serializers.ChoiceField(
+        choices=['active', 'completed', 'snoozed'],
+        required=False,
+    )
+
+    # Read-back fields
+    villain_level = serializers.CharField(read_only=True)
+    collaborators = serializers.SerializerMethodField(read_only=True)
+    project = serializers.SerializerMethodField(read_only=True)
+    context = serializers.SerializerMethodField(read_only=True)
+
+    def get_collaborators(self, obj):
+        return [{'id': c.id, 'handle': c.handle} for c in obj.collaborators.all()]
+
+    def get_project(self, obj):
+        if obj.project:
+            return {'id': obj.project.id, 'title': obj.project.title}
+        return None
+
+    def get_context(self, obj):
+        if obj.context:
+            return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
+        return None
+
+    class Meta:
+        model = Task
+        fields = [
+            'id',
+            'title',
+            'status',
+            'collaborator_ids',
+            # read-back
+            'priority',
+            'villain_level',
+            'source',
+            'deadline',
+            'estimated_minutes',
+            'actual_minutes',
+            'created_at',
+            'completed_at',
+            'ai_generated',
+            'ai_description',
+            'context',
+            'project',
+            'collaborators',
+        ]
+        read_only_fields = [
+            'id', 'priority', 'villain_level', 'source', 'deadline',
+            'estimated_minutes', 'actual_minutes', 'created_at', 'completed_at',
+            'ai_generated', 'ai_description',
+        ]

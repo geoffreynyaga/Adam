@@ -1,5 +1,5 @@
 import type { JobContext, Task, TaskSource, TaskStatus } from '@/types';
-import { get, post } from './utils';
+import { get, patch, post } from './utils';
 
 // Shape returned by /api/tasks/ — snake_case from Django
 interface ApiTask {
@@ -37,6 +37,7 @@ function adaptTask(api: ApiTask): Task {
     createdAt: api.created_at,
     completedAt: api.completed_at ?? undefined,
     project: api.project ? { id: String(api.project.id), title: api.project.title } : null,
+    collaborators: api.collaborators ?? [],
   };
 }
 
@@ -69,5 +70,16 @@ export interface CreateTaskPayload {
 
 export async function createTask(payload: CreateTaskPayload): Promise<Task> {
   const data: ApiTask = await post('/api/tasks/create/', payload);
+  return adaptTask(data);
+}
+
+export interface UpdateTaskPayload {
+  title?: string;
+  status?: TaskStatus;
+  collaborator_ids?: number[];
+}
+
+export async function updateTask(id: string | number, payload: UpdateTaskPayload): Promise<Task> {
+  const data: ApiTask = await patch(`/api/tasks/${id}/`, payload);
   return adaptTask(data);
 }

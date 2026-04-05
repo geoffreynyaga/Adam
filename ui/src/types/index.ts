@@ -70,6 +70,7 @@ export interface Task {
   subtasks?: SubTask[];
   currentSubtaskId?: string;
   project?: { id: string; title: string } | null;
+  collaborators?: { id: number; handle: string }[];
 }
 
 export interface StaleItem {

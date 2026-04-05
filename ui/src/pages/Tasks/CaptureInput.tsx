@@ -499,17 +499,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
         )}
       </AnimatePresence>
 
-      {/* ── DEBUG: live payload preview — delete when done ───────────── */}
-      {text.trim().length > 0 && (
-        <pre className="mx-4 mb-3 p-2 text-[10px] rounded bg-stone-50 border border-dashed border-stone-300 text-stone-500 overflow-auto">
-          {JSON.stringify({
-            raw: text.trim(),
-            job_context: contextHint ?? 'personal',
-            mentions: extractMentionHandles(text),
-            type_hints: Array.from(typeHints),
-          }, null, 2)}
-        </pre>
-      )}
+
     </div>
   );
 }

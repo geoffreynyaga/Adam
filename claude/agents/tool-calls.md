@@ -34,6 +34,11 @@ All tool definitions for `intelligence/tools.py`. These are passed directly to t
         "enum": ["canonical", "precision_drones", "personal"],
         "description": "Which life context this belongs to. Required — infer from content if not stated."
       },
+      "collaborators": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "People involved in the task. Use @handles when known. If anyone is mentioned in note/title, include collaborators. If @handle appears in title, include it here as well."
+      },
       "deadline": {
         "type": "string",
         "description": "ISO 8601 date string (YYYY-MM-DD). Optional."

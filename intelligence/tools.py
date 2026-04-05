@@ -57,9 +57,15 @@ CREATE_TASK_TOOL = {
                 "type": "array",
                 "items": {"type": "string"},
                 "description": (
-                    "List of @handles exactly as written in the text. "
-                    "Example: ['@sally', '@jdoe']. "
-                    "Do not resolve to IDs — Django does that after."
+                    "List of @handles for people involved in this task. "
+                    "A 'Known contacts' list is provided in the system context — "
+                    "use it to resolve names or approximate spellings in the text to the correct @handle. "
+                    "If any person is mentioned in the text (or appears in the title), collaborators must be included. "
+                    "If you put @someone in the title, include @someone in collaborators too. "
+                    "If a name in the text matches or closely resembles a known contact's full name, "
+                    "return their @handle. "
+                    "If no match is found, return the name as written (Django will flag it as unresolved). "
+                    "Omit field entirely if no people are mentioned."
                 ),
             },
             "project_slug": {

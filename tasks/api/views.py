@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from tasks.models import Project, Task
 
-from .serializers import ProjectSerializer, TaskCreateSerializer, TaskListSerializer
+from .serializers import ProjectSerializer, TaskCreateSerializer, TaskListSerializer, TaskUpdateSerializer
 
 
 # ─── Projects ─────────────────────────────────────────────────────────────────
@@ -136,6 +136,8 @@ class TaskRetrieveUpdateView(generics.RetrieveUpdateAPIView):
     queryset = Task.objects.all()
 
     def get_serializer_class(self):
-        if self.request.method in ('PUT', 'PATCH'):
+        if self.request.method == 'PATCH':
+            return TaskUpdateSerializer
+        if self.request.method == 'PUT':
             return TaskCreateSerializer
         return TaskListSerializer

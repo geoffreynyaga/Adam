@@ -211,16 +211,21 @@ interface CapturePreviewListProps {
   raw: string;
   job_context: JobContext;
   onAllDismissed: () => void;
+  onPreviewDismissed?: (remainingPreviews: CapturePreviewItem[]) => void;
 }
 
-export function CapturePreviewList({ previews, raw, job_context, onAllDismissed }: CapturePreviewListProps) {
+export function CapturePreviewList({ previews, raw, job_context, onAllDismissed, onPreviewDismissed }: CapturePreviewListProps) {
   const [dismissed, setDismissed] = useState<Set<number>>(new Set());
 
   function dismiss(index: number) {
     const next = new Set(dismissed);
     next.add(index);
     setDismissed(next);
-    if (next.size === previews.length) onAllDismissed();
+    if (next.size === previews.length) {
+      onAllDismissed();
+    } else {
+      onPreviewDismissed?.(previews.filter((_, i) => !next.has(i)));
+    }
   }
 
   return (
