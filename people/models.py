@@ -6,7 +6,7 @@ from django.db import models
 from django.utils.text import slugify
 from django.utils import timezone
 
-from core.choices import JobContextChoices
+from core.models import JobContext
 
 
 class ContactTag(models.TextChoices):
@@ -38,41 +38,6 @@ class Sentiment(models.TextChoices):
     NEGATIVE = 'negative', 'Negative'
 
 
-class Organisation(models.Model):
-    """A company, agency, or group that contacts belong to."""
-
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-
-    name = models.CharField(max_length=200, unique=True)
-    colour = models.CharField(
-        max_length=7,
-        default='#6B7280',
-        help_text='Hex colour code (e.g. #6B7280) used as the org accent in the UI.',
-    )
-    job_context = models.CharField(
-        max_length=32,
-        choices=JobContextChoices.choices,
-        blank=True,
-        help_text='Which of your job contexts this org primarily relates to.',
-    )
-
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='created_organisations',
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ['name']
-
-    def __str__(self) -> str:
-        return self.name
-
-
 class Contact(models.Model):
     """
     A person the user interacts with professionally or personally.
@@ -90,12 +55,13 @@ class Contact(models.Model):
         unique=True,
         help_text='GitHub username, Mattermost handle, etc.',
     )
-    organisation = models.ForeignKey(
-        Organisation,
+    context = models.ForeignKey(
+        JobContext,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
         related_name='contacts',
+        help_text='Which job context this contact primarily belongs to.',
     )
 
     # 0–100 score derived from interaction history via _compute_strength().

@@ -1,8 +1,6 @@
-from django import forms
 from django.contrib import admin
-from django.utils.html import format_html
 
-from .models import Contact, Interaction, Organisation
+from .models import Contact, Interaction
 
 
 class InteractionInline(admin.TabularInline):
@@ -12,37 +10,11 @@ class InteractionInline(admin.TabularInline):
     ordering = ('-occurred_at',)
 
 
-class OrganisationForm(forms.ModelForm):
-    colour = forms.CharField(
-        widget=forms.TextInput(attrs={'type': 'color', 'style': 'width:60px;height:36px;padding:2px;cursor:pointer;'}),
-    )
-
-    class Meta:
-        model = Organisation
-        fields = '__all__'
-
-
-@admin.register(Organisation)
-class OrganisationAdmin(admin.ModelAdmin):
-    form = OrganisationForm
-    list_display = ('name', 'colour_swatch', 'job_context')
-    list_filter = ('job_context',)
-    search_fields = ('name',)
-
-    @admin.display(description='Colour')
-    def colour_swatch(self, obj):
-        return format_html(
-            '<span style="display:inline-block;width:16px;height:16px;border-radius:3px;'
-            'background:{};border:1px solid #ccc;vertical-align:middle;"></span>&nbsp;{}',
-            obj.colour, obj.colour,
-        )
-
-
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
-    list_display = ('full_name', 'organisation', 'relationship_strength', 'last_contacted_at', 'is_active')
-    list_filter = ('is_active', 'organisation')
-    search_fields = ('full_name', 'handle', 'organisation__name')
+    list_display = ('full_name', 'context', 'relationship_strength', 'last_contacted_at', 'is_active')
+    list_filter = ('is_active', 'context')
+    search_fields = ('full_name', 'handle')
     inlines = [InteractionInline]
 
 

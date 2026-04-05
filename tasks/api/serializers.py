@@ -1,11 +1,27 @@
 from rest_framework import serializers
 
+from core.models import JobContext
 from people.api.serializers import ContactSerializer
 from people.models import Contact
 from tasks.models import Project, Task
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    context_slug = serializers.SlugRelatedField(
+        slug_field='slug',
+        queryset=JobContext.objects.all(),
+        source='context',
+        write_only=True,
+        required=False,
+        allow_null=True,
+    )
+    context = serializers.SerializerMethodField(read_only=True)
+
+    def get_context(self, obj):
+        if obj.context:
+            return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
+        return None
+
     class Meta:
         model = Project
         fields = [
@@ -13,7 +29,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             'title',
             'slug',
             'description',
-            'job_context',
+            'context',
+            'context_slug',
             'status',
             'start_date',
             'deadline',
@@ -52,7 +69,8 @@ class TaskSerializer(serializers.ModelSerializer):
             'title',
             'priority',
             'villain_level',
-            'job_context',
+            'context',
+            'context_slug',
             'collaborators',
             'collaborator_ids',
             'source',

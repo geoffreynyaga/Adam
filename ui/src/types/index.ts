@@ -1,6 +1,6 @@
 // ─── Domain enums ────────────────────────────────────────────────────────────
 
-export type JobContext = 'canonical' | 'precision_drones' | 'personal';
+export type JobContext = string;
 export type TaskStatus = 'active' | 'completed' | 'snoozed' | 'stale';
 export type VillainLevel = 'normal' | 'boss';
 export type MoodScore = 0 | 1 | 2 | 3 | 4 | 5;
@@ -228,8 +228,9 @@ export interface Note {
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
 export interface JobContextSetting {
-  key: JobContext;
-  label: string;
+  id: number;
+  name: string;
+  slug: string;
   colorHex: string;
 }
 

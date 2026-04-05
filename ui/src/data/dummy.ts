@@ -602,9 +602,9 @@ export const DUMMY_AI_SUGGESTION = {
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
 export const DUMMY_JOB_CONTEXTS: JobContextSetting[] = [
-  { key: 'canonical', label: 'Job A', colorHex: '#0EA5E9' },
-  { key: 'precision_drones', label: 'Job B', colorHex: '#10B981' },
-  { key: 'personal', label: 'Personal', colorHex: '#8B5CF6' },
+  { id: 1, name: 'Job A', slug: 'canonical', colorHex: '#0EA5E9' },
+  { id: 2, name: 'Job B', slug: 'precision_drones', colorHex: '#10B981' },
+  { id: 3, name: 'Personal', slug: 'personal', colorHex: '#8B5CF6' },
 ];
 
 export const DUMMY_INTEGRATIONS: Integration[] = [

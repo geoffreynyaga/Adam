@@ -1,10 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
+import { createTask, getProjects } from '@/api/tasks.api';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createTask, getProjects } from '@/api/tasks.api';
-import { getPeopleList } from '@/api/people.api';
 import { cn } from '@/lib/utils';
+import { getPeopleList } from '@/api/people.api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -88,19 +88,19 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
     enabled: open,
   });
 
-  // Active context: project's job_context takes precedence over selected context
+  // Active context: project's context takes precedence over selected context
   const selectedProject = projects.find(p => p.id === projectId) ?? null;
-  const activeContext = selectedProject?.job_context ?? jobContext;
+  const activeContext = selectedProject?.context?.slug ?? jobContext;
 
   // Projects filtered to selected job context
   const filteredProjects = jobContext
-    ? projects.filter(p => p.job_context === jobContext)
+    ? projects.filter(p => p.context?.slug === jobContext)
     : projects;
 
   // Contacts filtered to active context
   const filteredContacts = useMemo(() =>
     activeContext
-      ? allContacts.filter((c: any) => c.organisation?.job_context === activeContext)
+      ? allContacts.filter((c: any) => c.context?.slug === activeContext)
       : [],
     [allContacts, activeContext],
   );
@@ -148,7 +148,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
 
     mutation.mutate({
       title: title.trim(),
-      job_context: jobContext,
+      context_slug: jobContext,
       priority,
       project_id:       projectId ?? null,
       collaborator_ids: collaboratorIds.length ? collaboratorIds : undefined,

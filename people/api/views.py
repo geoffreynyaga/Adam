@@ -1,9 +1,9 @@
 from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 
-from people.models import Contact, Interaction, Organisation
+from people.models import Contact, Interaction
 
-from .serializers import ContactSerializer, FollowUpInteractionSerializer, OrganisationSerializer
+from .serializers import ContactSerializer, FollowUpInteractionSerializer
 
 
 class ContactListCreateView(generics.ListCreateAPIView):
@@ -14,18 +14,9 @@ class ContactListCreateView(generics.ListCreateAPIView):
         return (
             Contact.objects
             .filter(is_active=True)
-            .select_related('organisation')
+            .select_related('context')
             .order_by('full_name')
         )
-
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
-
-
-class OrganisationListCreateView(generics.ListCreateAPIView):
-    serializer_class = OrganisationSerializer
-    permission_classes = [IsAuthenticated]
-    queryset = Organisation.objects.all().order_by('name')
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -40,6 +31,6 @@ class FollowUpListView(generics.ListAPIView):
         return (
             Interaction.objects
             .filter(follow_up_required=True)
-            .select_related('contact', 'contact__organisation')
+            .select_related('contact', 'contact__context')
             .order_by('follow_up_at')
         )

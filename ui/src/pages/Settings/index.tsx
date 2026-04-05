@@ -1,7 +1,8 @@
-import { PageWrapper } from '@/components/layout/PageWrapper';
-import { SettingsSection, SettingsRow } from './SettingsSection';
+import { DUMMY_INTEGRATIONS, DUMMY_JOB_CONTEXTS, DUMMY_USER } from '@/data/dummy';
+import { SettingsRow, SettingsSection } from './SettingsSection';
+
 import { IntegrationStatus } from './IntegrationStatus';
-import { DUMMY_JOB_CONTEXTS, DUMMY_INTEGRATIONS, DUMMY_USER } from '@/data/dummy';
+import { PageWrapper } from '@/components/layout/PageWrapper';
 
 export function Settings() {
   return (
@@ -20,7 +21,7 @@ export function Settings() {
         {/* Job contexts */}
         <SettingsSection title="Job contexts" description="The three lenses everything is filtered through.">
           {DUMMY_JOB_CONTEXTS.map(ctx => (
-            <SettingsRow key={ctx.key} label={ctx.label} description={ctx.key}>
+            <SettingsRow key={ctx.slug} label={ctx.name} description={ctx.slug}>
               <span className="w-4 h-4 rounded-sm" style={{ backgroundColor: ctx.colorHex }} />
             </SettingsRow>
           ))}

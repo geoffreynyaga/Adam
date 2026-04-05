@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getTasks } from '@/api/tasks.api';
-import { VillainCard } from '@/components/tasks/VillainCard';
 import type { JobContext, Task } from '@/types';
 
-const JOB_CONTEXT_LABELS: Record<JobContext, string> = {
+import { VillainCard } from '@/components/tasks/VillainCard';
+import { getTasks } from '@/api/tasks.api';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+
+const JOB_CONTEXT_LABELS: Record<string, string> = {
   canonical: 'Canonical',
   precision_drones: 'Precision Drones',
   personal: 'Personal',

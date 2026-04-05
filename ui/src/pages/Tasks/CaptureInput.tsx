@@ -31,6 +31,7 @@ interface CommandOption {
   slug: string;       // project slug  e.g. "tender-q2"
   label: string;      // project title
   color: string;
+  contextSlug?: string | null; // inherited job context, if any
 }
 
 const TYPE_PILLS = ['Reminder', 'Follow-up', 'Meeting note', 'Idea'];
@@ -38,7 +39,7 @@ const TYPE_PILLS = ['Reminder', 'Follow-up', 'Meeting note', 'Idea'];
 const PROJECT_COLOR = '#EA580C';
 
 function projectToCommand(p: ApiProject): CommandOption {
-  return { slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR };
+  return { slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR, contextSlug: p.context?.slug ?? null };
 }
 
 // ─── Trigger detection ────────────────────────────────────────────────────────
@@ -213,6 +214,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [contextHint, setContextHint] = useState<JobContext | null>(null);
+  const [contextLockedByProject, setContextLockedByProject] = useState<string | null>(null); // project slug that set the context
   const [typeHints, setTypeHints] = useState<Set<string>>(new Set());
   const [autocomplete, setAutocomplete] = useState<{
     type: 'mention' | 'command';
@@ -240,10 +242,10 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
 
   const contextColorMap = (jobContexts as JobContextSetting[]).reduce(
     (acc, ctx) => {
-      acc[ctx.key] = ctx.colorHex;
+      acc[ctx.slug] = ctx.colorHex;
       return acc;
     },
-    {} as Partial<Record<JobContext, string>>
+    {} as Record<string, string>
   );
 
   const allMentions: MentionOption[] = (apiPeople as any[]).map(c => ({
@@ -252,15 +254,15 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     handle: String(c.handle ?? '').trim(),
     initials: (c.full_name ?? c.name ?? '?').split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase(),
     org: c.organisation?.name ?? '',
-    jobContext: (c.organisation?.job_context ?? 'personal') as JobContext,
-    color: contextColorMap[(c.organisation?.job_context ?? 'personal') as JobContext] ?? '#64748B',
+    jobContext: (c.context?.slug ?? '') as JobContext,
+    color: contextColorMap[c.context?.slug ?? ''] ?? '#64748B',
   })).filter(c => c.handle.length > 0);
 
   const allCommands: CommandOption[] = (apiProjects as ApiProject[]).map(projectToCommand);
 
   const contextPills = (jobContexts as JobContextSetting[]).map(ctx => ({
-    context: ctx.key,
-    label: ctx.label,
+    context: ctx.slug,
+    label: ctx.name,
     color: ctx.colorHex,
   }));
 
@@ -308,6 +310,11 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       } else {
         const cmd = option as CommandOption;
         replacement = `/${cmd.slug} `;
+        // Auto-select the context pill when the project carries a context
+        if (cmd.contextSlug) {
+          setContextHint(cmd.contextSlug as JobContext);
+          setContextLockedByProject(cmd.slug);
+        }
       }
 
       const newText = before + replacement + after;
@@ -389,6 +396,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     });
     setText('');
     setContextHint(null);
+    setContextLockedByProject(null);
     setTypeHints(new Set());
     setAutocomplete(null);
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -408,9 +416,17 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             label={label}
             color={color}
             selected={contextHint === context}
-            onClick={() => setContextHint(prev => prev === context ? null : context)}
+            onClick={() => {
+              setContextLockedByProject(null); // manual override clears the lock
+              setContextHint(prev => prev === context ? null : context);
+            }}
           />
         ))}
+        {contextLockedByProject && (
+          <span className="text-[10px] text-stone-400 italic ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            set by /{contextLockedByProject}
+          </span>
+        )}
         <div className="w-px h-3 bg-stone-200 mx-0.5" />
         {TYPE_PILLS.map(label => (
           <TypePill

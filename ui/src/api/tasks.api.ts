@@ -1,12 +1,12 @@
-import { get, post } from './utils';
 import type { JobContext, Task, TaskSource, TaskStatus } from '@/types';
+import { get, post } from './utils';
 
 // Shape returned by /api/tasks/ — snake_case from Django
 interface ApiTask {
   id: number;
   title: string;
   priority: 1 | 2 | 3 | 4 | 5;
-  job_context: string;
+  context: { id: number; name: string; slug: string; color_hex: string } | null;
   source: string;
   villain_level: 'minion' | 'elite' | 'boss';
   deadline: string | null;
@@ -23,7 +23,7 @@ function adaptTask(api: ApiTask): Task {
     id: String(api.id),
     title: api.title,
     priority: api.priority,
-    jobContext: api.job_context as JobContext,
+    jobContext: (api.context?.slug ?? '') as JobContext,
     source: api.source as TaskSource,
     deadline: api.deadline ?? undefined,
     tags: [],
@@ -49,7 +49,7 @@ export interface ApiProject {
   id: number;
   title: string;
   slug: string;
-  job_context: string;
+  context: { id: number; name: string; slug: string; color_hex: string } | null;
 }
 
 export async function getProjects(): Promise<ApiProject[]> {
@@ -58,7 +58,7 @@ export async function getProjects(): Promise<ApiProject[]> {
 
 export interface CreateTaskPayload {
   title: string;
-  job_context: string;
+  context_slug: string;
   priority: number;
   project_id?: number | null;
   collaborator_ids?: number[];

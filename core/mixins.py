@@ -1,12 +1,5 @@
-from django.db import models
+# JobContextMixin has been retired.
+# Each model now declares its own ForeignKey to core.JobContext.
+# This file is kept as a stub so any stale imports fail loudly during development.
 
-from .choices import JobContextChoices
-
-
-class JobContextMixin(models.Model):
-    """Reusable job-context field for domain models tied to one top-level context."""
-
-    job_context = models.CharField(max_length=32, choices=JobContextChoices.choices)
-
-    class Meta:
-        abstract = True
+JobContextMixin = None  # noqa: N816 — intentional tombstone

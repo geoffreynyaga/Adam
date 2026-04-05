@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
-from core.choices import JobContextChoices
+from core.models import JobContext
 from people.models import Contact
 
 
@@ -44,7 +44,13 @@ class Project(models.Model):
         help_text='Auto-generated from title. Used in capture text as /slug syntax.',
     )
     description = models.TextField(blank=True)
-    job_context = models.CharField(max_length=32, choices=JobContextChoices.choices)
+    context = models.ForeignKey(
+        JobContext,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='projects',
+    )
     status = models.CharField(
         max_length=20,
         choices=ProjectStatus.choices,
@@ -100,7 +106,13 @@ class Task(models.Model):
         default=3,
         help_text='1 = highest. Drives villain_level: 1-2 → boss, 3 → elite, 4-5 → minion.',
     )
-    job_context = models.CharField(max_length=32, choices=JobContextChoices.choices)
+    context = models.ForeignKey(
+        JobContext,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='tasks',
+    )
     collaborators = models.ManyToManyField(
         Contact,
         blank=True,
@@ -139,7 +151,7 @@ class Task(models.Model):
         indexes = [
             models.Index(fields=['status']),
             models.Index(fields=['deadline']),
-            models.Index(fields=['job_context', 'status']),
+            models.Index(fields=['context', 'status']),
         ]
 
     @property
@@ -149,6 +161,20 @@ class Task(models.Model):
         if self.priority == 3:
             return 'elite'
         return 'minion'
+
+    def save(self, *args, **kwargs):
+        # If this task belongs to a project that has a context, enforce it.
+        # This ensures task.context always matches project.context — no conflicts.
+        if self.project_id:
+            ctx_id = (
+                Project.objects
+                .filter(pk=self.project_id)
+                .values_list('context_id', flat=True)
+                .first()
+            )
+            if ctx_id:
+                self.context_id = ctx_id
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.title
