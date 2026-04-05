@@ -44,8 +44,9 @@ export function Tasks() {
       const result = await processCapture(requestBody.raw, requestBody.job_context);
       setCaptureResult(result);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Capture failed. Try again.';
-      setCaptureError(msg);
+      // err.message is the `error` / `detail` value extracted from the JSON response
+      // by handleResponse in utils.ts — never a raw traceback
+      setCaptureError(err instanceof Error ? err.message : 'Capture failed. Try again.');
     } finally {
       setCaptureProcessing(false);
     }

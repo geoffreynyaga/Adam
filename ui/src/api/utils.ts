@@ -2,8 +2,16 @@ import cookie from 'react-cookies';
 
 async function handleResponse(res) {
   if (!res.ok) {
-    const text = await res.text().catch(() => res.statusText);
-    throw new Error(`${res.status}: ${text}`);
+    // Try to extract a clean message from a JSON error body; fall back to
+    // a generic status string — never expose raw HTML/tracebacks to the UI.
+    let message: string | null = null;
+    try {
+      const json = await res.json();
+      message = json?.detail ?? json?.error ?? json?.message ?? null;
+    } catch {
+      message = null;
+    }
+    throw new Error(message ?? `Request failed (${res.status})`);
   }
   if (res.status === 204) return null;
   return res.json();

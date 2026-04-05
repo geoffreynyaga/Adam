@@ -1,0 +1,90 @@
+"""
+Anthropic tool schemas for the capture pipeline.
+
+Claude receives these schemas and returns tool_use blocks.
+Django post-processes the output: resolves @handles → Contact IDs,
+resolves /slugs → Project IDs, then validates through DRF serializers.
+"""
+
+CREATE_TASK_TOOL = {
+    "name": "create_task",
+    "description": (
+        "Create a structured task from the user's capture note. "
+        "Return @handles and /slugs exactly as written — never resolve them to IDs. "
+        "Call this tool once per distinct action in the note."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "title": {
+                "type": "string",
+                "description": (
+                    "Task title starting with an imperative verb. "
+                    "Examples: 'Review auth PR', 'Submit Q2 forecast', 'Call @alice re: contract'. "
+                    "Max 255 characters."
+                ),
+            },
+            "job_context": {
+                "type": "string",
+                "description": "Echo the job_context slug provided in the system context exactly — never override or infer it.",
+            },
+            "priority": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5,
+                "description": (
+                    "1 = highest urgency. Default 3. "
+                    "Use 1–2 for: urgent, asap, critical, today, hard deadline. "
+                    "Use 4–5 for: someday, low priority, nice-to-have."
+                ),
+            },
+            "deadline": {
+                "type": "string",
+                "description": (
+                    "ISO 8601 datetime: YYYY-MM-DDTHH:MM:00. "
+                    "Convert relative dates (friday, next week, 25 april) using today's date in context. "
+                    "Default time component: T23:59:00. Omit field entirely if no deadline mentioned."
+                ),
+            },
+            "estimated_minutes": {
+                "type": "integer",
+                "description": (
+                    "Estimated minutes to complete. "
+                    "Defaults by type if not specified: follow-up 10, quick call 30, review 45, draft 60, deep work 120."
+                ),
+            },
+            "collaborators": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "List of @handles exactly as written in the text. "
+                    "Example: ['@sally', '@jdoe']. "
+                    "Do not resolve to IDs — Django does that after."
+                ),
+            },
+            "project_slug": {
+                "type": "string",
+                "description": (
+                    "The /slug from the text, without the leading slash. "
+                    "Example: if user wrote '/tender-q2', return 'tender-q2'. "
+                    "Omit field entirely if no /slug in text."
+                ),
+            },
+            "ai_description": {
+                "type": "string",
+                "description": (
+                    "Optional markdown context to attach to the task. "
+                    "Use this for: numbered steps to complete the task, "
+                    "key talking points from meeting notes, a summary of the GitHub issue, "
+                    "reproduction steps for a bug, or any other reference material "
+                    "that will help the user when they actually work on the task. "
+                    "Format as markdown (headings, bullets, code blocks are fine). "
+                    "Omit entirely for simple tasks that need no elaboration."
+                ),
+            },
+        },
+        "required": ["title", "job_context", "priority"],
+    },
+}
+
+ALL_TOOLS = [CREATE_TASK_TOOL]

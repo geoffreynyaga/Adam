@@ -45,3 +45,4 @@ social-auth-app-django==5.4.2
 django-tailwind-cli==4.1.0
 social-auth-core==4.5.4
 drf-spectacular==0.28.0
+anthropic==0.40.0
