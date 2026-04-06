@@ -1,22 +1,23 @@
-import { motion } from 'framer-motion';
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-
-import { getTasks } from '@/api/tasks.api';
-import { getMe } from '@/api/accounts.api';
 import { DUMMY_AI_SUGGESTION, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
-import type { Task } from '@/types';
-import { formatMinutes } from '@/lib/utils';
 
 import { CalendarPreview } from './CalendarPreview';
+import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
 import { NowCard } from '@/components/tasks/NowCard';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PeopleToPing } from './PeopleToPing';
 import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
+import type { Task } from '@/types';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
+import { formatMinutes } from '@/lib/utils';
+import { getMe } from '@/api/accounts.api';
+import { getTasks } from '@/api/tasks.api';
+import { motion } from 'framer-motion';
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 // ─── Up Next grid ─────────────────────────────────────────────────────────────
 
@@ -60,6 +61,33 @@ function UpNextGrid({ tasks }: { tasks: Task[] }) {
   );
 }
 
+function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (task: Task) => void }) {
+  if (!tasks.length) return null;
+  const tilts = useMemo(() => shuffle(TILT_POOL), []);
+
+  return (
+    <div className="gap-3 columns-1 md:columns-3">
+      {tasks.map((task, i) => (
+        <motion.div
+          key={task.id}
+          className="mb-5 break-inside-avoid"
+          initial={{ opacity: 0, y: 24 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, delay: i * 0.07, ease: 'easeOut' }}
+        >
+          <UrgentTaskCard
+            task={task}
+            size={i === 0 ? 'large' : 'normal'}
+            rotation={tilts[i]}
+            isHero={i === 0}
+            onClick={() => onTaskClick(task)}
+          />
+        </motion.div>
+      ))}
+    </div>
+  );
+}
+
 function RightSideLabel({ children }: { children: string }) {
   return (
     <p
@@ -75,6 +103,7 @@ function RightSideLabel({ children }: { children: string }) {
 
 export function WarRoom() {
   const navigate = useNavigate();
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
 
   const { data: tasks = [], isLoading } = useQuery({
     queryKey: ['tasks'],
@@ -89,10 +118,12 @@ export function WarRoom() {
   const staleTasks = tasks.filter(t => t.status === 'stale');
   const orderedActiveTasks = tasks.filter(t => t.status !== 'stale');
   const [nowTask, ...upNext] = orderedActiveTasks;
+  const visibleUpNext = upNext.slice(0, 9);
 
   const greeting = me?.first_name ? `Good morning, ${me.first_name}.` : 'Good morning.';
 
   return (
+    <>
     <PageWrapper
       title={greeting}
       aiMessage={DUMMY_AI_SUGGESTION.message}
@@ -107,10 +138,14 @@ export function WarRoom() {
           )}
 
           {!isLoading && nowTask && (
-            <NowCard task={nowTask} onFocus={() => navigate('/ui/focus/')} />
+            <NowCard
+              task={nowTask}
+              onClick={() => setEditingTask(nowTask)}
+              onFocus={() => navigate('/ui/focus/')}
+            />
           )}
 
-          {!isLoading && upNext.length > 0 && (
+          {!isLoading && visibleUpNext.length > 0 && (
             <div>
               <p
                 className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3"
@@ -118,11 +153,11 @@ export function WarRoom() {
               >
                 Up next
               </p>
-              <UpNextGrid tasks={upNext} />
+              <UpNextGridWithEdit tasks={visibleUpNext} onTaskClick={setEditingTask} />
             </div>
           )}
 
-          <StaleItemsSection tasks={staleTasks} />
+          <StaleItemsSection tasks={staleTasks} onTaskClick={setEditingTask} />
         </div>
 
         {/* ── Right column ─────────────────────────────── */}
@@ -155,5 +190,7 @@ export function WarRoom() {
 
       </div>
     </PageWrapper>
+    <EditTaskPanel task={editingTask} onClose={() => setEditingTask(null)} />
+    </>
   );
 }

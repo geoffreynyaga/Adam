@@ -9,9 +9,10 @@ import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
 interface NowCardProps {
   task: Task;
   onFocus?: () => void;
+  onClick?: () => void;
 }
 
-export function NowCard({ task, onFocus }: NowCardProps) {
+export function NowCard({ task, onFocus, onClick }: NowCardProps) {
   const isBoss = task.villainLevel === 'boss';
   const urgency = getUrgencyLevel(task.deadline);
   const isOverdue = urgency === 'critical' || urgency === 'overdue';
@@ -21,7 +22,18 @@ export function NowCard({ task, onFocus }: NowCardProps) {
   );
 
   return (
-    <div className="bg-[#111827] rounded-xl p-5">
+    <div
+      className="bg-[#111827] rounded-xl p-5 transition-colors cursor-pointer hover:bg-[#0f172a]"
+      onClick={onClick}
+      role="button"
+      tabIndex={0}
+      onKeyDown={event => {
+        if ((event.key === 'Enter' || event.key === ' ') && onClick) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+    >
 
       {/* Top row: FOCUS NOW left, source icon + context + duration right */}
       <div className="flex items-center justify-between mb-4">
@@ -112,7 +124,15 @@ export function NowCard({ task, onFocus }: NowCardProps) {
       </div>
 
       <div className="mt-4">
-        <Button variant="light" size="sm" onClick={onFocus} className="justify-center w-full font-semibold">
+        <Button
+          variant="light"
+          size="sm"
+          onClick={event => {
+            event.stopPropagation();
+            onFocus?.();
+          }}
+          className="justify-center w-full font-semibold"
+        >
           Start focus session
         </Button>
       </div>

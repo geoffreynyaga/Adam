@@ -3,13 +3,14 @@ import type { Task } from '@/types';
 
 interface StaleItemsSectionProps {
   tasks: Task[];
+  onTaskClick?: (task: Task) => void;
 }
 
 function daysSince(iso: string): number {
   return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
 }
 
-export function StaleItemsSection({ tasks }: StaleItemsSectionProps) {
+export function StaleItemsSection({ tasks, onTaskClick }: StaleItemsSectionProps) {
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
@@ -36,6 +37,7 @@ export function StaleItemsSection({ tasks }: StaleItemsSectionProps) {
           {tasks.map(task => (
             <StaleItemRow
               key={task.id}
+              onClick={() => onTaskClick?.(task)}
               item={{
                 taskId: task.id,
                 title: task.title,
