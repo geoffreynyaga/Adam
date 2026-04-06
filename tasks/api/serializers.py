@@ -1,8 +1,9 @@
 from rest_framework import serializers
+from django.utils import timezone
 
 from core.models import JobContext
 from people.models import Contact
-from tasks.models import Project, Task
+from tasks.models import Project, Task, TaskStatus
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -187,6 +188,17 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         if obj.context:
             return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
         return None
+
+    def update(self, instance, validated_data):
+        next_status = validated_data.get('status', instance.status)
+
+        if 'status' in validated_data:
+            if next_status == TaskStatus.COMPLETED:
+                validated_data['completed_at'] = timezone.now()
+            elif instance.status == TaskStatus.COMPLETED and next_status != TaskStatus.COMPLETED:
+                validated_data['completed_at'] = None
+
+        return super().update(instance, validated_data)
 
     class Meta:
         model = Task
