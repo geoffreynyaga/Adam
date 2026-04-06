@@ -67,7 +67,8 @@ class TaskListView(APIView):
             - `all` — returns every task including completed
             - `active` / `completed` / `snoozed` / `stale` — returns only that status
 
-            Tasks are ordered by priority (1 first) then most recently created.
+            Tasks are ordered by urgency: earliest deadline first, then priority (1 first).
+            This naturally places overdue tasks first and tasks without deadlines last.
         """,
         parameters=[
             OpenApiParameter(
@@ -91,7 +92,7 @@ class TaskListView(APIView):
             # Default: exclude completed — used by WarRoom and Focus
             qs = qs.exclude(status='completed')
 
-        qs = qs.order_by('priority', '-created_at')
+        qs = qs.order_by('deadline', 'priority')
         serializer = TaskListSerializer(qs, many=True)
         return Response(serializer.data)
 

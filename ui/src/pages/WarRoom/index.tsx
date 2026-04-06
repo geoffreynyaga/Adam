@@ -18,29 +18,6 @@ import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
 
-// ─── Urgency sort ─────────────────────────────────────────────────────────────
-// 1. Overdue tasks first, most overdue (largest abs days) first
-// 2. Non-overdue tasks, nearest deadline first
-// 3. No-deadline tasks last
-
-function sortByUrgency(tasks: Task[]): Task[] {
-  const now = Date.now();
-  return [...tasks].sort((a, b) => {
-    const aMs = a.deadline ? new Date(a.deadline).getTime() : null;
-    const bMs = b.deadline ? new Date(b.deadline).getTime() : null;
-    const aOverdue = aMs !== null && aMs < now;
-    const bOverdue = bMs !== null && bMs < now;
-
-    if (aOverdue && bOverdue) return aMs! - bMs!;   // most overdue (earliest) first
-    if (aOverdue) return -1;
-    if (bOverdue) return 1;
-    if (aMs !== null && bMs !== null) return aMs - bMs; // nearest deadline first
-    if (aMs !== null) return -1;
-    if (bMs !== null) return 1;
-    return 0;
-  });
-}
-
 // ─── Up Next grid ─────────────────────────────────────────────────────────────
 
 const TILT_POOL = [
@@ -62,11 +39,11 @@ function UpNextGrid({ tasks }: { tasks: Task[] }) {
   const tilts = useMemo(() => shuffle(TILT_POOL), []);
 
   return (
-    <div className="columns-2 md:columns-3 gap-3">
+    <div className="gap-3 columns-1 md:columns-3">
       {tasks.map((task, i) => (
         <motion.div
           key={task.id}
-          className="break-inside-avoid mb-5"
+          className="mb-5 break-inside-avoid"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: i * 0.07, ease: 'easeOut' }}
@@ -110,8 +87,8 @@ export function WarRoom() {
   });
 
   const staleTasks = tasks.filter(t => t.status === 'stale');
-  const sorted = sortByUrgency(tasks.filter(t => t.status !== 'stale'));
-  const [nowTask, ...upNext] = sorted;
+  const orderedActiveTasks = tasks.filter(t => t.status !== 'stale');
+  const [nowTask, ...upNext] = orderedActiveTasks;
 
   const greeting = me?.first_name ? `Good morning, ${me.first_name}.` : 'Good morning.';
 
@@ -120,10 +97,10 @@ export function WarRoom() {
       title={greeting}
       aiMessage={DUMMY_AI_SUGGESTION.message}
     >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 
         {/* ── Main column ──────────────────────────────── */}
-        <div className="md:col-span-2 space-y-5">
+        <div className="space-y-5 md:col-span-2">
 
           {isLoading && (
             <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />
