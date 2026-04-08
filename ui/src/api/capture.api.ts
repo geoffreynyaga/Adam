@@ -10,6 +10,7 @@ export interface CaptureTaskPreview {
   collaborator_ids: number[];
   project_id: number | null;
   source: string;
+  ai_description?: string | null;
 }
 
 export interface CaptureWarnings {
