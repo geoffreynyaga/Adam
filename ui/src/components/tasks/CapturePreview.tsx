@@ -227,33 +227,31 @@ interface CapturePreviewListProps {
   onPreviewDismissed?: (remainingPreviews: CapturePreviewItem[]) => void;
 }
 
-export function CapturePreviewList({ previews, raw, job_context, onAllDismissed, onPreviewDismissed }: CapturePreviewListProps) {
-  const [dismissed, setDismissed] = useState<Set<number>>(new Set());
+export function CapturePreviewList({ previews: initialPreviews, raw, job_context, onAllDismissed, onPreviewDismissed }: CapturePreviewListProps) {
+  // Own a local copy so index shifts from parent state updates don't corrupt dismissal tracking
+  const [previews, setPreviews] = useState(initialPreviews);
 
   function dismiss(index: number) {
-    const next = new Set(dismissed);
-    next.add(index);
-    setDismissed(next);
-    if (next.size === previews.length) {
+    const remaining = previews.filter((_, i) => i !== index);
+    setPreviews(remaining);
+    if (remaining.length === 0) {
       onAllDismissed();
     } else {
-      onPreviewDismissed?.(previews.filter((_, i) => !next.has(i)));
+      onPreviewDismissed?.(remaining);
     }
   }
 
   return (
     <AnimatePresence>
-      {previews.map((item, i) =>
-        dismissed.has(i) ? null : (
-          <CapturePreviewCard
-            key={i}
-            item={item}
-            raw={raw}
-            job_context={job_context}
-            onDismiss={() => dismiss(i)}
-          />
-        )
-      )}
+      {previews.map((item, i) => (
+        <CapturePreviewCard
+          key={`${item.task.title}-${i}`}
+          item={item}
+          raw={raw}
+          job_context={job_context}
+          onDismiss={() => dismiss(i)}
+        />
+      ))}
     </AnimatePresence>
   );
 }
