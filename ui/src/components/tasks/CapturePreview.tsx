@@ -13,6 +13,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
 import type { JobContext, JobContextSetting } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import ReactMarkdown from 'react-markdown';
 
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
@@ -175,6 +176,18 @@ export function CapturePreviewCard({ item, raw, job_context, onDismiss }: Captur
             className="w-full border border-stone-200 rounded-md px-3 py-1.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 transition-colors"
           />
         </div>
+
+        {/* AI description — read-only, shown only when present */}
+        {item.task.ai_description && (
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
+              AI notes
+            </label>
+            <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-600 prose prose-xs max-w-none prose-p:my-0.5 prose-li:my-0 prose-headings:text-stone-700 prose-headings:text-xs prose-code:text-[11px]">
+              <ReactMarkdown>{item.task.ai_description}</ReactMarkdown>
+            </div>
+          </div>
+        )}
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-2 pt-1">
