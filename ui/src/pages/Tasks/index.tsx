@@ -43,8 +43,8 @@ function saveCaptureCache(result: ProcessCaptureResponse | null) {
 
 export function Tasks() {
   const { data: apiTasks = [] } = useQuery({
-    queryKey: ['tasks', 'all'],
-    queryFn: () => getTasks('all'),
+    queryKey: ['tasks'],
+    queryFn: () => getTasks(),
   });
   const { data: jobContexts = [], isLoading: contextsLoading } = useQuery({
     queryKey: ['job-contexts'],
