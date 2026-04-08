@@ -1,17 +1,31 @@
 import cookie from 'react-cookies';
 
-async function handleResponse(res) {
+export class ApiError extends Error {
+  debug?: Record<string, unknown>;
+  status: number;
+
+  constructor(message: string, status: number, debug?: Record<string, unknown>) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.debug = debug;
+  }
+}
+
+async function handleResponse(res: Response) {
   if (!res.ok) {
     // Try to extract a clean message from a JSON error body; fall back to
     // a generic status string — never expose raw HTML/tracebacks to the UI.
     let message: string | null = null;
+    let debug: Record<string, unknown> | undefined;
     try {
       const json = await res.json();
       message = json?.detail ?? json?.error ?? json?.message ?? null;
+      debug = json?.debug ?? undefined;
     } catch {
       message = null;
     }
-    throw new Error(message ?? `Request failed (${res.status})`);
+    throw new ApiError(message ?? `Request failed (${res.status})`, res.status, debug);
   }
   if (res.status === 204) return null;
   return res.json();

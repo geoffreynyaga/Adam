@@ -1,6 +1,8 @@
 import { CaptureInput, CapturePayload } from './CaptureInput';
 import { ProcessCaptureResponse, processCapture } from '@/api/capture.api';
+import { ApiError } from '@/api/utils';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { CapturePreviewList } from '@/components/tasks/CapturePreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
@@ -13,6 +15,73 @@ import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+
+// ─── Error types ──────────────────────────────────────────────────────────────
+
+interface CaptureErrorState {
+  message: string;
+  debug?: {
+    exception?: string;
+    status_code?: number;
+    message?: string;
+    payload?: { raw: string; job_context: string };
+  };
+}
+
+// ─── Debug panel ─────────────────────────────────────────────────────────────
+
+function CaptureErrorPanel({ error, onDismiss }: { error: CaptureErrorState; onDismiss: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDebug = !!error.debug;
+
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 overflow-hidden">
+      <div className="flex items-start justify-between gap-3 px-4 py-3">
+        <div className="flex items-start gap-2 min-w-0">
+          <span className="mt-0.5 flex-shrink-0 text-red-500">⚠</span>
+          <div className="min-w-0">
+            <p className="text-sm text-red-700">{error.message} Your text has been kept.</p>
+            {hasDebug && (
+              <button
+                onClick={() => setExpanded(v => !v)}
+                className="mt-1 text-xs text-red-500 hover:text-red-700 transition-colors"
+              >
+                {expanded ? 'Hide details ▴' : 'Show details ▾'}
+              </button>
+            )}
+          </div>
+        </div>
+        <button onClick={onDismiss} className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors text-lg leading-none">×</button>
+      </div>
+
+      <AnimatePresence>
+        {expanded && error.debug && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.15 }}
+            className="overflow-hidden"
+          >
+            <div className="border-t border-red-200 bg-red-100/60 px-4 py-3 font-mono text-xs text-red-800 space-y-1">
+              {error.debug.exception && (
+                <p><span className="font-bold">{error.debug.exception}</span>{error.debug.status_code ? ` (${error.debug.status_code})` : ''}</p>
+              )}
+              {error.debug.message && <p className="text-red-700">{error.debug.message}</p>}
+              {error.debug.payload && (
+                <div className="mt-2 space-y-0.5">
+                  <p className="text-red-500 font-sans text-[10px] uppercase tracking-wider">Payload sent</p>
+                  <p>job_context: {error.debug.payload.job_context}</p>
+                  <p>raw: "{error.debug.payload.raw.slice(0, 120)}{error.debug.payload.raw.length > 120 ? '…' : ''}"</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
 // ─── LocalStorage helpers ─────────────────────────────────────────────────────
 
@@ -56,7 +125,7 @@ export function Tasks() {
 
   // ── Capture pipeline state ──────────────────────────────────────────────────
   const [captureProcessing, setCaptureProcessing] = useState(false);
-  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [captureError, setCaptureError] = useState<CaptureErrorState | null>(null);
   // Initialise from localStorage so pending previews survive a page refresh / tab close
   const [captureResult, setCaptureResult] = useState<ProcessCaptureResponse | null>(loadCaptureCache);
 
@@ -76,9 +145,10 @@ export function Tasks() {
       const result = await processCapture(requestBody.raw, requestBody.job_context);
       updateCaptureResult(result);
     } catch (err: unknown) {
-      // err.message is the `error` / `detail` value extracted from the JSON response
-      // by handleResponse in utils.ts — never a raw traceback
-      setCaptureError(err instanceof Error ? err.message : 'Capture failed. Try again.');
+      const message = err instanceof Error ? err.message : 'Capture failed. Try again.';
+      const debug = err instanceof ApiError ? err.debug : undefined;
+      setCaptureError({ message, debug });
+      throw err; // re-throw so CaptureInput keeps the text
     } finally {
       setCaptureProcessing(false);
     }
@@ -104,9 +174,10 @@ export function Tasks() {
 
         {/* Error */}
         {captureError && (
-          <div className="px-4 py-3 border border-red-100 rounded-lg bg-red-50">
-            <p className="text-sm text-red-700">{captureError}</p>
-          </div>
+          <CaptureErrorPanel
+            error={captureError}
+            onDismiss={() => setCaptureError(null)}
+          />
         )}
 
         {/* Preview */}

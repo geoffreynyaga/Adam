@@ -12,12 +12,15 @@ Capture views — AI-powered quick-capture pipeline.
     Logs a discard event without saving.
 """
 
+import logging
 import re
 from datetime import date
 from pathlib import Path
 
 import anthropic
 from decouple import config
+
+logger = logging.getLogger(__name__)
 from django.conf import settings
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
@@ -124,6 +127,8 @@ class ProcessCaptureView(APIView):
         raw = data.get('raw', '').strip()
         job_context = data.get('job_context', '').strip()
 
+        logger.info('capture.process: received request len=%d job_context=%s user=%s', len(raw), job_context, request.user)
+
         if not raw:
             return Response({'error': 'raw text is required'}, status=400)
         if not job_context:
@@ -147,6 +152,9 @@ class ProcessCaptureView(APIView):
                     'context_slug': project.context.slug if project.context else '',
                     'open_tasks': open_tasks,
                 }
+                logger.info('capture.process: loaded project context slug=%s open_tasks=%d', project_slug, len(open_tasks))
+            else:
+                logger.warning('capture.process: project slug not found slug=%s', project_slug)
 
         # ── 2. Build Claude context ────────────────────────────────────────
         today = date.today().isoformat()
@@ -161,7 +169,6 @@ class ProcessCaptureView(APIView):
                     dl = f', due {str(t["deadline"])[:10]}' if t['deadline'] else ''
                     context_lines.append(f'    - {t["title"]} (priority {t["priority"]}{dl})')
 
-        # Inject known contacts so Claude can match names/spellings to real handles
         known_contacts = list(
             Contact.objects.filter(created_by=request.user)
             .values('full_name', 'handle')
@@ -178,7 +185,6 @@ class ProcessCaptureView(APIView):
 
         # ── 3. Call Claude ─────────────────────────────────────────────────
         if config('IS_CLAUDE_TESTING', default=False, cast=bool):
-            # Mock response for testing
             message = MockMessage({
                 'title': f'Captured: {raw[:50]}',
                 'job_context': job_context,
@@ -190,24 +196,85 @@ class ProcessCaptureView(APIView):
                 'ai_description': '**Mock capture.** No real AI description in test mode.',
             })
         else:
-            # Real API call
+            _debug_payload = {'raw': raw[:300], 'job_context': job_context}
+            logger.info('capture.process: calling Claude model=claude-haiku-4-5-20251001 max_tokens=4096')
             try:
                 client = anthropic.Anthropic(api_key=config('ANTHROPIC_API_KEY'))
                 message = client.messages.create(
                     model='claude-haiku-4-5-20251001',
-                    max_tokens=1024,
+                    max_tokens=4096,
                     system=f'{skill_text}\n\n---\n\n{context_text}',
                     tools=ALL_TOOLS,  # type: ignore[arg-type]
                     messages=[{'role': 'user', 'content': raw}],
                 )
-            except anthropic.AuthenticationError:
-                return Response({'error': 'AI service is not configured. Contact the admin.'}, status=503)
-            except anthropic.RateLimitError:
-                return Response({'error': 'AI rate limit reached. Wait a moment and try again.'}, status=429)
+            except anthropic.AuthenticationError as e:
+                logger.error('capture.process: AuthenticationError %s', e)
+                try:
+                    AIInteraction.objects.create(
+                        user=request.user,
+                        raw_input=raw,
+                        context=JobContext.objects.filter(slug=job_context).first(),
+                        claude_output={},
+                        outcome=AIInteraction.Outcome.ERROR,
+                        error_detail={**_debug_payload, 'exception': 'AuthenticationError', 'message': str(e)},
+                    )
+                except Exception as db_err:
+                    logger.error('capture.process: failed to save error AIInteraction: %s', db_err, exc_info=True)
+                return Response({
+                    'error': 'AI service is not configured. Contact the admin.',
+                    'debug': {'exception': 'AuthenticationError', 'message': str(e), 'payload': _debug_payload},
+                }, status=503)
+            except anthropic.RateLimitError as e:
+                logger.error('capture.process: RateLimitError %s', e)
+                try:
+                    AIInteraction.objects.create(
+                        user=request.user,
+                        raw_input=raw,
+                        context=JobContext.objects.filter(slug=job_context).first(),
+                        claude_output={},
+                        outcome=AIInteraction.Outcome.ERROR,
+                        error_detail={**_debug_payload, 'exception': 'RateLimitError', 'message': str(e)},
+                    )
+                except Exception as db_err:
+                    logger.error('capture.process: failed to save error AIInteraction: %s', db_err, exc_info=True)
+                return Response({
+                    'error': 'AI rate limit reached. Wait a moment and try again.',
+                    'debug': {'exception': 'RateLimitError', 'message': str(e), 'payload': _debug_payload},
+                }, status=429)
             except anthropic.APIStatusError as e:
-                return Response({'error': f'AI service error ({e.status_code}). Try again shortly.'}, status=502)
-            except anthropic.APIConnectionError:
-                return Response({'error': 'Could not reach the AI service. Check your connection.'}, status=502)
+                logger.error('capture.process: APIStatusError status=%d %s', e.status_code, e)
+                try:
+                    AIInteraction.objects.create(
+                        user=request.user,
+                        raw_input=raw,
+                        context=JobContext.objects.filter(slug=job_context).first(),
+                        claude_output={},
+                        outcome=AIInteraction.Outcome.ERROR,
+                        error_detail={**_debug_payload, 'exception': 'APIStatusError', 'status_code': e.status_code, 'message': str(e)},
+                    )
+                except Exception as db_err:
+                    logger.error('capture.process: failed to save error AIInteraction: %s', db_err, exc_info=True)
+                return Response({
+                    'error': f'AI service error ({e.status_code}). Try again shortly.',
+                    'debug': {'exception': 'APIStatusError', 'status_code': e.status_code, 'message': str(e), 'payload': _debug_payload},
+                }, status=502)
+            except anthropic.APIConnectionError as e:
+                logger.error('capture.process: APIConnectionError %s', e)
+                try:
+                    AIInteraction.objects.create(
+                        user=request.user,
+                        raw_input=raw,
+                        context=JobContext.objects.filter(slug=job_context).first(),
+                        claude_output={},
+                        outcome=AIInteraction.Outcome.ERROR,
+                        error_detail={**_debug_payload, 'exception': 'APIConnectionError', 'message': str(e)},
+                    )
+                except Exception as db_err:
+                    logger.error('capture.process: failed to save error AIInteraction: %s', db_err, exc_info=True)
+                return Response({
+                    'error': 'Could not reach the AI service. Check your connection.',
+                    'debug': {'exception': 'APIConnectionError', 'message': str(e), 'payload': _debug_payload},
+                }, status=502)
 
         # ── 4. Extract tool_use blocks ─────────────────────────────────────
         tool_calls = []
@@ -216,8 +283,45 @@ class ProcessCaptureView(APIView):
                 if isinstance(block.input, dict):
                     tool_calls.append(block.input)
 
+        logger.info('capture.process: Claude returned %d tool_use block(s)', len(tool_calls))
+
         if not tool_calls:
-            return Response({'error': 'Claude did not return a structured task.'}, status=422)
+            # Log the full Claude response so we can see what it returned instead of tool calls
+            raw_content = [
+                {'type': getattr(b, 'type', '?'), 'text': getattr(b, 'text', None)}
+                for b in message.content
+            ]
+            logger.warning(
+                'capture.process: no create_task tool calls returned raw_len=%d stop_reason=%s content=%s',
+                len(raw), getattr(message, 'stop_reason', '?'), raw_content,
+            )
+            try:
+                AIInteraction.objects.create(
+                    user=request.user,
+                    raw_input=raw,
+                    context=JobContext.objects.filter(slug=job_context).first(),
+                    claude_output={'blocks': raw_content},
+                    outcome=AIInteraction.Outcome.ERROR,
+                    error_detail={
+                        'exception': 'NoToolCalls',
+                        'stop_reason': getattr(message, 'stop_reason', None),
+                        'message': 'Claude returned no create_task tool calls.',
+                        'claude_content': raw_content,
+                        'payload': {'raw': raw[:300], 'job_context': job_context},
+                    },
+                )
+            except Exception as db_err:
+                logger.error('capture.process: failed to save 422 AIInteraction: %s', db_err, exc_info=True)
+            return Response({
+                'error': 'Claude did not return a structured task.',
+                'debug': {
+                    'exception': 'NoToolCalls',
+                    'stop_reason': getattr(message, 'stop_reason', None),
+                    'message': 'Claude returned no create_task tool calls.',
+                    'claude_content': raw_content,
+                    'payload': {'raw': raw[:300], 'job_context': job_context},
+                },
+            }, status=422)
 
         # ── 5. Resolve handles + slug ──────────────────────────────────────
         previews = []
@@ -225,22 +329,18 @@ class ProcessCaptureView(APIView):
             collaborator_ids = []
             unresolved_handles = []
 
-            # Primary path: collaborators from tool output
             collaborator_tokens = [
                 str(token).strip()
                 for token in tool_output.get('collaborators', [])
                 if str(token).strip()
             ]
 
-            # Fallback path: if Claude omitted collaborators, infer from @mentions in title/raw text
+            # Fallback: infer @mentions from title if Claude omitted collaborators
             if not collaborator_tokens:
                 inferred = [
-                    f'@{h}' for h in (
-                        _extract_handles(tool_output.get('title', ''))
-                        + _extract_handles(raw)
-                    )
+                    f'@{h}' for h in _extract_handles(tool_output.get('title', ''))
                 ]
-                seen = set()
+                seen: set[str] = set()
                 collaborator_tokens = []
                 for token in inferred:
                     key = token.lstrip('@').lower()
@@ -254,20 +354,13 @@ class ProcessCaptureView(APIView):
                 contact = Contact.objects.filter(
                     handle__iexact=normalized, created_by=request.user
                 ).first()
-
-                # If token is a plain name rather than @handle, try a best-effort name match
-                if not contact and '@' not in token:
-                    contact = Contact.objects.filter(
-                        full_name__icontains=token,
-                        created_by=request.user,
-                    ).order_by('id').first()
-
                 if contact:
                     collaborator_ids.append(contact.pk)
+                    logger.info('capture.process: resolved handle @%s → contact pk=%d', normalized, contact.pk)
                 else:
                     unresolved_handles.append(token)
+                    logger.warning('capture.process: unresolved handle %s', token)
 
-            # Ensure stable, de-duplicated IDs in payload
             collaborator_ids = list(dict.fromkeys(collaborator_ids))
 
             resolved_project_id = None
@@ -278,8 +371,10 @@ class ProcessCaptureView(APIView):
                 ).first()
                 if proj:
                     resolved_project_id = proj.pk
+                    logger.info('capture.process: resolved project slug=%s → pk=%d', slug, proj.pk)
                 else:
                     unresolved_project = str(slug)
+                    logger.warning('capture.process: unresolved project slug=%s', slug)
 
             previews.append({
                 'claude_output': tool_output,
@@ -300,6 +395,7 @@ class ProcessCaptureView(APIView):
                 },
             })
 
+        logger.info('capture.process: returning %d preview(s)', len(previews))
         return Response({'previews': previews, 'raw': raw, 'job_context': job_context})
 
 
@@ -326,22 +422,31 @@ class ConfirmCaptureView(APIView):
 
         serializer = TaskCreateSerializer(data=task_data)
         serializer.is_valid(raise_exception=True)
-        task = serializer.save(created_by=request.user, source='manual', ai_generated=True)
+        try:
+            task = serializer.save(created_by=request.user, source='manual', ai_generated=True)
+        except Exception as e:
+            logger.error('capture.confirm: failed to save task: %s', e, exc_info=True)
+            return Response({'error': 'Failed to save task. Try again.'}, status=500)
 
         confirmed = dict(task_data)
         user_edits = _build_diff(claude_output, confirmed) if claude_output else {}
         if user_edits:
             outcome = AIInteraction.Outcome.EDITED_THEN_CONFIRMED
 
-        AIInteraction.objects.create(
-            user=request.user,
-            raw_input=raw_input,
-            context=JobContext.objects.filter(slug=job_context).first(),
-            claude_output=claude_output,
-            confirmed_payload=confirmed,
-            user_edits=user_edits or None,
-            outcome=outcome,
-        )
+        logger.info('capture.confirm: saved task pk=%d outcome=%s edits=%d', task.pk, outcome, len(user_edits))
+
+        try:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw_input,
+                context=JobContext.objects.filter(slug=job_context).first(),
+                claude_output=claude_output,
+                confirmed_payload=confirmed,
+                user_edits=user_edits or None,
+                outcome=outcome,
+            )
+        except Exception as db_err:
+            logger.error('capture.confirm: failed to save AIInteraction: %s', db_err, exc_info=True)
 
         return Response(TaskListSerializer(task).data, status=201)
 
@@ -358,13 +463,17 @@ class DiscardCaptureView(APIView):
     )
     def post(self, request):
         data = request.data
-        AIInteraction.objects.create(
-            user=request.user,
-            raw_input=data.get('raw', ''),
-            context=JobContext.objects.filter(slug=data.get('job_context', '')).first(),
-            claude_output=data.get('claude_output') or {},
-            confirmed_payload=None,
-            user_edits=None,
-            outcome=AIInteraction.Outcome.DISCARDED,
-        )
+        logger.info('capture.discard: user=%s', request.user)
+        try:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=data.get('raw', ''),
+                context=JobContext.objects.filter(slug=data.get('job_context', '')).first(),
+                claude_output=data.get('claude_output') or {},
+                confirmed_payload=None,
+                user_edits=None,
+                outcome=AIInteraction.Outcome.DISCARDED,
+            )
+        except Exception as db_err:
+            logger.error('capture.discard: failed to save AIInteraction: %s', db_err, exc_info=True)
         return Response({'status': 'discarded'})

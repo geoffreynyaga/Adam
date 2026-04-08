@@ -207,7 +207,7 @@ function TypePill({ label, selected, onClick }: { label: string; selected: boole
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface CaptureInputProps {
-  onCapture: (payload: CapturePayload) => void;
+  onCapture: (payload: CapturePayload) => Promise<void>;
 }
 
 export function CaptureInput({ onCapture }: CaptureInputProps) {
@@ -221,6 +221,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     options: (MentionOption | CommandOption)[];
     activeIndex: number;
   } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // ── API data ────────────────────────────────────────────────────────────────
@@ -383,23 +384,33 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
 
   // ── Submit ──────────────────────────────────────────────────────────────────
 
-  const submit = () => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    onCapture({
-      raw: trimmed,
-      meta: {
-        contextHint: contextHint ?? undefined,
-        typeHints: Array.from(typeHints),
-        mentions: extractMentionHandles(trimmed),
-      },
-    });
-    setText('');
-    setContextHint(null);
-    setContextLockedByProject(null);
-    setTypeHints(new Set());
-    setAutocomplete(null);
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+  const submit = async () => {
+    // Strip invisible Unicode bidi/directional characters injected by apps like WhatsApp
+    // e.g. @Jane Doe → @H=Jane Doe  (U+2068 / U+2069 removed)
+    const trimmed = text.replace(/[\u2068\u2069\u200b-\u200f\u202a-\u202e\ufeff]/g, '').trim();
+    if (!trimmed || submitting) return;
+    setSubmitting(true);
+    try {
+      await onCapture({
+        raw: trimmed,
+        meta: {
+          contextHint: contextHint ?? undefined,
+          typeHints: Array.from(typeHints),
+          mentions: extractMentionHandles(trimmed),
+        },
+      });
+      // Only clear on success — on error the text stays so the user can retry
+      setText('');
+      setContextHint(null);
+      setContextLockedByProject(null);
+      setTypeHints(new Set());
+      setAutocomplete(null);
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    } catch {
+      // Parent handles error display; we just stay put
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -485,15 +496,14 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             transition={{ duration: 0.12 }}
             className="flex items-center justify-between px-4 pt-1 pb-3 overflow-hidden"
           >
-            <span className="text-[11px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              ⌘↵ to send
-            </span>
+
             <button
               onClick={submit}
-              className="px-3.5 py-1.5 bg-[#EA580C] text-white text-xs font-bold rounded-md hover:bg-orange-700 transition-colors"
+              disabled={submitting}
+              className="px-3.5 py-1.5 bg-[#EA580C] text-white text-xs font-bold rounded-md hover:bg-orange-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               style={{ fontFamily: 'Inter, ui-sans-serif' }}
             >
-              Capture
+              {submitting ? 'Sending…' : 'Capture'}
             </button>
           </motion.div>
         )}

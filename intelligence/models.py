@@ -14,6 +14,7 @@ class AIInteraction(models.Model):
         CONFIRMED = 'confirmed', 'Confirmed as-is'
         EDITED_THEN_CONFIRMED = 'edited_then_confirmed', 'Edited then confirmed'
         DISCARDED = 'discarded', 'Discarded'
+        ERROR = 'error', 'AI Error'
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -46,6 +47,11 @@ class AIInteraction(models.Model):
         max_length=32,
         choices=Outcome.choices,
         default=Outcome.CONFIRMED,
+    )
+    error_detail = models.JSONField(
+        null=True,
+        blank=True,
+        help_text='For outcome=error: exception type, message, and request payload for debugging.',
     )
     created_at = models.DateTimeField(auto_now_add=True)
 

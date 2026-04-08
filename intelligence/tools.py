@@ -11,7 +11,8 @@ CREATE_TASK_TOOL = {
     "description": (
         "Create a structured task from the user's capture note. "
         "Return @handles and /slugs exactly as written — never resolve them to IDs. "
-        "Call this tool once per distinct action in the note."
+        "Call this tool ONCE PER DISTINCT ACTION — emit as many calls as needed, no limit. "
+        "When in doubt whether two actions are separate tasks, split them."
     ),
     "input_schema": {
         "type": "object",
@@ -19,9 +20,12 @@ CREATE_TASK_TOOL = {
             "title": {
                 "type": "string",
                 "description": (
-                    "Task title starting with an imperative verb. "
-                    "Examples: 'Review auth PR', 'Submit Q2 forecast', 'Call @alice re: contract'. "
-                    "Max 255 characters."
+                    "Rewrite the user's input into a concise task title starting with an imperative verb. "
+                    "Treat the user's input as raw material — never echo filler phrases like 'I need to', "
+                    "'should probably', 'there's a', or 'I was thinking about'. "
+                    "Condense to: verb + object + key qualifier only. Max 8 words. "
+                    "Examples: 'Review auth PR', 'Submit Q2 forecast', 'Chase Acme invoice', "
+                    "'Call @alice re: contract', 'Fix staging nginx config'."
                 ),
             },
             "job_context": {
