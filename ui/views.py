@@ -44,14 +44,18 @@ def get_js_bundle():
             raise Exception(f"Error fetching manifest from S3: {response.status_code}")
 
     js_bundle = manifest["main.js"]
+    css_bundle = manifest.get("main.css")
     if IS_PROD:
         js_bundle = _normalize_asset_url(js_bundle, s3_endpoint)
+        if css_bundle:
+            css_bundle = _normalize_asset_url(css_bundle, s3_endpoint)
 
     logger.info(f"JS bundle URL: {js_bundle}")
-    return js_bundle
+    logger.info(f"CSS bundle URL: {css_bundle}")
+    return js_bundle, css_bundle
 
 
 def react_view(request):
-    js_bundle = get_js_bundle()
+    js_bundle, css_bundle = get_js_bundle()
 
-    return render(request, "ui/index.html", {"js_bundle": js_bundle})
+    return render(request, "ui/index.html", {"js_bundle": js_bundle, "css_bundle": css_bundle})
