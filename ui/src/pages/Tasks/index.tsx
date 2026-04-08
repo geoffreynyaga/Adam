@@ -42,7 +42,7 @@ function saveCaptureCache(result: ProcessCaptureResponse | null) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function Tasks() {
-  const { data: apiTasks = [] } = useQuery({
+  const { data: apiTasks = [], isLoading: tasksLoading } = useQuery({
     queryKey: ['tasks'],
     queryFn: () => getTasks(),
   });
@@ -122,8 +122,8 @@ export function Tasks() {
           />
         )}
 
-        {apiTasks.length === 0 ? (
-          <TaskEmptyState />
+        {tasksLoading || apiTasks.length === 0 ? (
+          <TaskEmptyState loading={tasksLoading} />
         ) : (
           <TaskTable
             tasks={apiTasks}
