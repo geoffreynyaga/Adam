@@ -29,6 +29,7 @@ urlpatterns = [
     path('api/core/', include('core.api.urls')),
     path('api/people/', include('people.api.urls')),
     path('api/tasks/', include('tasks.api.urls')),
+    path('api/calendar/', include('calendar_app.api.urls')),
     path('api/notes/', include('ui.api.urls')),
 
     # Schema

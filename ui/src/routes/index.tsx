@@ -9,6 +9,7 @@ import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
 import { People } from '@/pages/People';
 import { Settings } from '@/pages/Settings';
+import { Calendar } from '@/pages/Calendar';
 import { Singularity } from '@/pages/Singularity';
 import { Tasks } from '@/pages/Tasks';
 import { WarRoom } from '@/pages/WarRoom';
@@ -37,6 +38,7 @@ function RoutesApp() {
       >
         <Route index element={<WarRoom />} />
         <Route path="tasks/" element={<Tasks />} />
+        <Route path="calendar/" element={<Calendar />} />
         <Route path="focus/" element={<Focus />}>
           <Route index element={<VillainSelection />} />
           <Route path="session/" element={<TimerActive />} />
