@@ -55,6 +55,7 @@ export interface SubTask {
 export interface Task {
   id: string;
   title: string;
+  aiDescription?: string;
   priority: 1 | 2 | 3 | 4 | 5;
   jobContext: JobContext;
   source?: TaskSource;

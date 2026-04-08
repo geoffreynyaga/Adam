@@ -5,6 +5,7 @@ import { get, patch, post } from './utils';
 interface ApiTask {
   id: number;
   title: string;
+  ai_description: string | null;
   priority: 1 | 2 | 3 | 4 | 5;
   villain_level: 'minion' | 'elite' | 'boss';
   status: string;
@@ -23,6 +24,7 @@ function adaptTask(api: ApiTask): Task {
   return {
     id: String(api.id),
     title: api.title,
+    aiDescription: api.ai_description ?? undefined,
     priority: api.priority,
     jobContext: (api.context?.slug ?? '') as JobContext,
     source: api.source as TaskSource,
