@@ -18,7 +18,7 @@ The villain framing stays in language and copy. The visual treatment is clean an
 | **Accent** | **Orange** | **`#EA580C`** | **CTAs, squiggly arrows, section markers, underlines, key highlights** |
 | Accent hover | Dark orange | `#C2400A` | Hover state for orange buttons/elements |
 | Success / Completion | Green | `#16A34A` | Checkmark, completion state |
-| Stale / Overdue | Amber | `#D97706` | Overdue indicator text only — no colored backgrounds |
+| Stale / Overdue | Amber | `#D97706` | Overdue indicator *meta* text only — no colored backgrounds outside the task table |
 | Boss task / High danger | Red | `#DC2626` | Bold text + small border badge only — no filled backgrounds |
 | AI companion text | Gray | `#6B7280` | AI insight text — same as secondary text, no colored backgrounds |
 | Progress bar fill | Gray | `#9CA3AF` | Thin progress bars — never job-context colors |
@@ -66,6 +66,12 @@ Badges and labels use a hand-drawn SVG rectangle border, not a rounded pill with
 
 User can toggle between Focus mode (Inter) and Dump mode (Comic Neue) app-wide.
 
+### Task table titles
+
+Task titles in the Mission Board table use **Plus Jakarta Sans** (`font-jakarta`, weight 600). It is geometric, rounded, and visually distinct from the Inter body copy used elsewhere in the table — creating a clear hierarchy between the title and all meta text (project name, badges, collaborators) without resorting to serif heaviness.
+
+Tailwind utility: `font-jakarta font-semibold`
+
 ### Marketing / Landing Pages
 
 Three-tier type system — do not use Inter for headlines on public-facing pages, it reads as generic:
@@ -77,9 +83,9 @@ Three-tier type system — do not use Inter for headlines on public-facing pages
 | Annotations, section labels, hand-drawn callouts | Caveat | 600–700 | Naturally hand-drawn feel — matches the squiggly arrow illustration motif |
 | Body copy, UI copy, nav | Inter | 400–600 | Clean and readable, no fatigue |
 
-**Google Fonts import:**
+**Google Fonts import (current, includes Plus Jakarta Sans):**
 ```
-https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,700;1,9..144,700&family=Syne:wght@700;800&family=Caveat:wght@600;700&family=Inter:wght@400;500;600&display=swap
+https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Syne:wght@700;800&family=Caveat:wght@600;700&family=Inter:wght@400;500;600&display=swap
 ```
 
 ---
@@ -126,6 +132,32 @@ Cards in recognition/testimonial sections should feel like scattered notes — n
   - Fraunces display treatment for the single most resonant phrase
 - **Ghost watermark:** the full-width anchor card can have a large `text-[#F3F4F6]` Fraunces word in the background (`absolute`, `pointer-events-none`, `select-none`) — e.g. "overloaded".
 - **Dark card:** the card with the highest emotional weight uses `bg-[#111827]` with a Fraunces quote at display size in `text-[#EA580C]`.
+
+---
+
+## Task Table (Mission Board)
+
+The table is the primary task management surface. These rules override generic card/color rules where they conflict.
+
+### Row deadline tones
+
+Rows are tinted by deadline urgency. The tint communicates status at a glance; the title text is always dark for readability.
+
+| Tone | Row background | Title text | Meta text (date/label) | Badge |
+|------|---------------|------------|------------------------|-------|
+| Overdue | `bg-red-50/70` | `text-stone-900` | `text-red-600` | red-100 fill, red-200 border |
+| Today | `bg-orange-50/80` | `text-stone-900` | `text-orange-600` | orange-100 fill, orange-200 border |
+| Tomorrow | `bg-sky-50` | `text-stone-900` | `text-sky-600` | sky-100 fill, sky-200 border |
+| Normal | `bg-stone-50/70` | `text-stone-900` | `text-stone-500` | white fill, stone-200 border |
+
+**Key rule:** task title text is always `text-stone-900` regardless of row tone. Urgency is expressed through background tint + meta/badge color only — never through colored title text. Colored title text on a colored background creates poor contrast and doubles up the signal unnecessarily.
+
+### Row density
+
+Row padding scales with `estimatedMinutes` to give heavier tasks more visual breathing room:
+- ≤ 29 min → `py-2` (compact)
+- ≤ 60 min → `py-3.5`
+- > 60 min → `py-5`
 
 ---
 

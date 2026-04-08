@@ -3,8 +3,8 @@ import { createTask, getProjects } from '@/api/tasks.api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { JobContextSetting } from '@/types';
 import type { ApiProject } from '@/api/tasks.api';
+import type { JobContextSetting } from '@/types';
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
 import { getPeopleList } from '@/api/people.api';
@@ -264,9 +264,19 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
     e.preventDefault();
     if (!title.trim()) { setError('Title is required.'); return; }
     if (!jobContext)    { setError('Select a job context.'); return; }
-    setError('');
 
-    const estimatedMinutes = (parseInt(estHours || '0') * 60) + parseInt(estMinutes || '0');
+    const parsedHours = Number.parseInt(estHours || '0', 10);
+    const parsedMinutes = Number.parseInt(estMinutes || '0', 10);
+    const safeHours = Number.isNaN(parsedHours) ? 0 : Math.max(parsedHours, 0);
+    const safeMinutes = Number.isNaN(parsedMinutes) ? 0 : Math.max(parsedMinutes, 0);
+    const estimatedMinutes = (safeHours * 60) + safeMinutes;
+
+    if (estimatedMinutes > 120) {
+      setError('Tasks must be estimated at 2 hours or less. Split larger work into smaller tasks.');
+      return;
+    }
+
+    setError('');
     let deadline: string | null = null;
     if (deadlineDate) {
       deadline = deadlineTime
@@ -485,7 +495,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                 <div className="flex items-center gap-2">
                   <div className="flex items-center gap-1.5 flex-1">
                     <input
-                      type="number" min="0" max="99"
+                      type="number" min="0" max="2"
                       value={estHours}
                       onChange={e => setEstHours(e.target.value)}
                       className="w-16 px-3 py-2 text-sm text-center transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
@@ -502,6 +512,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                     <span className="text-xs text-stone-400">min</span>
                   </div>
                 </div>
+                <p className="mt-1.5 text-[11px] text-stone-400">Keep tasks at 2 hours or less. Break bigger work into smaller actions.</p>
               </div>
 
               {/* Collaborators */}

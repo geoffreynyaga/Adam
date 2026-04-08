@@ -35,7 +35,8 @@ module.exports = {
         sans: ['Inter', 'ui-sans-serif', 'system-ui'],
         display: ['Syne', 'ui-sans-serif'],
         serif: ['Fraunces', 'ui-serif'],
-        handwritten: ['Caveat', 'cursive']
+        handwritten: ['Caveat', 'cursive'],
+        jakarta: ['"Plus Jakarta Sans"', 'ui-sans-serif'],
       },
       borderRadius: {
         lg: '0.5rem',

@@ -1,15 +1,14 @@
 import { CaptureInput, CapturePayload } from './CaptureInput';
-import { JobContext, Task, TaskStatus } from '@/types';
 import { ProcessCaptureResponse, processCapture } from '@/api/capture.api';
 
 import { Button } from '@/components/ui/Button';
 import { CapturePreviewList } from '@/components/tasks/CapturePreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
-import { FilterBar } from './FilterBar';
 import { NewTaskPanel } from '@/components/tasks/NewTaskPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
-import { TaskCard } from '@/components/tasks/TaskCard';
+import { TaskTable } from '@/components/tasks/TaskTable';
 import { TaskEmptyState } from './TaskEmptyState';
+import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
 import { useQuery } from '@tanstack/react-query';
@@ -53,8 +52,7 @@ export function Tasks() {
   });
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [activeContext, setActiveContext] = useState<JobContext | 'all'>('all');
-  const [activeStatus, setActiveStatus] = useState<TaskStatus | 'all'>('active');
+  const [visibleTaskCount, setVisibleTaskCount] = useState(apiTasks.length);
 
   // ── Capture pipeline state ──────────────────────────────────────────────────
   const [captureProcessing, setCaptureProcessing] = useState(false);
@@ -86,17 +84,11 @@ export function Tasks() {
     }
   };
 
-  const filtered = apiTasks.filter(t => {
-    const ctxMatch = activeContext === 'all' || t.jobContext === activeContext;
-    const statusMatch = activeStatus === 'all' || t.status === activeStatus;
-    return ctxMatch && statusMatch;
-  });
-
   return (
     <>
     <PageWrapper
       title="Tasks"
-      subtitle={`${filtered.length} task${filtered.length !== 1 ? 's' : ''}`}
+      subtitle={`${visibleTaskCount} visible of ${apiTasks.length} task${apiTasks.length !== 1 ? 's' : ''}`}
       action={<Button size="sm" onClick={() => setNewTaskOpen(true)}>+ New task</Button>}
     >
       <div className="space-y-4">
@@ -130,23 +122,16 @@ export function Tasks() {
           />
         )}
 
-        <FilterBar
-          activeContext={activeContext}
-          activeStatus={activeStatus}
-          onContextChange={setActiveContext}
-          onStatusChange={setActiveStatus}
-          jobContexts={jobContexts}
-          contextsLoading={contextsLoading}
-        />
-
-        {filtered.length === 0 ? (
+        {apiTasks.length === 0 ? (
           <TaskEmptyState />
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-            {filtered.map(task => (
-              <TaskCard key={task.id} task={task} onClick={() => setEditingTask(task)} />
-            ))}
-          </div>
+          <TaskTable
+            tasks={apiTasks}
+            jobContexts={jobContexts}
+            contextsLoading={contextsLoading}
+            onTaskClick={setEditingTask}
+            onVisibleCountChange={setVisibleTaskCount}
+          />
         )}
       </div>
     </PageWrapper>
