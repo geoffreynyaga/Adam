@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { getTasks } from '@/api/tasks.api';
+import type { Task } from '@/types';
 
 // ---------------------------------------------------------------------------
 // Shaders
@@ -51,21 +53,32 @@ const FRAG = `
 interface CardData {
   id: number;
   title: string;
-  tag: string;
   color: string;
   daysOverdue: number;
+  collaborators: { id: number; handle: string }[];
 }
 
-const CARDS: CardData[] = [
-  { id: 0, title: 'Refactor auth module',         tag: 'Task',   color: '#a5b4fc', daysOverdue: 15  },
-  { id: 1, title: 'Write Skyline Ops proposal',    tag: 'Doc',    color: '#d8b4fe', daysOverdue: -3  },
-  { id: 2, title: 'Fix memory leak in workers',    tag: 'Bug',    color: '#fca5a5', daysOverdue: 42  },
-  { id: 3, title: 'Q3 product roadmap',            tag: 'Idea',   color: '#6ee7b7', daysOverdue: -7  },
-  { id: 4, title: 'Call accountant — quarterly',   tag: 'Task',   color: '#a5b4fc', daysOverdue: 8   },
-  { id: 5, title: "Review Jamie's PR",             tag: 'Review', color: '#fde68a', daysOverdue: 1   },
-  { id: 6, title: 'Migrate staging DB schema',     tag: 'Task',   color: '#a5b4fc', daysOverdue: 28  },
-  { id: 7, title: 'Mobile onboarding redesign',    tag: 'Idea',   color: '#6ee7b7', daysOverdue: -14 },
-];
+const PRIORITY_COLORS: Record<number, string> = {
+  1: '#fca5a5',
+  2: '#fde68a',
+  3: '#a5b4fc',
+  4: '#6ee7b7',
+  5: '#d8b4fe',
+};
+
+function taskToCard(task: Task): CardData {
+  const deadline = task.deadline ? new Date(task.deadline) : null;
+  const daysOverdue = deadline
+    ? Math.ceil((Date.now() - deadline.getTime()) / 86_400_000)
+    : 0;
+  return {
+    id: Number(task.id),
+    title: task.title,
+    color: PRIORITY_COLORS[task.priority] ?? '#a5b4fc',
+    daysOverdue,
+    collaborators: task.collaborators ?? [],
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Per-card physics state
@@ -117,11 +130,23 @@ function mkProgram(gl: WebGLRenderingContext): WebGLProgram | null {
 // ---------------------------------------------------------------------------
 
 export function Singularity() {
+  const [cards, setCards] = useState<CardData[]>([]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const cardRefs  = useRef<(HTMLDivElement | null)[]>(new Array(CARDS.length).fill(null));
-  const dispRefs  = useRef<(SVGFEDisplacementMapElement | null)[]>(new Array(CARDS.length).fill(null));
+  const cardRefs  = useRef<(HTMLDivElement | null)[]>([]);
+  const dispRefs  = useRef<(SVGFEDisplacementMapElement | null)[]>([]);
 
   useEffect(() => {
+    getTasks('active').then(tasks => {
+      const today = Date.now();
+      const overdue = tasks
+        .filter(t => t.deadline && new Date(t.deadline).getTime() < today)
+        .map(taskToCard);
+      setCards(overdue);
+    }).catch(console.error);
+  }, []);
+
+  useEffect(() => {
+    if (cards.length === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -155,8 +180,8 @@ export function Singularity() {
     let RS = Math.min(W, H) * 0.05;
 
     // --- Init per-card state ---
-    const states: CardState[] = CARDS.map((card, idx) => {
-      const angle = (idx / CARDS.length) * 2 * Math.PI + idx * 0.31;
+    const states: CardState[] = cards.map((card, idx) => {
+      const angle = (idx / cards.length) * 2 * Math.PI + idx * 0.31;
       const x = R_START * Math.cos(angle);
       const y = R_START * Math.sin(angle);
       const vCirc = Math.sqrt(G / R_START);
@@ -232,7 +257,7 @@ export function Singularity() {
         const s = states[i];
         if (s.stuck) continue;
 
-        const card = CARDS[i];
+        const card = cards[i];
         const r = Math.sqrt(s.x * s.x + s.y * s.y);
         if (r < 0.001) { s.stuck = true; continue; }
         const r3 = r * r * r;
@@ -331,7 +356,7 @@ export function Singularity() {
       gl.deleteProgram(prog);
       gl.deleteBuffer(buf);
     };
-  }, []);
+  }, [cards]);
 
   return (
     <div style={{
@@ -350,7 +375,7 @@ export function Singularity() {
       {/* SVG filter definitions (zero-size, invisible) */}
       <svg style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden' }} aria-hidden="true">
         <defs>
-          {CARDS.map((_, i) => (
+          {cards.map((_, i) => (
             <filter key={i} id={`morph-${i}`} x="-30%" y="-30%" width="160%" height="160%">
               <feTurbulence
                 type="fractalNoise"
@@ -404,7 +429,7 @@ export function Singularity() {
 
       {/* Orbiting cards — positioned via RAF transforms */}
       <AnimatePresence>
-        {CARDS.map((card, i) => (
+        {cards.map((card, i) => (
           <motion.div
             key={card.id}
             initial={{ scale: 0, opacity: 0 }}
@@ -427,7 +452,7 @@ export function Singularity() {
               boxShadow: '0 2px 20px rgba(0,0,0,0.5)',
             }}
           >
-            {/* Tag row with deadline badge */}
+            {/* Collaborators row with overdue badge */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
@@ -435,34 +460,49 @@ export function Singularity() {
               marginBottom: 5,
             }}>
               <div style={{
-                fontSize: 9,
-                fontWeight: 700,
-                textTransform: 'uppercase',
                 display: 'flex',
                 alignItems: 'center',
-                gap: 4,
+                gap: 3,
+                flexWrap: 'wrap',
+                flex: 1,
+                minWidth: 0,
               }}>
-                <span style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  background: card.color,
-                  display: 'inline-block',
-                  flexShrink: 0,
-                }} />
-                <span style={{ color: card.color, letterSpacing: '0.05em' }}>
-                  {card.tag}
-                </span>
+                {card.collaborators.length > 0 ? (
+                  card.collaborators.map(c => (
+                    <span key={c.id} style={{
+                      fontSize: 8,
+                      fontWeight: 600,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.04em',
+                      color: 'rgba(15,15,15,0.8)',
+                      background: `${card.color}44`,
+                      borderRadius: 3,
+                      padding: '1px 4px',
+                      whiteSpace: 'nowrap',
+                    }}>
+                      {c.handle}
+                    </span>
+                  ))
+                ) : (
+                  <span style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: '50%',
+                    background: card.color,
+                    display: 'inline-block',
+                    flexShrink: 0,
+                  }} />
+                )}
               </div>
               <span style={{
                 fontSize: 9,
                 fontWeight: 600,
-                color: card.daysOverdue > 0 ? '#fca5a5' : '#6ee7b7',
+                color: '#fca5a5',
                 letterSpacing: '0.02em',
+                flexShrink: 0,
+                marginLeft: 4,
               }}>
-                {card.daysOverdue > 0
-                  ? `+${card.daysOverdue}d`
-                  : `${Math.abs(card.daysOverdue)}d left`}
+                +{card.daysOverdue}d
               </span>
             </div>
 
@@ -478,6 +518,27 @@ export function Singularity() {
           </motion.div>
         ))}
       </AnimatePresence>
+
+      {/* Empty state */}
+      {cards.length === 0 && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          pointerEvents: 'none',
+        }}>
+          <div style={{
+            fontSize: 13,
+            color: 'rgba(255,255,255,0.25)',
+            letterSpacing: '0.1em',
+            textTransform: 'uppercase',
+          }}>
+            nothing overdue
+          </div>
+        </div>
+      )}
     </div>
   );
 }
