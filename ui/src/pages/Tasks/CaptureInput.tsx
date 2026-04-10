@@ -211,11 +211,19 @@ interface CaptureInputProps {
 }
 
 export function CaptureInput({ onCapture }: CaptureInputProps) {
+  interface AutoSource { type: 'project' | 'person'; label: string; jobContext: JobContext }
+
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
-  const [contextHint, setContextHint] = useState<JobContext | null>(null);
-  const [contextLockedByProject, setContextLockedByProject] = useState<string | null>(null); // project slug that set the context
+  const [manualContext, setManualContext] = useState<JobContext | null>(null);
+  const [autoSources, setAutoSources] = useState<AutoSource[]>([]);
+  const [contextConflict, setContextConflict] = useState<string | null>(null); // conflict warning message
   const [typeHints, setTypeHints] = useState<Set<string>>(new Set());
+
+  // Derived: last auto source wins; fall back to manual pill selection
+  const effectiveContext: JobContext | null = autoSources.length > 0
+    ? autoSources[autoSources.length - 1].jobContext
+    : manualContext;
   const [autocomplete, setAutocomplete] = useState<{
     type: 'mention' | 'command';
     options: (MentionOption | CommandOption)[];
@@ -294,6 +302,27 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allMentions, allCommands]);
 
+  // ── Auto source management ──────────────────────────────────────────────────
+
+  const addAutoSource = (incoming: AutoSource) => {
+    setAutoSources(prev => {
+      const existingContexts = new Set(prev.map(s => s.jobContext));
+      // Allow if no existing sources, or all existing sources share the same context as incoming
+      if (existingContexts.size === 0 || (existingContexts.size === 1 && existingContexts.has(incoming.jobContext))) {
+        setContextConflict(null);
+        return [...prev.filter(s => !(s.type === incoming.type && s.label === incoming.label)), incoming];
+      }
+      // Conflict — existing sources are from a different context
+      const conflictingToken = prev[prev.length - 1].type === 'person'
+        ? `@${prev[prev.length - 1].label}`
+        : `/${prev[prev.length - 1].label}`;
+      setContextConflict(
+        `Can't mix contexts — ${conflictingToken} is already set to a different job context.`
+      );
+      return prev; // reject the new source
+    });
+  };
+
   // ── Apply selected option ───────────────────────────────────────────────────
 
   const applyOption = useCallback(
@@ -307,14 +336,16 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       let replacement: string;
 
       if (trigger.type === 'mention') {
-        replacement = `@${(option as MentionOption).handle} `;
+        const person = option as MentionOption;
+        replacement = `@${person.handle} `;
+        if (person.jobContext) {
+          addAutoSource({ type: 'person', label: person.handle, jobContext: person.jobContext });
+        }
       } else {
         const cmd = option as CommandOption;
         replacement = `/${cmd.slug} `;
-        // Auto-select the context pill when the project carries a context
         if (cmd.contextSlug) {
-          setContextHint(cmd.contextSlug as JobContext);
-          setContextLockedByProject(cmd.slug);
+          addAutoSource({ type: 'project', label: cmd.slug, jobContext: cmd.contextSlug as JobContext });
         }
       }
 
@@ -379,6 +410,17 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     setText(val);
     const el = textareaRef.current;
     if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
+
+    // Drop any auto sources whose token is no longer present in the text
+    setAutoSources(prev => {
+      const remaining = prev.filter(s => {
+        const token = s.type === 'person' ? `@${s.label}` : `/${s.label}`;
+        return val.includes(token);
+      });
+      if (remaining.length < prev.length) setContextConflict(null);
+      return remaining;
+    });
+
     updateAutocomplete(val, e.target.selectionStart);
   };
 
@@ -394,15 +436,16 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       await onCapture({
         raw: trimmed,
         meta: {
-          contextHint: contextHint ?? undefined,
+          contextHint: effectiveContext ?? undefined,
           typeHints: Array.from(typeHints),
           mentions: extractMentionHandles(trimmed),
         },
       });
       // Only clear on success — on error the text stays so the user can retry
       setText('');
-      setContextHint(null);
-      setContextLockedByProject(null);
+      setManualContext(null);
+      setAutoSources([]);
+      setContextConflict(null);
       setTypeHints(new Set());
       setAutocomplete(null);
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
@@ -426,16 +469,22 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             key={context}
             label={label}
             color={color}
-            selected={contextHint === context}
+            selected={effectiveContext === context}
             onClick={() => {
-              setContextLockedByProject(null); // manual override clears the lock
-              setContextHint(prev => prev === context ? null : context);
+              setAutoSources([]); // manual override clears all auto locks
+              setContextConflict(null);
+              setManualContext(prev => prev === context ? null : context);
             }}
           />
         ))}
-        {contextLockedByProject && (
+        {autoSources.length > 0 && !contextConflict && (
           <span className="text-[10px] text-stone-400 italic ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-            set by /{contextLockedByProject}
+            set by {autoSources.map(s => s.type === 'person' ? `@${s.label}` : `/${s.label}`).join(', ')}
+          </span>
+        )}
+        {contextConflict && (
+          <span className="text-[10px] text-amber-500 font-medium ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            ⚠ {contextConflict}
           </span>
         )}
         <div className="w-px h-3 bg-stone-200 mx-0.5" />

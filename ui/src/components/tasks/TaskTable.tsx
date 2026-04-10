@@ -159,7 +159,11 @@ function FilterRadioGroup<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" className="flex flex-wrap items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-1">
+    <div
+      role="radiogroup"
+      className="flex items-center gap-1.5 rounded-xl border border-stone-200 bg-white p-1 overflow-x-auto scrollbar-none"
+      style={{ scrollbarWidth: 'none' }}
+    >
       {options.map(option => {
         const active = value === option.value;
         return (
@@ -170,7 +174,7 @@ function FilterRadioGroup<T extends string>({
             aria-checked={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
+              'flex-shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors',
               active ? 'bg-[#111827] text-white' : 'text-stone-600 hover:bg-stone-100'
             )}
           >

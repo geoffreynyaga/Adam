@@ -14,7 +14,72 @@ import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+
+// ─── Processing phrases ───────────────────────────────────────────────────────
+
+const PROCESSING_PHRASES = [
+  // multi-word
+  'Summoning executive function…',
+  'Bribing the prefrontal cortex…',
+  'Untangling the chaos…',
+  'Asking the AI nicely…',
+  'Converting anxiety into tasks…',
+  'Defeating villains in the background…',
+  'Parsing your brain dump…',
+  'Consulting the oracle…',
+  'Making sense of the madness…',
+  'Wrangling your thoughts…',
+  'Negotiating with entropy…',
+  'Teaching robots to care…',
+  'Yelling at the neurons…',
+  'Reverse-engineering your vibes…',
+  'Turning chaos into checklist…',
+  'Feeding the hamster wheel…',
+  'Decoding your inner monologue…',
+  'Stealing five minutes of focus…',
+  'Herding the dopamine…',
+  'Pretending this is easy…',
+  'Running it by the board…',
+  'Making it someone else\'s problem…',
+  'Outsourcing the thinking…',
+  'Reticulating splines…',
+  'Loading your executive suite…',
+  'Convincing AI to behave…',
+  'Counting to three very slowly…',
+  'Asking a smarter version of you…',
+  'Reading between the panic…',
+  'Filing things under "somehow"…',
+  // one-word
+  'Thinking…',
+  'Scheming…',
+  'Plotting…',
+  'Vibing…',
+  'Cogitating…',
+  'Conjuring…',
+  'Calibrating…',
+  'Synthesising…',
+  'Hallucinating…',
+  'Deciding…',
+  'Overthinking…',
+  'Caffeinating…',
+];
+
+function useProcessingPhrase(active: boolean) {
+  const [index, setIndex] = useState(() => Math.floor(Math.random() * PROCESSING_PHRASES.length));
+  useEffect(() => {
+    if (!active) return;
+    const id = setInterval(() => {
+      setIndex(i => {
+        let next = Math.floor(Math.random() * PROCESSING_PHRASES.length);
+        while (next === i) next = Math.floor(Math.random() * PROCESSING_PHRASES.length);
+        return next;
+      });
+    }, 2200);
+    return () => clearInterval(id);
+  }, [active]);
+  return PROCESSING_PHRASES[index];
+}
 
 // ─── Error types ──────────────────────────────────────────────────────────────
 
@@ -35,23 +100,23 @@ function CaptureErrorPanel({ error, onDismiss }: { error: CaptureErrorState; onD
   const hasDebug = !!error.debug;
 
   return (
-    <div className="rounded-lg border border-red-200 bg-red-50 overflow-hidden">
+    <div className="overflow-hidden border border-red-200 rounded-lg bg-red-50">
       <div className="flex items-start justify-between gap-3 px-4 py-3">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex items-start min-w-0 gap-2">
           <span className="mt-0.5 flex-shrink-0 text-red-500">⚠</span>
           <div className="min-w-0">
             <p className="text-sm text-red-700">{error.message} Your text has been kept.</p>
             {hasDebug && (
               <button
                 onClick={() => setExpanded(v => !v)}
-                className="mt-1 text-xs text-red-500 hover:text-red-700 transition-colors"
+                className="mt-1 text-xs text-red-500 transition-colors hover:text-red-700"
               >
                 {expanded ? 'Hide details ▴' : 'Show details ▾'}
               </button>
             )}
           </div>
         </div>
-        <button onClick={onDismiss} className="flex-shrink-0 text-red-400 hover:text-red-600 transition-colors text-lg leading-none">×</button>
+        <button onClick={onDismiss} className="flex-shrink-0 text-lg leading-none text-red-400 transition-colors hover:text-red-600">×</button>
       </div>
 
       <AnimatePresence>
@@ -63,7 +128,7 @@ function CaptureErrorPanel({ error, onDismiss }: { error: CaptureErrorState; onD
             transition={{ duration: 0.15 }}
             className="overflow-hidden"
           >
-            <div className="border-t border-red-200 bg-red-100/60 px-4 py-3 font-mono text-xs text-red-800 space-y-1">
+            <div className="px-4 py-3 space-y-1 font-mono text-xs text-red-800 border-t border-red-200 bg-red-100/60">
               {error.debug.exception && (
                 <p><span className="font-bold">{error.debug.exception}</span>{error.debug.status_code ? ` (${error.debug.status_code})` : ''}</p>
               )}
@@ -125,6 +190,7 @@ export function Tasks() {
 
   // ── Capture pipeline state ──────────────────────────────────────────────────
   const [captureProcessing, setCaptureProcessing] = useState(false);
+  const processingPhrase = useProcessingPhrase(captureProcessing);
   const [captureError, setCaptureError] = useState<CaptureErrorState | null>(null);
   // Initialise from localStorage so pending previews survive a page refresh / tab close
   const [captureResult, setCaptureResult] = useState<ProcessCaptureResponse | null>(loadCaptureCache);
@@ -165,12 +231,45 @@ export function Tasks() {
         <CaptureInput onCapture={handleCapture} />
 
         {/* Processing indicator */}
-        {captureProcessing && (
-          <div className="flex items-center gap-2 px-4 py-3 border border-orange-100 rounded-lg bg-orange-50">
-            <span className="flex-shrink-0 w-3 h-3 bg-orange-400 rounded-full animate-pulse" />
-            <span className="text-sm text-orange-700">Processing with AI…</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {captureProcessing && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              className="flex items-center gap-3 px-5 py-4 border border-[#E5E7EB] rounded-xl bg-[#F9FAFB]"
+            >
+              <div className="flex items-center gap-[5px]">
+                {[0, 1, 2].map(i => (
+                  <motion.span
+                    key={i}
+                    className="block w-[6px] h-[6px] rounded-full bg-[#EA580C]"
+                    animate={{ opacity: [0.25, 1, 0.25], scale: [0.75, 1.25, 0.75] }}
+                    transition={{
+                      duration: 1.1,
+                      repeat: Infinity,
+                      delay: i * 0.18,
+                      ease: 'easeInOut',
+                    }}
+                  />
+                ))}
+              </div>
+              <AnimatePresence mode="wait">
+                <motion.span
+                  key={processingPhrase}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.25, ease: 'easeOut' }}
+                  className="text-sm font-medium text-[#6B7280] tracking-wide"
+                >
+                  {processingPhrase}
+                </motion.span>
+              </AnimatePresence>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Error */}
         {captureError && (
