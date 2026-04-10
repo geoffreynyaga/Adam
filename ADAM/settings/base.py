@@ -50,6 +50,7 @@ THIRD_PARTY_APPS = [
     'corsheaders',
     'drf_spectacular',
     'storages',
+    'django_celery_beat',
 ]
 
 OUR_APPS = [
@@ -60,6 +61,7 @@ OUR_APPS = [
     'tasks',
     'intelligence',
     'calendar_app',
+    'integrations',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
@@ -213,3 +215,21 @@ SOCIAL_AUTH_PIPELINE = (
 
 SOCIAL_AUTH_USER_MODEL = 'accounts.User'
 SOCIAL_AUTH_LOGIN_REDIRECT_URL = '/'
+
+# ─── Celery ───────────────────────────────────────────────────────────────────
+
+from celery.schedules import crontab  # noqa: E402
+
+CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = CELERY_BROKER_URL
+CELERY_ACCEPT_CONTENT = ['json']
+CELERY_TASK_SERIALIZER = 'json'
+CELERY_RESULT_SERIALIZER = 'json'
+CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_BEAT_SCHEDULE = {
+    'poll-github': {
+        'task': 'integrations.tasks.poll_github',
+        'schedule': crontab(minute=0, hour='6-14'),  # hourly, 9am-5pm EAT (UTC+3)
+    },
+}

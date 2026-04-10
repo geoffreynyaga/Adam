@@ -31,6 +31,7 @@ urlpatterns = [
     path('api/tasks/', include('tasks.api.urls')),
     path('api/calendar/', include('calendar_app.api.urls')),
     path('api/notes/', include('ui.api.urls')),
+    path('api/integrations/', include('integrations.api.urls')),
 
     # Schema
     path('api/schema/yaml/', SpectacularAPIView.as_view(), name='schema'),

@@ -1,7 +1,7 @@
-import { DUMMY_INTEGRATIONS, DUMMY_USER } from '@/data/dummy';
+import { DUMMY_USER } from '@/data/dummy';
 import { SettingsRow, SettingsSection } from './SettingsSection';
 
-import { IntegrationStatus } from './IntegrationStatus';
+import { GitHubConfigSection } from './GitHubConfigSection';
 import type { JobContextSetting } from '@/types';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { getJobContexts } from '@/api/contexts.api';
@@ -43,11 +43,7 @@ export function Settings() {
         </SettingsSection>
 
         {/* Integrations */}
-        <SettingsSection title="Integrations">
-          {DUMMY_INTEGRATIONS.map(integration => (
-            <IntegrationStatus key={integration.name} integration={integration} />
-          ))}
-        </SettingsSection>
+        <GitHubConfigSection />
 
         {/* Preferences */}
         <SettingsSection title="Preferences">

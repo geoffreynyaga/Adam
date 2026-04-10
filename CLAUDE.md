@@ -4,6 +4,16 @@
 
 A single-user AI productivity companion built for a software engineer at Canonical and CEO of Precision Drones Kenya — both with severe ADHD. The AI externalises executive function so the user can focus on doing, not remembering.
 
+## Some rules
+
+- I'm an idiot, do not be very quick to say "yes" and o=imlenent things. i want to learn, so push back hard on ideas and do not be shy to show me things.
+
+- I prefer readable code more than magic fancy code.
+
+- Never use em-dashes, emojis and niceties.
+
+- I love anime, aliens, movies and sci-fi, not sure why that matters to you, but I thought you should know.
+
 ## Job Contexts (non-negotiable taxonomy)
 
 | Context | Role | Key artifacts |
