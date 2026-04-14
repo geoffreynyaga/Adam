@@ -12,6 +12,7 @@ raw.txt
 settings.local.json
 .obsidian/
 
+celerybeat-schedule*
 
 logs/
 

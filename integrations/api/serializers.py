@@ -1,7 +1,7 @@
 from github import Auth, Github, GithubException
 from rest_framework import serializers
 
-from integrations.models import TrackedRepo, UserGitHubConfig
+from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
 from core.models import JobContext
 
 
@@ -86,3 +86,76 @@ class TrackedRepoSerializer(serializers.ModelSerializer):
         if '/' not in value:
             raise serializers.ValidationError('Format must be owner/repo, e.g. canonical/multipass.')
         return value
+
+
+# ─── Activity feed serializers ────────────────────────────────────────────────
+
+class LinkedTaskSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    title = serializers.CharField()
+    status = serializers.CharField()
+    priority = serializers.IntegerField()
+
+
+class GitHubPRSerializer(serializers.ModelSerializer):
+    repo_name = serializers.CharField(source='repo.repo_full_name', read_only=True)
+    context_name = serializers.SerializerMethodField()
+    project_title = serializers.CharField(source='linked_project.title', allow_null=True, read_only=True)
+    project_id = serializers.IntegerField(source='linked_project.id', allow_null=True, read_only=True)
+    active_tasks = serializers.SerializerMethodField()
+    has_suggestion = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GitHubPR
+        fields = [
+            'id', 'pr_number', 'title', 'url', 'state', 'author', 'labels',
+            'body', 'ai_suggestion',
+            'last_activity_at', 'first_seen_at',
+            'repo_name', 'context_name', 'project_title', 'project_id',
+            'active_tasks', 'has_suggestion',
+        ]
+
+    def get_context_name(self, obj):
+        ctx = obj.repo.context
+        return ctx.name if ctx else None
+
+    def get_active_tasks(self, obj):
+        if not obj.linked_project:
+            return []
+        tasks = obj.linked_project.tasks.filter(status='active').values('id', 'title', 'status', 'priority')
+        return list(tasks)
+
+    def get_has_suggestion(self, obj):
+        return bool(obj.ai_suggestion)
+
+
+class GitHubIssueSerializer(serializers.ModelSerializer):
+    repo_name = serializers.CharField(source='repo.repo_full_name', read_only=True)
+    context_name = serializers.SerializerMethodField()
+    project_title = serializers.CharField(source='linked_project.title', allow_null=True, read_only=True)
+    project_id = serializers.IntegerField(source='linked_project.id', allow_null=True, read_only=True)
+    active_tasks = serializers.SerializerMethodField()
+    has_suggestion = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GitHubIssue
+        fields = [
+            'id', 'issue_number', 'title', 'url', 'state', 'author', 'labels',
+            'body', 'ai_suggestion',
+            'last_activity_at', 'first_seen_at',
+            'repo_name', 'context_name', 'project_title', 'project_id',
+            'active_tasks', 'has_suggestion',
+        ]
+
+    def get_context_name(self, obj):
+        ctx = obj.repo.context
+        return ctx.name if ctx else None
+
+    def get_active_tasks(self, obj):
+        if not obj.linked_project:
+            return []
+        tasks = obj.linked_project.tasks.filter(status='active').values('id', 'title', 'status', 'priority')
+        return list(tasks)
+
+    def get_has_suggestion(self, obj):
+        return bool(obj.ai_suggestion)

@@ -21,6 +21,7 @@ from typing import Any
 
 import anthropic
 from decouple import config
+from django.core.cache import cache
 from django.utils.timezone import now
 from github import Auth, Github, GithubException
 
@@ -426,6 +427,7 @@ def _process_pr(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool, b
             existing.last_activity_at = now()
             existing.ai_suggestion = suggestion
             existing.save(update_fields=['last_comment_id', 'last_activity_at', 'ai_suggestion'])
+            cache.delete(f'github_pr_comments_{existing.pk}')
             logger.info('Follow-up task for %d new comment(s) on PR %s#%s', len(new_comments), repo, item.number)
             return False, True
 
@@ -507,6 +509,7 @@ def _process_issue(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool
             existing.last_activity_at = now()
             existing.ai_suggestion = suggestion
             existing.save(update_fields=['last_comment_id', 'last_activity_at', 'ai_suggestion'])
+            cache.delete(f'github_issue_comments_{existing.pk}')
             logger.info('Follow-up task for %d new comment(s) on issue %s#%s', len(new_comments), repo, item.number)
             return False, True
 

@@ -45,3 +45,84 @@ export function addTrackedRepo(payload: Partial<TrackedRepo>): Promise<TrackedRe
 export function getJobContexts(): Promise<JobContext[]> {
   return get('/api/core/job-contexts/');
 }
+
+export interface LinkedTask {
+  id: number;
+  title: string;
+  status: string;
+  priority: number;
+}
+
+export interface GitHubPRItem {
+  id: number;
+  pr_number: number;
+  title: string;
+  url: string;
+  state: string;
+  author: string;
+  labels: string[];
+  body: string;
+  ai_description: string;
+  ai_suggestion: string;
+  last_activity_at: string | null;
+  first_seen_at: string;
+  repo_name: string;
+  context_name: string | null;
+  project_title: string | null;
+  project_id: number | null;
+  active_tasks: LinkedTask[];
+  has_suggestion: boolean;
+}
+
+export interface GitHubIssueItem {
+  id: number;
+  issue_number: number;
+  title: string;
+  url: string;
+  state: string;
+  author: string;
+  labels: string[];
+  body: string;
+  ai_description: string;
+  ai_suggestion: string;
+  last_activity_at: string | null;
+  first_seen_at: string;
+  repo_name: string;
+  context_name: string | null;
+  project_title: string | null;
+  project_id: number | null;
+  active_tasks: LinkedTask[];
+  has_suggestion: boolean;
+}
+
+export interface GitHubActivityStats {
+  open_prs: number;
+  open_issues: number;
+  repos_tracked: number;
+  active_tasks: number;
+}
+
+export interface GitHubActivity {
+  stats: GitHubActivityStats;
+  prs: GitHubPRItem[];
+  issues: GitHubIssueItem[];
+}
+
+export function getGitHubActivity(): Promise<GitHubActivity> {
+  return get('/api/integrations/github/activity/');
+}
+
+export interface GitHubComment {
+  id: number;
+  author: string;
+  body: string;
+  created_at: string | null;
+}
+
+export function getGitHubPRComments(prId: number): Promise<{ comments: GitHubComment[] }> {
+  return get(`/api/integrations/github/prs/${prId}/comments/`);
+}
+
+export function getGitHubIssueComments(issueId: number): Promise<{ comments: GitHubComment[] }> {
+  return get(`/api/integrations/github/issues/${issueId}/comments/`);
+}

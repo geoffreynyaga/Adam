@@ -5,6 +5,7 @@ import { Focus } from '@/pages/Focus';
 import { SessionComplete } from '@/pages/Focus/SessionComplete';
 import { TimerActive } from '@/pages/Focus/TimerActive';
 import { VillainSelection } from '@/pages/Focus/VillainSelection';
+import { GitHub } from '@/pages/GitHub';
 import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
 import { People } from '@/pages/People';
@@ -44,6 +45,7 @@ function RoutesApp() {
           <Route path="session/" element={<TimerActive />} />
           <Route path="complete/" element={<SessionComplete />} />
         </Route>
+        <Route path="github/" element={<GitHub />} />
         <Route path="people/" element={<People />} />
         <Route path="metrics/" element={<Metrics />} />
         <Route path="notes/" element={<Notes />} />

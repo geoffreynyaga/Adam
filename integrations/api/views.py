@@ -1,17 +1,24 @@
 import logging
 
+from django.core.cache import cache
 from django.db import IntegrityError
+from github import Auth, Github, GithubException
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from integrations.models import TrackedRepo, UserGitHubConfig
+COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
+
+from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
 from integrations.api.serializers import (
     GitHubConfigStatusSerializer,
     GitHubConfigWriteSerializer,
+    GitHubIssueSerializer,
+    GitHubPRSerializer,
     TrackedRepoSerializer,
 )
+from tasks.models import Task, TaskSource
 
 logger = logging.getLogger(__name__)
 
@@ -96,3 +103,153 @@ class TrackedRepoDetailView(APIView):
             return Response({'error': 'Not found.'}, status=404)
         repo.delete()
         return Response(status=204)
+
+
+class GitHubPRCommentsView(APIView):
+    """
+    GET /api/integrations/github/prs/<pk>/comments/
+
+    Fetches live comments for a tracked PR directly from the GitHub API.
+    No data is stored — this is always fresh.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        try:
+            pr = GitHubPR.objects.select_related('repo').get(pk=pk, repo__user=request.user)
+        except GitHubPR.DoesNotExist:
+            return Response({'error': 'Not found.'}, status=404)
+
+        cache_key = f'github_pr_comments_{pk}'
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response(cached)
+
+        token = self._get_token(request)
+        if not token:
+            return Response({'error': 'No GitHub token configured.'}, status=400)
+
+        try:
+            gh = Github(auth=Auth.Token(token))
+            gh_issue = gh.get_repo(pr.repo.repo_full_name).get_issue(pr.pr_number)
+            comments = [
+                {
+                    'id': c.id,
+                    'author': c.user.login if c.user else '?',
+                    'body': c.body or '',
+                    'created_at': c.created_at.isoformat() if c.created_at else None,
+                }
+                for c in gh_issue.get_comments()
+            ]
+            gh.close()
+        except GithubException as exc:
+            msg = exc.data.get('message', str(exc)) if isinstance(exc.data, dict) else str(exc)
+            return Response({'error': f'GitHub API error: {msg}'}, status=502)
+
+        data = {'comments': comments}
+        cache.set(cache_key, data, COMMENTS_CACHE_TTL)
+        return Response(data)
+
+    def _get_token(self, request) -> str:
+        try:
+            return request.user.github_config.get_token()
+        except UserGitHubConfig.DoesNotExist:
+            return ''
+
+
+class GitHubIssueCommentsView(APIView):
+    """
+    GET /api/integrations/github/issues/<pk>/comments/
+
+    Fetches live comments for a tracked issue directly from the GitHub API.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, pk: int) -> Response:
+        try:
+            issue = GitHubIssue.objects.select_related('repo').get(pk=pk, repo__user=request.user)
+        except GitHubIssue.DoesNotExist:
+            return Response({'error': 'Not found.'}, status=404)
+
+        cache_key = f'github_issue_comments_{pk}'
+        cached = cache.get(cache_key)
+        if cached is not None:
+            return Response(cached)
+
+        token = self._get_token(request)
+        if not token:
+            return Response({'error': 'No GitHub token configured.'}, status=400)
+
+        try:
+            gh = Github(auth=Auth.Token(token))
+            gh_issue = gh.get_repo(issue.repo.repo_full_name).get_issue(issue.issue_number)
+            comments = [
+                {
+                    'id': c.id,
+                    'author': c.user.login if c.user else '?',
+                    'body': c.body or '',
+                    'created_at': c.created_at.isoformat() if c.created_at else None,
+                }
+                for c in gh_issue.get_comments()
+            ]
+            gh.close()
+        except GithubException as exc:
+            msg = exc.data.get('message', str(exc)) if isinstance(exc.data, dict) else str(exc)
+            return Response({'error': f'GitHub API error: {msg}'}, status=502)
+
+        data = {'comments': comments}
+        cache.set(cache_key, data, COMMENTS_CACHE_TTL)
+        return Response(data)
+
+    def _get_token(self, request) -> str:
+        try:
+            return request.user.github_config.get_token()
+        except UserGitHubConfig.DoesNotExist:
+            return ''
+
+
+class GitHubActivityView(APIView):
+    """
+    GET /api/integrations/github/activity/
+
+    Returns top-level stats plus all tracked PRs and issues for the
+    authenticated user, ordered by last activity.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        repos = TrackedRepo.objects.filter(user=request.user, is_active=True)
+
+        prs = (
+            GitHubPR.objects
+            .filter(repo__in=repos)
+            .select_related('repo', 'repo__context', 'linked_project')
+            .prefetch_related('linked_project__tasks')
+            .order_by('-last_activity_at')
+        )
+        issues = (
+            GitHubIssue.objects
+            .filter(repo__in=repos)
+            .select_related('repo', 'repo__context', 'linked_project')
+            .prefetch_related('linked_project__tasks')
+            .order_by('-last_activity_at')
+        )
+
+        active_gh_tasks = Task.objects.filter(
+            source=TaskSource.GITHUB,
+            status='active',
+            created_by=request.user,
+        ).count()
+
+        stats = {
+            'open_prs': prs.count(),
+            'open_issues': issues.count(),
+            'repos_tracked': repos.count(),
+            'active_tasks': active_gh_tasks,
+        }
+
+        return Response({
+            'stats': stats,
+            'prs': GitHubPRSerializer(prs, many=True).data,
+            'issues': GitHubIssueSerializer(issues, many=True).data,
+        })

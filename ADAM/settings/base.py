@@ -216,6 +216,15 @@ SOCIAL_AUTH_PIPELINE = (
 SOCIAL_AUTH_USER_MODEL = 'accounts.User'
 SOCIAL_AUTH_LOGIN_REDIRECT_URL = '/'
 
+# ─── Cache (Redis db 1 — db 0 is reserved for Celery) ────────────────────────
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        'LOCATION': config('REDIS_CACHE_URL', default='redis://localhost:6379/1'),
+    }
+}
+
 # ─── Celery ───────────────────────────────────────────────────────────────────
 
 from celery.schedules import crontab  # noqa: E402
