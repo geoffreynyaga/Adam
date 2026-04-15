@@ -1,7 +1,9 @@
 import base64
+import hashlib
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import models
 
 from core.models import JobContext
@@ -10,11 +12,26 @@ from tasks.models import Project
 
 # ─── Encryption helpers ───────────────────────────────────────────────────────
 
+def _build_fernet(secret: str) -> Fernet:
+    digest = hashlib.sha256(secret.encode('utf-8')).digest()
+    return Fernet(base64.urlsafe_b64encode(digest))
+
+
 def _get_fernet() -> Fernet:
-    """Derive a Fernet key from Django's SECRET_KEY (first 32 bytes)."""
-    raw = settings.SECRET_KEY[:32].encode('utf-8')
-    key = base64.urlsafe_b64encode(raw)
-    return Fernet(key)
+    """Derive a stable Fernet key from Django's SECRET_KEY."""
+    secret = getattr(settings, 'SECRET_KEY', '')
+    if not secret:
+        raise ImproperlyConfigured('SECRET_KEY must be set to encrypt GitHub tokens.')
+    return _build_fernet(secret)
+
+
+def _get_legacy_fernet() -> Fernet | None:
+    """Return the original Fernet derivation used before key hashing."""
+    secret = getattr(settings, 'SECRET_KEY', '')
+    raw = secret[:32].encode('utf-8')
+    if len(raw) != 32:
+        return None
+    return Fernet(base64.urlsafe_b64encode(raw))
 
 
 # ─── GitHub config (one per user) ────────────────────────────────────────────
@@ -58,8 +75,17 @@ class UserGitHubConfig(models.Model):
         """Decrypt and return the stored GitHub PAT."""
         if not self._token_encrypted:
             return ''
-        f = _get_fernet()
-        return f.decrypt(self._token_encrypted.encode('utf-8')).decode('utf-8')
+
+        encrypted = self._token_encrypted.encode('utf-8')
+        for fernet in (_get_fernet(), _get_legacy_fernet()):
+            if fernet is None:
+                continue
+            try:
+                return fernet.decrypt(encrypted).decode('utf-8')
+            except InvalidToken:
+                continue
+
+        raise InvalidToken('Stored GitHub token could not be decrypted with the configured SECRET_KEY.')
 
     @property
     def has_token(self) -> bool:
