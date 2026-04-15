@@ -17,16 +17,16 @@ CORS_ORIGIN_ALLOW_ALL = True
 
 CELERY_TIMEZONE = "UTC"
 
-# CORS_REPLACE_HTTPS_REFERER = True
-# HOST_SCHEME = "https://"
-# SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-# SECURE_SSL_REDIRECT = True
-# SESSION_COOKIE_SECURE = True
-# CSRF_COOKIE_SECURE = True
-# SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-# SECURE_HSTS_SECONDS = 1000000
-# SECURE_HSTS_PRELOAD = True
-# SECURE_FRAME_DENY = True
+# nginx terminates SSL — tell Django the original request was HTTPS
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# SECURE_SSL_REDIRECT is intentionally off — nginx handles the redirect
+
+SESSION_COOKIE_SECURE = True
+CSRF_COOKIE_SECURE = True
+
+SECURE_HSTS_SECONDS = 31536000  # 1 year
+SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+SECURE_HSTS_PRELOAD = True
 
 
 LOGGING = {
@@ -40,12 +40,13 @@ LOGGING = {
         "console": {"level": "DEBUG", "class": "logging.StreamHandler"},
         "logfile": {
             "level": "DEBUG",
-            # "class": "logging.FileHandler",
-            "class": "logging.handlers.RotatingFileHandler",
+            "class": "logging.handlers.TimedRotatingFileHandler",
             "formatter": "file",
             "filename": os.path.join(BASE_DIR, "logs/logfile.log"),
-            "backupCount": 10,  # keep at most 10 log files
-            "maxBytes": 5242880,  # 5*1024*1024 bytes (5MB)
+            "when": "midnight",
+            "interval": 1,
+            "backupCount": 30,  # keep 30 days of logs
+            "utc": True,
         },
     },
     "root": {"level": "INFO", "handlers": ["console", "logfile"]},
