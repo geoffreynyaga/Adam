@@ -7,9 +7,9 @@ import { CountdownTimer } from '@/components/ui/CountdownTimer';
 
 // ─── Hand-drawn urgency badge ─────────────────────────────────────────────────
 
-function UrgencyBadge({ label, color }: { label: string; color: string }) {
+function UrgencyBadge({ label, color, dim }: { label: string; color: string; dim?: boolean }) {
   return (
-    <div className="inline-block relative px-3 py-[3px]">
+    <div className="inline-block relative px-3 py-[3px]" style={{ opacity: dim ? 0.75 : 1 }}>
       <svg
         className="absolute inset-0 w-full h-full overflow-visible"
         viewBox="0 0 100 20"
@@ -130,10 +130,10 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <TaskSourceIcon source={task.source} size={isLarge ? 22 : 18} />
-          {meta.labelText && <UrgencyBadge label={meta.labelText} color={meta.labelColor} />}
+          {meta.labelText && <UrgencyBadge label={meta.labelText} color={meta.labelColor} dim={isCritical} />}
           {isBoss && <BossIndicator />}
         </div>
-        <span className={cn('text-[11px]', isCritical ? 'text-stone-500' : 'text-stone-400')}>
+        <span className={cn('text-[11px]', isCritical ? 'text-stone-300' : 'text-stone-400')}>
           {task.jobContext.replace('_', ' ')}
         </span>
       </div>
@@ -157,7 +157,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
       {task.project && (
         <div className="flex items-center gap-1.5 mt-1">
           <span className={cn('select-none text-xs font-mono', isCritical ? 'text-stone-600' : 'text-stone-300')}>└</span>
-          <p className={cn('text-xs truncate', isCritical ? 'text-stone-500' : 'text-stone-400')}>{task.project.title}</p>
+          <p className={cn('text-xs truncate', isCritical ? 'text-stone-400' : 'text-stone-400')}>{task.project.title}</p>
         </div>
       )}
 
@@ -168,7 +168,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false
           isCritical ? 'border-stone-700' : 'border-stone-100',
         )}>
           <span className={cn('select-none mt-px flex-shrink-0 text-xs font-mono', isCritical ? 'text-stone-600' : 'text-stone-300')}>└</span>
-          <p className={cn('text-xs leading-snug truncate', isCritical ? 'text-stone-400' : 'text-stone-500')}>{currentSubtask.title}</p>
+          <p className={cn('text-xs leading-snug truncate', isCritical ? 'text-stone-300' : 'text-stone-500')}>{currentSubtask.title}</p>
         </div>
       )}
 

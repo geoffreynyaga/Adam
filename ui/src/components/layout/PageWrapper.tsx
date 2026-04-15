@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import ReactMarkdown from 'react-markdown';
 
 interface PageWrapperProps {
   title: string;
@@ -40,12 +41,33 @@ export function PageWrapper({ title, subtitle, aiMessage, action, children, clas
                   strokeLinejoin="round"
                 />
               </svg>
-              <p
-                className="text-base text-stone-700 leading-snug"
-                style={{ fontFamily: 'Fraunces, serif', fontWeight: 400, fontSize: '1rem', fontStyle: 'italic' }}
+              <div
+                className="text-sm text-stone-600 leading-relaxed space-y-2"
+                style={{ fontFamily: 'Fraunces, serif', fontWeight: 400, fontStyle: 'italic' }}
               >
-                {aiMessage}
-              </p>
+                <ReactMarkdown
+                  components={{
+                    p: ({ children }) => (
+                      <p className="text-stone-600">{children}</p>
+                    ),
+                    strong: ({ children }) => (
+                      <strong className="font-semibold not-italic text-stone-800">{children}</strong>
+                    ),
+                    em: ({ children }) => <em>{children}</em>,
+                    ul: ({ children }) => (
+                      <ul className="space-y-0.5 my-1">{children}</ul>
+                    ),
+                    li: ({ children }) => (
+                      <li className="flex items-baseline gap-2">
+                        <span className="text-[#EA580C] flex-shrink-0 not-italic font-bold">→</span>
+                        <span>{children}</span>
+                      </li>
+                    ),
+                  }}
+                >
+                  {aiMessage}
+                </ReactMarkdown>
+              </div>
             </div>
           )}
         </div>

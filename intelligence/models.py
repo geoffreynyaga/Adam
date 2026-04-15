@@ -2,6 +2,41 @@ from django.conf import settings
 from django.db import models
 
 
+class DailyBriefing(models.Model):
+    """
+    AI-generated daily summary of the user's 360-degree context.
+
+    Generated once per day by the generate_daily_briefing Celery task.
+    The summary field is the short paragraph shown in the War Room header.
+    full_response stores the raw Claude output for archiving.
+    data_snapshot records what was fed in so we can audit drift over time.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='daily_briefings',
+    )
+    report_date = models.DateField()
+    summary = models.TextField(
+        help_text='Short paragraph shown in the War Room header.',
+    )
+    full_response = models.TextField(
+        help_text='Full Claude response for archiving.',
+    )
+    data_snapshot = models.JSONField(
+        help_text='Serialised input data fed to Claude.',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-report_date']
+        unique_together = [('user', 'report_date')]
+
+    def __str__(self) -> str:
+        return f'DailyBriefing user={self.user_id} date={self.report_date}'
+
+
 class AIInteraction(models.Model):
     """
     Log of every AI capture interaction — input, Claude's output, user edits, outcome.

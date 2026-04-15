@@ -85,3 +85,15 @@ export async function updateTask(id: string | number, payload: UpdateTaskPayload
   const data: ApiTask = await patch(`/api/tasks/${id}/`, payload);
   return adaptTask(data);
 }
+
+export interface WeeklyStats {
+  tasks_completed: number;
+  tasks_overdue: number;
+  on_time_rate: number;
+  ai_vs_manual: { ai: number; manual: number };
+  context_breakdown: { slug: string; name: string; completed: number; active: number }[];
+}
+
+export async function getWeeklyStats(): Promise<WeeklyStats> {
+  return get('/api/tasks/weekly-stats/');
+}

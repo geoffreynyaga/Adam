@@ -122,50 +122,48 @@ export function MoodCheckInCard() {
   return (
     <div className="overflow-hidden bg-white border border-stone-200 rounded-xl">
 
-      {/* ── Header — always visible ─────────────────────────────────── */}
-      <div className="flex items-center justify-between px-5 pt-5 pb-3">
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
-          >
-            Mood check-in
-          </p>
-          {latestEntry && cardState !== 'form' && (
-            <p className="text-xs text-stone-400 mt-0.5">
-              Last: {formatMoodTime(latestEntry)} · {getMoodMeta(latestEntry.score).label.toLowerCase()}
-            </p>
-          )}
-        </div>
-        {cardState !== 'form' && (
-          <Button size="sm" onClick={() => setCardState('form')}>
-            Check in
-          </Button>
-        )}
-      </div>
-
-      {/* ── Body ────────────────────────────────────────────────────── */}
       <AnimatePresence mode="wait">
 
-        {/* Idle / done — Lottie animation */}
+        {/* ── Idle / done — compact single row ────────────────────── */}
         {cardState !== 'form' && (
           <motion.div
-            key="anim"
+            key="idle"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.3 }}
-            className="w-full"
+            transition={{ duration: 0.25 }}
+            className="flex items-center justify-between gap-3 px-5 py-4"
           >
-            <Player
-              ref={playerRef}
-              src={LOTTIE_URL}
-              style={{ width: '70%', height: '140px' }}
-              autoplay={true}
-              loop={false}
-              keepLastFrame
-              onEvent={event => { if (event === 'load') handlePlayerReady(); }}
-            />
+            {/* Left: label + last entry */}
+            <div className="min-w-0">
+              <p
+                className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
+                style={{ fontFamily: 'Syne, ui-sans-serif' }}
+              >
+                Mood check-in
+              </p>
+              {latestEntry && (
+                <p className="text-xs text-stone-400 mt-0.5 truncate">
+                  Last: {formatMoodTime(latestEntry)} · {getMoodMeta(latestEntry.score).label.toLowerCase()}
+                </p>
+              )}
+            </div>
+
+            {/* Right: animation + button */}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <Player
+                ref={playerRef}
+                src={LOTTIE_URL}
+                style={{ width: '64px', height: '64px' }}
+                autoplay={true}
+                loop={false}
+                keepLastFrame
+                onEvent={event => { if (event === 'load') handlePlayerReady(); }}
+              />
+              <Button size="sm" onClick={() => setCardState('form')}>
+                Check in
+              </Button>
+            </div>
           </motion.div>
         )}
 
@@ -179,6 +177,22 @@ export function MoodCheckInCard() {
             transition={{ duration: 0.25 }}
             className="px-5 pb-5 space-y-4"
           >
+            {/* Form header */}
+            <div className="flex items-center justify-between pt-4">
+              <p
+                className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
+                style={{ fontFamily: 'Syne, ui-sans-serif' }}
+              >
+                Mood check-in
+              </p>
+              <button
+                onClick={() => setCardState('idle')}
+                className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+
             {/* Score row */}
             <div className="flex items-start justify-between gap-1 pt-1">
               {[0, 1, 2, 3, 4, 5].map(v => (
@@ -255,7 +269,6 @@ export function MoodCheckInCard() {
             {/* Actions */}
             <div className="flex gap-2">
               <Button size="sm" onClick={handleSave} className="flex-1">Save check-in</Button>
-              <Button size="sm" variant="ghost" onClick={() => setCardState('idle')}>Cancel</Button>
             </div>
           </motion.div>
         )}

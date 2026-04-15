@@ -1,18 +1,18 @@
-import { DUMMY_AI_SUGGESTION, DUMMY_WEEKLY_METRICS } from '@/data/dummy';
-
+import { BossAlertCard } from '@/components/tasks/BossAlertCard';
 import { CalendarPreview } from './CalendarPreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
-import { NowCard } from '@/components/tasks/NowCard';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PeopleToPing } from './PeopleToPing';
 import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
 import type { Task } from '@/types';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
-import { formatMinutes } from '@/lib/utils';
+import { daysFromNow } from '@/lib/utils';
 import { getMe } from '@/api/accounts.api';
 import { getTasks } from '@/api/tasks.api';
+import { getWeeklyStats } from '@/api/tasks.api';
+import { getTodayBriefing } from '@/api/intelligence.api';
 import { motion } from 'framer-motion';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -35,42 +35,16 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-function UpNextGrid({ tasks }: { tasks: Task[] }) {
-  if (!tasks.length) return null;
-  const tilts = useMemo(() => shuffle(TILT_POOL), []);
-
-  return (
-    <div className="gap-3 columns-1 md:columns-3">
-      {tasks.map((task, i) => (
-        <motion.div
-          key={task.id}
-          className="mb-5 break-inside-avoid"
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35, delay: i * 0.07, ease: 'easeOut' }}
-        >
-          <UrgentTaskCard
-            task={task}
-            size={i === 0 ? 'large' : 'normal'}
-            rotation={tilts[i]}
-            isHero={i === 0}
-          />
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
 function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (task: Task) => void }) {
   if (!tasks.length) return null;
   const tilts = useMemo(() => shuffle(TILT_POOL), []);
 
   return (
-    <div className="gap-3 columns-1 md:columns-3">
+    <div className="gap-5 columns-1 md:columns-3">
       {tasks.map((task, i) => (
         <motion.div
           key={task.id}
-          className="mb-5 break-inside-avoid"
+          className="mb-7 break-inside-avoid"
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: i * 0.07, ease: 'easeOut' }}
@@ -99,6 +73,24 @@ function RightSideLabel({ children }: { children: string }) {
   );
 }
 
+// ─── Context breakdown row ─────────────────────────────────────────────────────
+
+function ContextBreakdown({ breakdown }: { breakdown: { slug: string; name: string; completed: number; active: number }[] }) {
+  if (!breakdown.length) return null;
+  return (
+    <div className="flex gap-3 mt-2">
+      {breakdown.map(ctx => (
+        <div key={ctx.slug} className="flex-1 min-w-0">
+          <p className="text-[10px] text-stone-500 truncate">{ctx.name}</p>
+          <p className="text-xs font-semibold text-stone-700">
+            {ctx.completed}<span className="text-stone-400 font-normal">/{ctx.active + ctx.completed}</span>
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function WarRoom() {
@@ -115,10 +107,50 @@ export function WarRoom() {
     queryFn: () => getMe(),
   });
 
+  const { data: briefing } = useQuery({
+    queryKey: ['daily-briefing'],
+    queryFn: () => getTodayBriefing(),
+  });
+
+  const { data: weeklyStats } = useQuery({
+    queryKey: ['weekly-stats'],
+    queryFn: () => getWeeklyStats(),
+  });
+
   const staleTasks = tasks.filter(t => t.status === 'stale');
   const orderedActiveTasks = tasks.filter(t => t.status !== 'stale');
-  const [nowTask, ...upNext] = orderedActiveTasks;
-  const visibleUpNext = upNext.slice(0, 9);
+
+  // Pick the most dangerous task for the Boss Alert card
+  const bossAlertTask = useMemo(() => {
+    if (!orderedActiveTasks.length) return null;
+    const now = new Date();
+
+    // 1. Overdue boss task — most overdue first (already sorted by deadline asc)
+    const overdueBoss = orderedActiveTasks.find(
+      t => t.villainLevel === 'boss' && t.deadline && new Date(t.deadline) < now
+    );
+    if (overdueBoss) return overdueBoss;
+
+    // 2. Boss task due today
+    const todayBoss = orderedActiveTasks.find(t => {
+      if (t.villainLevel !== 'boss' || !t.deadline) return false;
+      return daysFromNow(t.deadline) === 0;
+    });
+    if (todayBoss) return todayBoss;
+
+    // 3. Overdue non-boss P1/P2
+    const overdueUrgent = orderedActiveTasks.find(
+      t => t.priority <= 2 && t.deadline && new Date(t.deadline) < now
+    );
+    if (overdueUrgent) return overdueUrgent;
+
+    // 4. Fallback: top task
+    return orderedActiveTasks[0];
+  }, [orderedActiveTasks]);
+
+  const upNext = orderedActiveTasks
+    .filter(t => t.id !== bossAlertTask?.id)
+    .slice(0, 9);
 
   const greeting = me?.first_name ? `Good morning, ${me.first_name}.` : 'Good morning.';
 
@@ -126,7 +158,7 @@ export function WarRoom() {
     <>
     <PageWrapper
       title={greeting}
-      aiMessage={DUMMY_AI_SUGGESTION.message}
+      aiMessage={briefing?.summary ?? undefined}
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 
@@ -137,15 +169,15 @@ export function WarRoom() {
             <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />
           )}
 
-          {!isLoading && nowTask && (
-            <NowCard
-              task={nowTask}
-              onClick={() => setEditingTask(nowTask)}
+          {!isLoading && bossAlertTask && (
+            <BossAlertCard
+              task={bossAlertTask}
+              onClick={() => setEditingTask(bossAlertTask)}
               onFocus={() => navigate('/ui/focus/')}
             />
           )}
 
-          {!isLoading && visibleUpNext.length > 0 && (
+          {!isLoading && upNext.length > 0 && (
             <div>
               <p
                 className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3"
@@ -153,7 +185,7 @@ export function WarRoom() {
               >
                 Up next
               </p>
-              <UpNextGridWithEdit tasks={visibleUpNext} onTaskClick={setEditingTask} />
+              <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
             </div>
           )}
 
@@ -170,21 +202,24 @@ export function WarRoom() {
             <RightSideLabel>This week</RightSideLabel>
             <div className="space-y-2">
               <StatCard
-                label="Tasks defeated"
-                value={DUMMY_WEEKLY_METRICS.tasksDefeated}
+                label="Tasks completed"
+                value={weeklyStats?.tasks_completed ?? '—'}
                 sub="this week"
               />
               <StatCard
-                label="Focus time"
-                value={formatMinutes(DUMMY_WEEKLY_METRICS.focusHours * 60)}
-                sub="this week"
+                label="On time"
+                value={weeklyStats ? `${weeklyStats.on_time_rate}%` : '—'}
+                sub="completed on time"
               />
               <StatCard
-                label="EF debt"
-                value={`${DUMMY_WEEKLY_METRICS.efDebtScore}%`}
+                label="Overdue"
+                value={weeklyStats?.tasks_overdue ?? '—'}
                 sub="lower is better"
               />
             </div>
+            {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
+              <ContextBreakdown breakdown={weeklyStats.context_breakdown} />
+            )}
           </div>
         </div>
 

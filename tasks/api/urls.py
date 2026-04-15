@@ -8,6 +8,7 @@ from .views import (
     TaskCreateView,
     TaskListView,
     TaskRetrieveUpdateView,
+    WeeklyStatsView,
 )
 
 urlpatterns = [
@@ -20,6 +21,9 @@ urlpatterns = [
     path('capture/process/', ProcessCaptureView.as_view(), name='capture-process'),
     path('capture/confirm/', ConfirmCaptureView.as_view(), name='capture-confirm'),
     path('capture/discard/', DiscardCaptureView.as_view(), name='capture-discard'),
+
+    # Analytics
+    path('weekly-stats/', WeeklyStatsView.as_view(), name='weekly-stats'),
 
     # Tasks
     path('', TaskListView.as_view(), name='task-list'),

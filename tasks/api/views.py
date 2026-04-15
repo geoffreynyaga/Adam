@@ -1,9 +1,12 @@
+from datetime import datetime, timezone, timedelta
+
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from django.db.models import F
 
 from tasks.models import Project, Task
 
@@ -125,6 +128,72 @@ class TaskCreateView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save(created_by=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class WeeklyStatsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Tasks'],
+        summary='Weekly task statistics',
+        description=(
+            'Returns aggregated task metrics for the current calendar week (Mon-Sun). '
+            'Used by the War Room "This Week" section.'
+        ),
+    )
+    def get(self, request: Request) -> Response:
+        now = datetime.now(tz=timezone.utc)
+        # Monday 00:00 UTC of the current week
+        week_start = now - timedelta(days=now.weekday(), hours=now.hour, minutes=now.minute, seconds=now.second, microseconds=now.microsecond)
+
+        user = request.user
+
+        completed_this_week = Task.objects.filter(
+            created_by=user,
+            status='completed',
+            completed_at__gte=week_start,
+        )
+        total_completed = completed_this_week.count()
+
+        # On-time = completed before or on the deadline
+        on_time = completed_this_week.filter(
+            deadline__isnull=False,
+            completed_at__lte=F('deadline'),
+        ).count() if total_completed else 0
+        on_time_rate = round(on_time / total_completed * 100) if total_completed else 0
+
+        overdue_count = Task.objects.filter(
+            created_by=user,
+            status__in=['active', 'stale'],
+            deadline__lt=now,
+        ).count()
+
+        ai_count = completed_this_week.filter(ai_generated=True).count()
+        manual_count = total_completed - ai_count
+
+        # Per-context breakdown
+        from core.models import JobContext
+        contexts = JobContext.objects.filter(created_by=user)
+        context_breakdown = []
+        for ctx in contexts:
+            ctx_completed = completed_this_week.filter(context=ctx).count()
+            ctx_active = Task.objects.filter(
+                created_by=user, context=ctx, status='active'
+            ).count()
+            context_breakdown.append({
+                'slug': ctx.slug,
+                'name': ctx.name,
+                'completed': ctx_completed,
+                'active': ctx_active,
+            })
+
+        return Response({
+            'tasks_completed': total_completed,
+            'tasks_overdue': overdue_count,
+            'on_time_rate': on_time_rate,
+            'ai_vs_manual': {'ai': ai_count, 'manual': manual_count},
+            'context_breakdown': context_breakdown,
+        })
 
 
 @extend_schema(
