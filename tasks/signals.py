@@ -16,7 +16,7 @@ from datetime import date
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from tasks.models import Project
+from tasks.models import Project, Task
 
 logger = logging.getLogger(__name__)
 
@@ -107,3 +107,31 @@ def create_project_notes(sender, instance, created, **kwargs):
         'signals.create_project_notes: created notes for project pk=%d at %s',
         instance.pk, prefix,
     )
+
+
+@receiver(post_save, sender=Task)
+def on_task_completed(sender, instance, created, **kwargs):
+    """
+    When a task transitions to 'completed', enqueue a Celery task to
+    map it to performance dimensions and append to progress.md.
+
+    Uses _original_status (set in Task.__init__) to detect the transition.
+    Dispatches async so the request is not blocked by an LLM call.
+    """
+    if created:
+        return
+
+    original = getattr(instance, '_original_status', None)
+    if instance.status != 'completed' or original == 'completed':
+        return
+
+    if not instance.context_id:
+        return
+
+    try:
+        from intelligence.tasks import record_task_performance
+        record_task_performance.delay(instance.pk)
+        logger.info('signals.on_task_completed: enqueued record_task_performance for task pk=%d', instance.pk)
+    except Exception as exc:
+        # Never let a performance logging failure affect the task save.
+        logger.warning('signals.on_task_completed: failed to enqueue task pk=%d: %s', instance.pk, exc)

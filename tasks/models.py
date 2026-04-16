@@ -162,6 +162,11 @@ class Task(models.Model):
             models.Index(fields=['context', 'status']),
         ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Snapshot status at load time so signals can detect transitions.
+        self._original_status = self.status
+
     @property
     def villain_level(self) -> str:
         if self.priority <= 2:

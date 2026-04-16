@@ -144,3 +144,40 @@ class DailyLog(models.Model):
 
     def __str__(self) -> str:
         return f'DailyLog {self.log_date} {self.context_id} user={self.user_id}'
+
+
+class PerformanceDimension(models.Model):
+    """
+    A named area of performance tracked for a specific job context.
+
+    Dimensions are created manually by the user via the admin (or shell).
+    When a task is completed, ADAM maps it to relevant dimensions and appends
+    an entry to the context's progress.md file.
+
+    Examples: Responsiveness, Delivery, Initiative, Documentation Quality.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='performance_dimensions',
+    )
+    context = models.ForeignKey(
+        'core.JobContext',
+        on_delete=models.CASCADE,
+        related_name='performance_dimensions',
+    )
+    name = models.CharField(max_length=100)
+    slug = models.SlugField(max_length=100)
+    description = models.TextField(
+        blank=True,
+        help_text='What this dimension measures. Used in the LLM prompt for classification.',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('user', 'context', 'slug')]
+        ordering = ['context', 'name']
+
+    def __str__(self) -> str:
+        return f'{self.name} ({self.context})'
