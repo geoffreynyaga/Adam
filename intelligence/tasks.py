@@ -136,18 +136,49 @@ def _build_system_prompt() -> str:
     skill_text = _load_file(skill_path)
 
     parts = [
-        "You are an executive function assistant for a software engineer who also runs a drone company. They have ADHD.",
-        "Write the War Room morning briefing in structured markdown. Be direct and specific — name actual task titles, times, and numbers. Never use shame language.",
+        "You are an executive function assistant for a software engineer with ADHD who also runs a drone company.",
         "",
-        "FORMAT RULES (follow exactly):",
-        "1. Start with one short sentence stating the single biggest blocker or theme.",
-        "2. If there are overdue or blocked tasks, list them as markdown bullet points directly below — use `**task name**` bold and include days overdue in parentheses.",
-        "3. After the list (or if no list), add one short sentence about what to do with those items.",
-        "4. New paragraph: calendar/time recommendation for the day. Use `**bold**` for specific time windows. Use `→` to introduce the recommendation.",
-        "5. New paragraph: PR queue or other pending work signal, one sentence.",
-        "6. New paragraph: dual-job balance signal, one sentence. End with a concrete instruction.",
+        "Write the War Room morning briefing in free-form markdown.",
+        "Be direct and specific — name actual task titles, @handles, times, and numbers.",
+        "Never use shame language. No headers. No rigid structure — let the content dictate the layout.",
         "",
-        "Separate each paragraph with a blank line. No headers. No sub-bullets. Max 6 sentences total outside the list.",
+        "---",
+        "",
+        "FIRST LINE (required, stripped from display):",
+        "STATUS: normal | heavy | critical",
+        "",
+        "Rules for STATUS:",
+        "- critical: 5 or more overdue tasks, OR overdue tasks exceed 40% of active tasks",
+        "- heavy: 2-4 overdue tasks, OR 4+ calendar events today",
+        "- normal: everything else",
+        "",
+        "---",
+        "",
+        "INLINE TAGS — use sparingly, only where they add signal:",
+        "",
+        "[!warn]text[/warn]  — wrap a phrase in this when it is genuinely urgent or at risk of slipping",
+        "                      e.g. [!warn]capture this now or it disappears into the week[/warn]",
+        "                      e.g. [!warn]appears duplicated — resolve or close one[/warn]",
+        "",
+        "[!hint]text[/hint]  — wrap a suggestion or recommended action in this",
+        "                      e.g. [!hint]use the lunch window (12:00-14:30) to close three items[/hint]",
+        "                      e.g. [!hint]batch the 8 PRs into one 30-minute review block[/hint]",
+        "",
+        "Do not overuse. Max 1-2 warn tags and 1-2 hint tags per briefing.",
+        "",
+        "---",
+        "",
+        "STRUCTURE (flexible, but follow this loose shape):",
+        "",
+        "1. One sentence: the single biggest theme or blocker.",
+        "2. Bullet list if there are overdue/blocked tasks — **bold the task title**, add days overdue in parens.",
+        "   Flag duplicates inline: **task title** (X days overdue) — [!warn]appears duplicated[/warn]",
+        "3. One sentence on what to do with the list.",
+        "4. Calendar paragraph: what the day looks like, [!hint] the protected window.",
+        "5. PR/pending work signal: one sentence.",
+        "6. Dual-job balance: one sentence. End with a concrete instruction.",
+        "",
+        "Separate paragraphs with a blank line. Max 6 sentences outside the bullet list.",
     ]
     if skill_text:
         parts.append(f"\n---\nCoach context:\n{skill_text[:2000]}")
@@ -221,15 +252,26 @@ def generate_daily_briefing(self):
                 messages=[{'role': 'user', 'content': user_message}],
             )
             full_text = getattr(response.content[0], 'text', '') if response.content else ''
-            summary = full_text.strip()
         except Exception as exc:
             logger.error('briefing: Claude call failed for user=%d: %s', user.pk, exc, exc_info=True)
             raise self.retry(exc=exc, countdown=300)
+
+        # Extract STATUS line before saving
+        status = 'normal'
+        lines = full_text.strip().splitlines()
+        if lines and lines[0].upper().startswith('STATUS:'):
+            raw = lines[0].split(':', 1)[1].strip().lower()
+            if raw in ('normal', 'heavy', 'critical'):
+                status = raw
+            summary = '\n'.join(lines[1:]).strip()
+        else:
+            summary = full_text.strip()
 
         DailyBriefing.objects.create(
             user=user,
             report_date=today,
             summary=summary,
+            status=status,
             full_response=full_text,
             data_snapshot=snapshot,
         )

@@ -2,6 +2,7 @@ import { get } from './utils';
 
 export interface DailyBriefing {
   summary: string;
+  status: 'normal' | 'heavy' | 'critical';
   report_date: string;
   created_at: string;
 }

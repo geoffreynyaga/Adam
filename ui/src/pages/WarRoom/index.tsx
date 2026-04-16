@@ -159,6 +159,7 @@ export function WarRoom() {
     <PageWrapper
       title={greeting}
       aiMessage={briefing?.summary ?? undefined}
+      briefingStatus={briefing?.status ?? 'normal'}
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 

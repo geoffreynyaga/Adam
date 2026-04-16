@@ -12,12 +12,22 @@ class DailyBriefing(models.Model):
     data_snapshot records what was fed in so we can audit drift over time.
     """
 
+    class Status(models.TextChoices):
+        NORMAL = 'normal', 'Normal'
+        HEAVY = 'heavy', 'Heavy'
+        CRITICAL = 'critical', 'Critical'
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name='daily_briefings',
     )
     report_date = models.DateField()
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.NORMAL,
+    )
     summary = models.TextField(
         help_text='Short paragraph shown in the War Room header.',
     )

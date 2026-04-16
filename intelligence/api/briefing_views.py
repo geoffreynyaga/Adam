@@ -36,6 +36,7 @@ class TodayBriefingView(APIView):
             return Response(status=204)
         return Response({
             'summary': briefing.summary,
+            'status': briefing.status,
             'report_date': briefing.report_date.isoformat(),
             'created_at': briefing.created_at.isoformat(),
         })
