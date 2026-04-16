@@ -44,6 +44,12 @@ class JobContext(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.name)[:100]
+        if not self.notes_folder and self.name:
+            words = self.name.strip().split()
+            if len(words) == 1:
+                self.notes_folder = words[0][:50]
+            else:
+                self.notes_folder = '-'.join(words)[:50]
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

@@ -14,6 +14,7 @@ import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/captur
 import type { JobContext, JobContextSetting } from '@/types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
+import { WikiLinkAnchor, applyWikilinks } from '@/components/WikiLink';
 
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
@@ -184,7 +185,9 @@ export function CapturePreviewCard({ item, raw, job_context, onDismiss }: Captur
               AI notes
             </label>
             <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-600 prose prose-xs max-w-none prose-p:my-0.5 prose-li:my-0 prose-headings:text-stone-700 prose-headings:text-xs prose-code:text-[11px]">
-              <ReactMarkdown>{item.task.ai_description}</ReactMarkdown>
+              <ReactMarkdown components={{ a: WikiLinkAnchor }}>
+                {applyWikilinks(item.task.ai_description)}
+              </ReactMarkdown>
             </div>
           </div>
         )}

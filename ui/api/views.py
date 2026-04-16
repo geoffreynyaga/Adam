@@ -81,6 +81,49 @@ def _resolve_note_path(root: str, rel_path: str) -> str | None:
     return str(PurePosixPath(root) / normalized)
 
 
+def _search_tree(directory: str, base: str, query: str, results: list) -> None:
+    """
+    Recursively walk the storage tree under `directory`.
+    Appends paths (relative to `base`) of .md files whose stem contains `query`.
+    Exact matches are prepended so they sort first.
+    """
+    dirs, files = _storage_listdir(directory)
+    for name in files:
+        if name.startswith('.') or not name.endswith('.md'):
+            continue
+        stem = PurePosixPath(name).stem.lower()
+        if query == stem or query in stem:
+            full_path = f'{directory}/{name}'
+            rel = str(PurePosixPath(full_path).relative_to(base))
+            # exact matches first
+            if query == stem:
+                results.insert(0, rel)
+            else:
+                results.append(rel)
+    for name in dirs:
+        if name.startswith('.'):
+            continue
+        _search_tree(f'{directory}/{name}', base, query, results)
+
+
+@login_required
+@require_GET
+def note_search(request):
+    """
+    GET /api/notes/search/?q=<slug>
+    Returns relative paths of .md files whose stem contains the query.
+    Used to resolve [[wikilink]] slugs to navigable note paths.
+    """
+    q = request.GET.get('q', '').strip().lower()
+    if not q:
+        return HttpResponseBadRequest('Missing q parameter')
+
+    root = _user_notes_root(request.user)
+    matches: list[str] = []
+    _search_tree(root, root, q, matches)
+    return JsonResponse({'matches': matches})
+
+
 @login_required
 @require_GET
 def notes_tree(request):
