@@ -15,14 +15,12 @@ Capture views — AI-powered quick-capture pipeline.
 import logging
 import re
 from datetime import date
-from pathlib import Path
 
 import anthropic
 from decouple import config
+from drf_spectacular.utils import extend_schema
 
 logger = logging.getLogger(__name__)
-from django.conf import settings
-from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -50,16 +48,6 @@ class MockMessage:
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
-
-def _load_skill():
-    skill_paths = [
-        Path(settings.MEDIA_ROOT) / 'skills' / 'capture.md',
-        Path(settings.BASE_DIR) / 'claude' / 'agents' / 'skills' / 'capture.md',
-    ]
-    for skill_path in skill_paths:
-        if skill_path.exists():
-            return skill_path.read_text(encoding='utf-8')
-    return '# Capture Skill\nParse capture notes into structured task tool calls.'
 
 
 def _extract_slug(text):
@@ -180,7 +168,6 @@ class ProcessCaptureView(APIView):
                 if c['handle']:
                     context_lines.append(f'  - {c["full_name"]} → @{c["handle"]}')
 
-        skill_text = _load_skill()
         context_text = '\n'.join(context_lines)
 
         # ── 3. Call Claude ─────────────────────────────────────────────────
@@ -196,14 +183,34 @@ class ProcessCaptureView(APIView):
                 'ai_description': '**Mock capture.** No real AI description in test mode.',
             })
         else:
+            from intelligence.context_loader import build_enriched_system_context
+            stable_context = build_enriched_system_context(
+                request.user, job_context, project_slug=project_slug
+            )
+
             _debug_payload = {'raw': raw[:300], 'job_context': job_context}
-            logger.info('capture.process: calling Claude model=claude-haiku-4-5-20251001 max_tokens=4096')
+            logger.info('capture.process: calling Claude model=claude-sonnet-4-6 max_tokens=4096')
             try:
                 client = anthropic.Anthropic(api_key=config('ANTHROPIC_API_KEY'))
                 message = client.messages.create(
-                    model='claude-haiku-4-5-20251001',
+                    model='claude-sonnet-4-6',
                     max_tokens=4096,
-                    system=f'{skill_text}\n\n---\n\n{context_text}',
+                    system=[
+                        # Stable block: skill file + project notes. Cache boundary sits here.
+                        # Repeated captures in the same project reuse the cache, saving ~80%
+                        # on input tokens for the system prompt portion.
+                        {
+                            'type': 'text',
+                            'text': stable_context,
+                            'cache_control': {'type': 'ephemeral'},
+                        },
+                        # Dynamic block: today's date, job context, contacts, open tasks.
+                        # Changes per request so it stays outside the cache boundary.
+                        {
+                            'type': 'text',
+                            'text': context_text,
+                        },
+                    ],
                     tools=ALL_TOOLS,  # type: ignore[arg-type]
                     messages=[{'role': 'user', 'content': raw}],
                 )

@@ -83,13 +83,23 @@ CREATE_TASK_TOOL = {
             "ai_description": {
                 "type": "string",
                 "description": (
-                    "Optional markdown context to attach to the task. "
-                    "Use this for: numbered steps to complete the task, "
-                    "key talking points from meeting notes, a summary of the GitHub issue, "
-                    "reproduction steps for a bug, or any other reference material "
-                    "that will help the user when they actually work on the task. "
-                    "Format as markdown (headings, bullets, code blocks are fine). "
-                    "Omit entirely for simple tasks that need no elaboration."
+                    "Structured markdown context for the task. "
+                    "Always populate this unless the input is a bare one-liner with zero context (e.g. 'buy milk'). "
+                    "Use the project context, open tasks, and known contacts injected in the system prompt "
+                    "to make this specific -- never generic. "
+                    "Format as exactly two sections:\n\n"
+                    "## Summary\n"
+                    "1-3 sentences. What this task is, why it matters right now, and any relevant context "
+                    "from the injected project/contact data. "
+                    "Reference open tasks, deadlines, or people by name if they are relevant. "
+                    "Do not restate the task title.\n\n"
+                    "## Suggestions\n"
+                    "3-5 bullets. Concrete, specific next steps. "
+                    "Pull from the injected context -- e.g. 'Check open task X first', "
+                    "'Ping @handle about Y', 'Deadline conflicts with Z'. "
+                    "For bug reports: list reproduction steps or acceptance criteria. "
+                    "For meeting notes: extract decisions and blockers. "
+                    "Never write vague bullets like 'consider the requirements' or 'check with the team'."
                 ),
             },
         },

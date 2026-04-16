@@ -126,7 +126,7 @@ def _build_context_snapshot(user) -> dict:
     }
 
 
-def _build_system_prompt() -> str:
+def _build_system_prompt(user=None) -> str:
     metrics_path = Path(settings.BASE_DIR) / 'claude' / 'reference' / 'metrics-formulas.md'
     metrics_text = _load_file(metrics_path)
 
@@ -185,7 +185,70 @@ def _build_system_prompt() -> str:
     if metrics_text:
         parts.append(f"\n---\nMetrics reference (use only if directly relevant):\n{metrics_text[:1500]}")
 
+    # Inject project notes context if user supplied
+    if user:
+        notes_context = _build_notes_context(user)
+        if notes_context:
+            parts.append(f"\n---\nProject and task context (use to make the briefing specific):\n{notes_context}")
+
     return '\n'.join(parts)
+
+
+def _build_notes_context(user) -> str:
+    """
+    Build the notes-based context block for the daily briefing.
+
+    Part A: top 3 active projects by task count -- load project index notes.
+    Part B: standalone tasks (no project) grouped by context, sorted by priority.
+
+    Both parts are capped to avoid blowing the prompt budget.
+    """
+    from django.db.models import Count
+    from tasks.models import Task, Project
+    from intelligence.context_loader import load_project_context, MAX_CONTEXT_FILES_CHARS
+
+    parts = []
+
+    # Part A: project notes
+    top_project_ids = (
+        Task.objects
+        .filter(created_by=user, status='active', project__isnull=False)
+        .values('project')
+        .annotate(n=Count('id'))
+        .order_by('-n')[:3]
+        .values_list('project', flat=True)
+    )
+    projects = (
+        Project.objects
+        .select_related('context')
+        .filter(pk__in=list(top_project_ids), created_by=user)
+    )
+    for project in projects:
+        block = load_project_context(user, project)
+        if block:
+            parts.append(block)
+
+    # Part B: standalone task digest
+    standalone = (
+        Task.objects
+        .filter(created_by=user, status='active', project__isnull=True)
+        .select_related('context')
+        .order_by('context__slug', 'priority')
+    )
+    if standalone.exists():
+        digest_lines = ['## Standalone tasks']
+        current_ctx = None
+        for task in standalone:
+            ctx_slug = task.context.slug if task.context else 'none'
+            if ctx_slug != current_ctx:
+                digest_lines.append(f'### {ctx_slug}')
+                current_ctx = ctx_slug
+            deadline_str = f' (due {task.deadline.date().isoformat()})' if task.deadline else ''
+            digest_lines.append(f'- [P{task.priority}] {task.title}{deadline_str}')
+        digest = '\n'.join(digest_lines)
+        parts.append(digest[:MAX_CONTEXT_FILES_CHARS])
+
+    return '\n\n'.join(parts)
 
 
 @shared_task(name='intelligence.tasks.generate_daily_briefing', bind=True, max_retries=3)
@@ -248,7 +311,7 @@ def generate_daily_briefing(self):
             response = client.messages.create(
                 model='claude-sonnet-4-6',
                 max_tokens=512,
-                system=_build_system_prompt(),
+                system=_build_system_prompt(user=user),
                 messages=[{'role': 'user', 'content': user_message}],
             )
             full_text = getattr(response.content[0], 'text', '') if response.content else ''
