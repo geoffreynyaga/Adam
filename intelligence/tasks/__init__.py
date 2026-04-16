@@ -1,0 +1,20 @@
+"""
+intelligence/tasks/
+
+Celery task package for the intelligence app.
+
+Importing this package registers all tasks with Celery. The explicit
+name= argument on each @shared_task matches the beat schedule entries
+in settings -- do not change those names without updating the schedule.
+"""
+
+from .briefing import generate_daily_briefing
+from .daily_logs import generate_daily_logs
+from .performance import generate_weekly_performance_analysis, record_task_performance
+
+__all__ = [
+    'generate_daily_briefing',
+    'generate_daily_logs',
+    'record_task_performance',
+    'generate_weekly_performance_analysis',
+]

@@ -14,9 +14,8 @@ Concatenation stops once the per-section cap is reached.
 """
 
 import logging
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
-from django.conf import settings
 from django.core.files.storage import default_storage
 
 logger = logging.getLogger(__name__)
@@ -151,18 +150,6 @@ def load_context_files(user, context, subfolder: str = '') -> str:
     return f'## Context files: {label}\n\n' + '\n\n'.join(parts)
 
 
-def _load_capture_skill() -> str:
-    """Load the capture skill file. Tries media/ first, then the checked-in fallback."""
-    paths = [
-        Path(settings.MEDIA_ROOT) / 'skills' / 'capture.md',
-        Path(settings.BASE_DIR) / 'claude' / 'agents' / 'skills' / 'capture.md',
-    ]
-    for p in paths:
-        if p.exists():
-            return p.read_text(encoding='utf-8')
-    return '# Capture Skill\nParse capture notes into structured task tool calls.'
-
-
 def build_enriched_system_context(user, job_context_slug: str, project_slug: str | None = None) -> str:
     """
     Build the stable (cacheable) portion of the system prompt for the capture pipeline.
@@ -174,9 +161,11 @@ def build_enriched_system_context(user, job_context_slug: str, project_slug: str
     Returns the combined string. Can be empty string if no notes exist yet.
     """
     from core.models import JobContext
+    from core.notes import load_skill
     from tasks.models import Project
 
-    parts = [_load_capture_skill()]
+    skill = load_skill('capture') or '# Capture Skill\nParse capture notes into structured task tool calls.'
+    parts = [skill]
     total_injected = 0
 
     if project_slug:

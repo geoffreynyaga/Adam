@@ -74,3 +74,34 @@ def read_note(relative_path: str) -> str | None:
         return None
     with default_storage.open(relative_path) as f:
         return f.read().decode('utf-8')
+
+
+def load_skill(name: str) -> str:
+    """
+    Load a skill file by name (without the .md extension).
+
+    Search order:
+    1. media/skills/<name>.md via default_storage -- editable at runtime, works
+       on both local filesystem (dev) and S3 (production).
+    2. claude/agents/skills/<name>.md via Path -- checked-in fallback, local
+       filesystem only, safe because this path is deployed with the codebase.
+
+    Returns the file contents, or an empty string if neither path exists.
+    All Anthropic calls that use a skill file must go through this function
+    so skill loading is consistent and the search order is enforced in one place.
+    """
+    from pathlib import Path
+    from django.conf import settings
+
+    # 1. media/skills/ -- runtime-editable, routes through storage backend
+    storage_path = f'skills/{name}.md'
+    if default_storage.exists(storage_path):
+        with default_storage.open(storage_path) as f:
+            return f.read().decode('utf-8')
+
+    # 2. claude/agents/skills/ -- checked-in fallback, local filesystem
+    fallback = Path(settings.BASE_DIR) / 'claude' / 'agents' / 'skills' / f'{name}.md'
+    if fallback.exists():
+        return fallback.read_text(encoding='utf-8')
+
+    return ''
