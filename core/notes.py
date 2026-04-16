@@ -32,7 +32,7 @@ def context_prefix(user, context) -> str:
 def project_prefix(user, project) -> str:
     """
     Storage-relative prefix for a project folder.
-    e.g. notes/user@example.com/Canonical/my-project-slug
+    e.g. notes/user@example.com/<context>/my-project-slug
     """
     ctx = project.context
     if not ctx or not ctx.notes_folder:
