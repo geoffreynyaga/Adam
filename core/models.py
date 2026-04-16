@@ -24,6 +24,11 @@ class JobContext(models.Model):
         default='#64748B',
         help_text='Hex color shown in UI pills (e.g. #0EA5E9).',
     )
+    notes_folder = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Folder name inside media/notes/<email>/. Must match the on-disk folder exactly (case-sensitive).',
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

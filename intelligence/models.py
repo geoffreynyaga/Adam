@@ -105,3 +105,42 @@ class AIInteraction(models.Model):
 
     def __str__(self) -> str:
         return f'AIInteraction #{self.pk} — {self.outcome} ({self.created_at:%Y-%m-%d})'
+
+
+class DailyLog(models.Model):
+    """
+    Factual activity record per user per job context per day.
+
+    Written by the generate_daily_logs Celery task at 23:00 EAT.
+    The markdown file at file_path is the source of truth; this row is an index
+    that lets the API serve log history without scanning the filesystem.
+
+    Not to be confused with DailyBriefing, which is AI output (morning synthesis).
+    DailyLog is raw input that feeds the next morning's briefing.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='daily_logs',
+    )
+    context = models.ForeignKey(
+        'core.JobContext',
+        on_delete=models.PROTECT,
+        related_name='daily_logs',
+    )
+    log_date = models.DateField()
+    file_path = models.CharField(
+        max_length=500,
+        help_text='Storage-relative path to the .md file, e.g. notes/user@x.com/Canonical/daily_logs/2026-04-16.md',
+    )
+    tasks_created = models.PositiveIntegerField(default=0)
+    tasks_completed = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [('user', 'context', 'log_date')]
+        ordering = ['-log_date']
+
+    def __str__(self) -> str:
+        return f'DailyLog {self.log_date} {self.context_id} user={self.user_id}'

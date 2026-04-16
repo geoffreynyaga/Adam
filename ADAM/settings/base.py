@@ -245,4 +245,8 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'intelligence.tasks.generate_daily_briefing',
         'schedule': crontab(hour=3, minute=0),  # 6am EAT (UTC+3)
     },
+    'daily-tracker-logs': {
+        'task': 'intelligence.tasks.generate_daily_logs',
+        'schedule': crontab(hour=20, minute=0),  # 11pm EAT (UTC+3), runs before next morning's briefing
+    },
 }
