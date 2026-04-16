@@ -1,5 +1,6 @@
 import { FileTree, TreeNode } from './FileTree';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { NoteEditor } from './NoteEditor';
 
@@ -15,9 +16,12 @@ function getCsrfToken(): string {
 }
 
 export function Notes() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [tree, setTree] = useState<TreeNode[]>([]);
   const [loadingTree, setLoadingTree] = useState(true);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string | null>(
+    searchParams.get('path')
+  );
   const [note, setNote] = useState<NoteFile | null>(null);
   const [loadingFile, setLoadingFile] = useState(false);
 
@@ -32,14 +36,29 @@ export function Notes() {
 
   // Fetch file content when selection changes
   useEffect(() => {
-    if (!selectedPath) return;
+    if (!selectedPath) {
+      setNote(null);
+      return;
+    }
     setLoadingFile(true);
     fetch(`/api/notes/file/?path=${encodeURIComponent(selectedPath)}`, { credentials: 'include' })
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error('not found');
+        return r.json();
+      })
       .then(data => setNote({ path: data.path, name: data.name, content: data.content }))
-      .catch(() => setNote(null))
+      .catch(() => {
+        setNote(null);
+        setSelectedPath(null);
+        setSearchParams({});
+      })
       .finally(() => setLoadingFile(false));
   }, [selectedPath]);
+
+  function selectNote(path: string) {
+    setSelectedPath(path);
+    setSearchParams({ path });
+  }
 
   const handleSave = async (path: string, content: string) => {
     const res = await fetch('/api/notes/file/save/', {
@@ -77,7 +96,7 @@ export function Notes() {
             <FileTree
               nodes={tree}
               selectedPath={selectedPath}
-              onSelect={setSelectedPath}
+              onSelect={selectNote}
             />
           )}
         </div>

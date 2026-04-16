@@ -19,6 +19,10 @@ function getCsrfToken(): string {
   return match ? match[1] : '';
 }
 
+function stripFrontmatter(content: string): string {
+  return content.replace(/^---\n[\s\S]*?\n---\n?/, '');
+}
+
 export function NoteEditor({ note, onSave }: NoteEditorProps) {
   const title = note.name.replace(/\.md$/, '');
   const [editing, setEditing] = useState(false);
@@ -119,7 +123,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
         <div className="flex-1 overflow-y-auto px-8 py-6">
           <div className="prose prose-stone prose-sm max-w-none">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {note.content}
+              {stripFrontmatter(note.content)}
             </ReactMarkdown>
           </div>
         </div>
