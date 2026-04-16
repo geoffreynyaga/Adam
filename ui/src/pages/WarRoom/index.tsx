@@ -1,3 +1,4 @@
+import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
 import { CalendarPreview } from './CalendarPreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
@@ -91,6 +92,80 @@ function ContextBreakdown({ breakdown }: { breakdown: { slug: string; name: stri
   );
 }
 
+// ─── Briefing card ────────────────────────────────────────────────────────────
+
+const BRIEFING_STORAGE_KEY = 'warroom:briefing:expanded';
+
+// Status communicated through a small label + dot, not card color or borders.
+// Inspired by Calm's information cards: neutral container, typography does the work.
+const briefingStatusLabel: Record<'normal' | 'heavy' | 'critical', string> = {
+  normal: 'Clear day',
+  heavy: 'Busy day ahead',
+  critical: 'Packed schedule',
+};
+
+const briefingDotColor: Record<'normal' | 'heavy' | 'critical', string> = {
+  normal: 'bg-stone-300',
+  heavy: 'bg-stone-500',
+  critical: 'bg-stone-700',
+};
+
+function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heavy' | 'critical' }) {
+  const [expanded, setExpanded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BRIEFING_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  function toggle() {
+    const next = !expanded;
+    setExpanded(next);
+    try {
+      localStorage.setItem(BRIEFING_STORAGE_KEY, String(next));
+    } catch {
+      // storage unavailable, state still works for this session
+    }
+  }
+
+  return (
+    <div className="rounded-xl bg-white border border-stone-200">
+      {/* Status indicator: dot + label in the card header */}
+      <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+        <span className={`inline-block w-1.5 h-1.5 rounded-full ${briefingDotColor[status]}`} />
+        <span
+          className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
+          style={{ fontFamily: 'Syne, ui-sans-serif' }}
+        >
+          {briefingStatusLabel[status]}
+        </span>
+      </div>
+
+      <div className={`px-4 pt-1 ${expanded ? 'pb-1' : 'pb-3'} overflow-hidden`}>
+        <div className={expanded ? '' : 'max-h-[6.5rem] overflow-hidden line-clamp-5'}>
+          <BriefingContent text={text} />
+        </div>
+      </div>
+      <button
+        onClick={toggle}
+        className="w-full flex items-center justify-center gap-1 px-4 py-2 text-[11px] font-medium text-stone-400 hover:text-stone-600 transition-colors"
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 12 12"
+          fill="none"
+          className={`transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+        >
+          <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {expanded ? 'Collapse' : 'Expand'}
+      </button>
+    </div>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function WarRoom() {
@@ -156,15 +231,18 @@ export function WarRoom() {
 
   return (
     <>
-    <PageWrapper
-      title={greeting}
-      aiMessage={briefing?.summary ?? undefined}
-      briefingStatus={briefing?.status ?? 'normal'}
-    >
+    <PageWrapper title={greeting}>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 
         {/* ── Main column ──────────────────────────────── */}
         <div className="space-y-5 md:col-span-2">
+
+          {briefing?.summary && (
+            <BriefingCard
+              text={briefing.summary}
+              status={briefing.status ?? 'normal'}
+            />
+          )}
 
           {isLoading && (
             <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />
