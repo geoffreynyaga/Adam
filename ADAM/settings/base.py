@@ -253,4 +253,8 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'intelligence.tasks.generate_weekly_performance_analysis',
         'schedule': crontab(hour=17, minute=0, day_of_week=0),  # Sunday 8pm EAT (5pm UTC)
     },
+    'weekly-link-notes': {
+        'task': 'intelligence.tasks.link_notes',
+        'schedule': crontab(hour=18, minute=0, day_of_week=0),  # Sunday 9pm EAT (6pm UTC)
+    },
 }

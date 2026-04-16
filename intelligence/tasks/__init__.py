@@ -10,11 +10,13 @@ in settings -- do not change those names without updating the schedule.
 
 from .briefing import generate_daily_briefing
 from .daily_logs import generate_daily_logs
+from .link_notes import link_notes
 from .performance import generate_weekly_performance_analysis, record_task_performance
 
 __all__ = [
     'generate_daily_briefing',
     'generate_daily_logs',
+    'link_notes',
     'record_task_performance',
     'generate_weekly_performance_analysis',
 ]
