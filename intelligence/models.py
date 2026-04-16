@@ -168,7 +168,7 @@ class PerformanceDimension(models.Model):
         related_name='performance_dimensions',
     )
     name = models.CharField(max_length=100)
-    slug = models.SlugField(max_length=100)
+    slug = models.SlugField(max_length=100, blank=True)
     description = models.TextField(
         blank=True,
         help_text='What this dimension measures. Used in the LLM prompt for classification.',
@@ -178,6 +178,12 @@ class PerformanceDimension(models.Model):
     class Meta:
         unique_together = [('user', 'context', 'slug')]
         ordering = ['context', 'name']
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            from django.utils.text import slugify
+            self.slug = slugify(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f'{self.name} ({self.context})'
