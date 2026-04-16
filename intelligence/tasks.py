@@ -210,18 +210,19 @@ def _build_notes_context(user) -> str:
     parts = []
 
     # Part A: project notes
-    top_project_ids = (
+    # Slice before values_list -- Django forbids chaining values_list after a slice.
+    top_project_data = list(
         Task.objects
         .filter(created_by=user, status='active', project__isnull=False)
         .values('project')
         .annotate(n=Count('id'))
         .order_by('-n')[:3]
-        .values_list('project', flat=True)
     )
+    top_project_ids = [row['project'] for row in top_project_data]
     projects = (
         Project.objects
         .select_related('context')
-        .filter(pk__in=list(top_project_ids), created_by=user)
+        .filter(pk__in=top_project_ids, created_by=user)
     )
     for project in projects:
         block = load_project_context(user, project)
@@ -235,18 +236,19 @@ def _build_notes_context(user) -> str:
         .select_related('context')
         .order_by('context__slug', 'priority')
     )
-    if standalone.exists():
-        digest_lines = ['## Standalone tasks']
-        current_ctx = None
-        for task in standalone:
-            ctx_slug = task.context.slug if task.context else 'none'
-            if ctx_slug != current_ctx:
-                digest_lines.append(f'### {ctx_slug}')
-                current_ctx = ctx_slug
-            deadline_str = f' (due {task.deadline.date().isoformat()})' if task.deadline else ''
-            digest_lines.append(f'- [P{task.priority}] {task.title}{deadline_str}')
-        digest = '\n'.join(digest_lines)
-        parts.append(digest[:MAX_CONTEXT_FILES_CHARS])
+    digest_lines = ['## Standalone tasks']
+    current_ctx = None
+    has_standalone = False
+    for task in standalone:
+        has_standalone = True
+        ctx_slug = task.context.slug if task.context else 'none'
+        if ctx_slug != current_ctx:
+            digest_lines.append(f'### {ctx_slug}')
+            current_ctx = ctx_slug
+        deadline_str = f' (due {task.deadline.date().isoformat()})' if task.deadline else ''
+        digest_lines.append(f'- [P{task.priority}] {task.title}{deadline_str}')
+    if has_standalone:
+        parts.append('\n'.join(digest_lines)[:MAX_CONTEXT_FILES_CHARS])
 
     return '\n\n'.join(parts)
 

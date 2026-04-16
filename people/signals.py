@@ -1,8 +1,9 @@
 """
 people/signals.py -- Auto-create a People page when a Contact is created.
 
-Writes notes/<email>/People/<handle>/index.md via default_storage.
-The People/ folder is not under any job context -- it sits at the vault root.
+Writes notes/<email>/<context_folder>/People/<handle>/index.md via default_storage.
+Contacts are grouped under their job context folder, not at the vault root.
+Skips if the contact has no context or its context has no notes_folder set.
 """
 
 import logging
