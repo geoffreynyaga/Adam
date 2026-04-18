@@ -240,7 +240,7 @@ def generate_daily_briefing(self):
             client = anthropic.Anthropic(api_key=str(config('ANTHROPIC_API_KEY')))
             response = client.messages.create(
                 model='claude-sonnet-4-6',
-                max_tokens=512,
+                max_tokens=800,
                 system=_build_system_prompt(user=user),
                 messages=[{'role': 'user', 'content': user_message}],
             )
