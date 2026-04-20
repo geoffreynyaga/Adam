@@ -28,6 +28,12 @@ export interface Envelope {
   spent_kes: string;
   remaining_kes: string;
   context_slug: string | null;
+  telescoping_notice: {
+    envelope_name: string;
+    days_remaining_in_cycle: number;
+    projected_days_until_depletion: number;
+    message: string;
+  } | null;
 }
 
 export type CommitmentKind = 'capped' | 'open_ended';

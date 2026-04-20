@@ -42,7 +42,8 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
         return None
 
     from datetime import timedelta
-    rolling_start = today - timedelta(days=3)
+    # Keep a true 3-day inclusive window: today plus the prior 2 calendar days.
+    rolling_start = today - timedelta(days=2)
     rolling_3d = (
         Transaction.objects.filter(
             envelope=envelope,
@@ -71,8 +72,8 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
             days_remaining_in_cycle=days_remaining,
             projected_days_until_depletion=round(projected_days, 1),
             message=(
-                f'{envelope.name} envelope: {days_remaining} days left in cycle, '
-                f'but at current pace it depletes in {round(projected_days, 1)} days.'
+                f'{envelope.name} envelope, {round(projected_days, 1)} days remaining at current pace, '
+                f'{days_remaining} days left in cycle.'
             ),
         )
 

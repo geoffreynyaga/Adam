@@ -21,22 +21,23 @@ from finance.models import (
     StatementImport,
     Transaction,
 )
-from finance.services.envelopes import remaining, spent
+from finance.services.envelopes import remaining, spent, telescoping_check
 
 
 class EnvelopeSerializer(serializers.ModelSerializer):
     spent_kes = serializers.SerializerMethodField()
     remaining_kes = serializers.SerializerMethodField()
     context_slug = serializers.SerializerMethodField()
+    telescoping_notice = serializers.SerializerMethodField()
 
     class Meta:
         model = Envelope
         fields = [
             'id', 'name', 'category', 'allocated_kes', 'is_fixed',
             'rollover_behaviour', 'priority', 'commitment',
-            'spent_kes', 'remaining_kes', 'context_slug',
+            'spent_kes', 'remaining_kes', 'context_slug', 'telescoping_notice',
         ]
-        read_only_fields = ['id', 'spent_kes', 'remaining_kes', 'context_slug']
+        read_only_fields = ['id', 'spent_kes', 'remaining_kes', 'context_slug', 'telescoping_notice']
 
     def get_spent_kes(self, obj):
         return spent(obj)
@@ -46,6 +47,17 @@ class EnvelopeSerializer(serializers.ModelSerializer):
 
     def get_context_slug(self, obj: Envelope):
         return obj.context.slug if obj.context else None
+
+    def get_telescoping_notice(self, obj: Envelope):
+        notice = telescoping_check(obj)
+        if not notice:
+            return None
+        return {
+            'envelope_name': notice.envelope_name,
+            'days_remaining_in_cycle': notice.days_remaining_in_cycle,
+            'projected_days_until_depletion': notice.projected_days_until_depletion,
+            'message': notice.message,
+        }
 
 
 class IncomeSourceSerializer(serializers.ModelSerializer):

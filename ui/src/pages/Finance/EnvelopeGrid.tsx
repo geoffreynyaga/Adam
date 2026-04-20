@@ -16,6 +16,7 @@ function EnvelopeCard({ env }: { env: Envelope }) {
   const used = pct(spent, allocated);
   const low = remaining < 0;
   const warn = !low && used >= 75;
+  const telescoping = env.telescoping_notice;
 
   return (
     <div className="rounded-lg border border-stone-200 bg-white px-3 py-2.5">
@@ -46,6 +47,12 @@ function EnvelopeCard({ env }: { env: Envelope }) {
           style={{ width: `${Math.min(100, used)}%` }}
         />
       </div>
+
+      {telescoping && (
+        <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+          {telescoping.message}
+        </p>
+      )}
     </div>
   );
 }
