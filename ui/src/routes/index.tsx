@@ -14,6 +14,7 @@ import { Calendar } from '@/pages/Calendar';
 import { Singularity } from '@/pages/Singularity';
 import { Tasks } from '@/pages/Tasks';
 import { WarRoom } from '@/pages/WarRoom';
+import { Finance } from '@/pages/Finance';
 import { useAuth } from '@/context/AuthContext';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -50,6 +51,7 @@ function RoutesApp() {
         <Route path="metrics/" element={<Metrics />} />
         <Route path="notes/" element={<Notes />} />
         <Route path="settings/" element={<Settings />} />
+        <Route path="finance/" element={<Finance />} />
       <Route path="singularity/" element={<Singularity />} />
       </Route>
 
