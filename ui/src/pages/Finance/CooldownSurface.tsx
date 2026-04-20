@@ -8,33 +8,28 @@ interface CooldownSurfaceProps {
   items: PreSpentItem[];
 }
 
-function isDueToday(item: PreSpentItem): boolean {
-  if (!item.cooldown_review_on) return false;
-  if (item.cooldown_state !== 'in_review') return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return item.cooldown_review_on <= today;
-}
+const ACTIONABLE_STATES = new Set(['in_review', 'not_applicable']);
 
 export function CooldownSurface({ items }: CooldownSurfaceProps) {
-  const due = items;
-  if (due.length === 0) return null;
+  const actionable = items.filter(i => ACTIONABLE_STATES.has(i.cooldown_state));
+  if (actionable.length === 0) return null;
 
   return (
-    <section className="px-5 py-5 bg-white border rounded-xl border-stone-200">
-      <div className="flex items-center gap-3 mb-3">
+    <section className="bg-white border border-stone-200 rounded-xl px-4 py-3">
+      <div className="flex items-center gap-3 mb-2.5">
         <span className="h-px w-3 bg-[#EA580C]" />
-        <div className="flex items-baseline justify-between flex-1">
+        <div>
           <h2 className="text-sm font-semibold text-stone-900">
-            Sober review {due.length > 1 ? `(${due.length})` : ''}
+            Sober review{items.length > 1 ? ` (${items.length})` : ''}
           </h2>
-          <p className="text-xs text-stone-500">7 days have passed. Honour or cancel.</p>
+          <p className="text-xs text-stone-400">7 days have passed. Honour or cancel.</p>
         </div>
       </div>
-      <div className="space-y-2">
-        {due.map(item => (
+      <ul className="divide-y divide-stone-100">
+        {actionable.map(item => (
           <CooldownRow key={item.id} item={item} />
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -42,7 +37,6 @@ export function CooldownSurface({ items }: CooldownSurfaceProps) {
 function CooldownRow({ item }: { item: PreSpentItem }) {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<string | null>(null);
-
   const honour = useMutation({
     mutationFn: () => financeApi.honourPreSpent(item.id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['finance'] }),
@@ -56,6 +50,8 @@ function CooldownRow({ item }: { item: PreSpentItem }) {
     },
   });
 
+  const isPending = honour.isPending || cancel.isPending;
+
   const promisedDate = new Date(item.promised_at).toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -64,52 +60,57 @@ function CooldownRow({ item }: { item: PreSpentItem }) {
   const label = item.promised_to_label || 'someone';
 
   return (
-    <div className="p-3 border rounded border-stone-200">
-      <p className="text-sm text-stone-800">
-        <span className="font-medium">{amount} KES</span>{' '}
-        promised to <span className="font-medium">{label}</span>
-        <span className="text-stone-400"> on {promisedDate}</span>
+    <li className="py-2.5 first:pt-0 last:pb-0">
+      <p className="text-sm text-stone-800 leading-snug">
+        <span className="font-semibold tabular-nums">{amount} KES</span>
+        {' '}to <span className="font-medium">{label}</span>
+        <span className="text-stone-400 text-xs"> · {promisedDate}</span>
       </p>
-      {item.note && <p className="mt-1 text-xs text-stone-500">{item.note}</p>}
+      {item.note && (
+        <p className="mt-0.5 text-xs text-stone-500">{item.note}</p>
+      )}
 
-      <div className="flex gap-2 mt-3">
+      <div className="flex items-center justify-between gap-2 mt-2">
         <button
           onClick={() => honour.mutate()}
-          disabled={honour.isPending || cancel.isPending}
-          className="px-3 py-1 text-sm text-white rounded bg-stone-900 hover:bg-stone-700 disabled:opacity-50"
+          disabled={isPending}
+          className="px-3 py-1 text-xs font-medium text-white bg-stone-900 rounded hover:bg-stone-700 disabled:opacity-40"
         >
           Honour
         </button>
-        <button
-          onClick={() => cancel.mutate('soft')}
-          disabled={honour.isPending || cancel.isPending}
-          className="px-3 py-1 text-sm border rounded text-stone-600 border-stone-300 hover:bg-stone-50 disabled:opacity-50"
-        >
-          Cancel (draft message)
-        </button>
-        <button
-          onClick={() => cancel.mutate('hard')}
-          disabled={honour.isPending || cancel.isPending}
-          className="px-2 py-1 text-sm text-stone-400 hover:text-stone-700"
-        >
-          Cancel silently
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => cancel.mutate('soft')}
+            disabled={isPending}
+            title="Cancel and draft a message to send"
+            className="text-xs text-stone-500 hover:text-stone-800 disabled:opacity-40"
+          >
+            Draft
+          </button>
+          <span className="text-stone-300">·</span>
+          <button
+            onClick={() => cancel.mutate('hard')}
+            disabled={isPending}
+            title="Cancel without generating a message"
+            className="text-xs text-stone-400 hover:text-stone-600 disabled:opacity-40"
+          >
+            Silent
+          </button>
+        </div>
       </div>
 
       {draft && (
-        <div className="p-3 mt-3 bg-white border rounded border-stone-200">
-          <p className="mb-1 text-xs tracking-wide uppercase text-stone-400">
-            Draft message (not sent)
-          </p>
-          <p className="text-sm whitespace-pre-wrap text-stone-700">{draft}</p>
+        <div className="mt-3 pt-2.5 border-t border-stone-200">
+          <p className="mb-1 text-[10px] uppercase tracking-widest text-stone-400">Draft — not sent</p>
+          <p className="text-xs leading-relaxed whitespace-pre-wrap text-stone-700">{draft}</p>
           <button
             onClick={() => navigator.clipboard.writeText(draft)}
-            className="mt-2 text-xs text-stone-500 hover:text-stone-800"
+            className="mt-1.5 text-xs text-stone-400 hover:text-stone-700"
           >
             Copy
           </button>
         </div>
       )}
-    </div>
+    </li>
   );
 }

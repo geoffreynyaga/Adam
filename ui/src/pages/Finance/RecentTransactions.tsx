@@ -18,13 +18,16 @@ interface RecentTransactionsProps {
   envelopes: Envelope[];
 }
 
-const LIMIT = 20;
+const DEFAULT_LIMIT = 5;
+const MAX_LIMIT = 20;
 
 export function RecentTransactions({ transactions, envelopes }: RecentTransactionsProps) {
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [sorting, setSorting] = useState<SortingState>([{ id: 'occurred_at', desc: true }]);
+  const [expanded, setExpanded] = useState(false);
 
-  const data = useMemo(() => transactions.slice(0, LIMIT), [transactions]);
+  const limit = expanded ? MAX_LIMIT : DEFAULT_LIMIT;
+  const data = useMemo(() => transactions.slice(0, limit), [transactions, limit]);
   const envelopeById = useMemo(
     () => new Map(envelopes.map(envelope => [envelope.id, envelope])),
     [envelopes],
@@ -150,13 +153,12 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
   });
 
   const rows = table.getRowModel().rows;
-  const totalShown = transactions.length;
+  const hasMore = !expanded && transactions.length > DEFAULT_LIMIT;
+  const canCollapse = expanded && transactions.length > DEFAULT_LIMIT;
 
   return (
     <>
       <section>
-
-
         {rows.length === 0 ? (
           <p className="text-sm text-stone-400">No transactions yet this cycle.</p>
         ) : (
@@ -212,6 +214,17 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
               </motion.tbody>
             </table>
           </div>
+        )}
+
+        {(hasMore || canCollapse) && (
+          <button
+            onClick={() => setExpanded(v => !v)}
+            className="mt-2 text-xs text-stone-400 hover:text-stone-700"
+          >
+            {hasMore
+              ? `Show ${Math.min(MAX_LIMIT, transactions.length) - DEFAULT_LIMIT} more`
+              : 'Show less'}
+          </button>
         )}
       </section>
 

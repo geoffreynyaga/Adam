@@ -72,6 +72,14 @@ Apply these principles using the colour palette from agents.md.
 
 ---
 
+## Finance: Envelope Pressure Criteria
+
+The `EnvelopeWatchlist` rail only surfaces envelopes with a backend-computed `telescoping_notice`. It does not use frontend threshold math (e.g. remaining < 20%) and does not surface overspent envelopes.
+
+Full reasoning in `product/features/finance.md`.
+
+---
+
 ## Cost Summary
 
 | Category | Monthly Estimate |
