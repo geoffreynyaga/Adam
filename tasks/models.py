@@ -57,7 +57,9 @@ class Project(models.Model):
         default=ProjectStatus.ACTIVE,
     )
     start_date = models.DateField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
     deadline = models.DateTimeField(null=True, blank=True)
+
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -75,6 +77,10 @@ class Project(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.title)[:100]
+        if self.status == ProjectStatus.COMPLETED and not self.completed_at:
+            from django.utils import timezone
+            self.completed_at = timezone.now()
+
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
@@ -144,6 +150,12 @@ class Task(models.Model):
         default=TaskStatus.ACTIVE,
     )
 
+    pair_id = models.UUIDField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text='Links this task to a finance Transaction for atomic pair-delete.',
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

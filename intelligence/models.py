@@ -132,7 +132,7 @@ class DailyLog(models.Model):
     log_date = models.DateField()
     file_path = models.CharField(
         max_length=500,
-        help_text='Storage-relative path to the .md file, e.g. notes/user@x.com/Canonical/daily_logs/2026-04-16.md',
+        help_text='Storage-relative path to the .md file, e.g. notes/user@x.com/<job_context>/daily_logs/2026-04-16.md',
     )
     tasks_created = models.PositiveIntegerField(default=0)
     tasks_completed = models.PositiveIntegerField(default=0)

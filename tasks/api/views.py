@@ -25,7 +25,7 @@ class ProjectListView(APIView):
         responses={200: ProjectSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = Project.objects.exclude(status='archived').order_by('-created_at')
+        qs = Project.objects.filter(status='active').order_by('-created_at')
         serializer = ProjectSerializer(qs, many=True)
         return Response(serializer.data)
 
