@@ -28,6 +28,7 @@ interface MentionOption {
 }
 
 interface CommandOption {
+  id: string;         // project id — used as React key
   slug: string;       // project slug  e.g. "tender-q2"
   label: string;      // project title
   color: string;
@@ -39,7 +40,7 @@ const TYPE_PILLS = ['Reminder', 'Follow-up', 'Meeting note', 'Idea'];
 const PROJECT_COLOR = '#EA580C';
 
 function projectToCommand(p: ApiProject): CommandOption {
-  return { slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR, contextSlug: p.context?.slug ?? null };
+  return { id: String(p.id), slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR, contextSlug: p.context?.slug ?? null };
 }
 
 // ─── Trigger detection ────────────────────────────────────────────────────────
@@ -146,7 +147,7 @@ function AutocompleteDropdown({ type, options, activeIndex, onSelect }: Dropdown
       {type === 'command' &&
         (options as CommandOption[]).map((opt, i) => (
           <button
-            key={opt.slug}
+            key={opt.id}
             onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
             className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
               i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'

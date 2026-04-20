@@ -19,7 +19,7 @@ export type MoodFactor =
 export type DistractionType = 'youtube' | 'phone_call' | 'social_media' | 'procrastination' | 'other';
 export type FocusStep = 'select' | 'active' | 'complete';
 export type ChatRole = 'user' | 'ai';
-export type NoteTab = 'all' | 'canonical' | 'drones' | 'personal' | 'people' | 'learning';
+export type NoteTab = string;
 export type AchievementStatus = 'earned' | 'locked';
 export type IntegrationStatus = 'connected' | 'disconnected';
 export type RelationshipStrength = 'green' | 'amber' | 'red';
@@ -178,13 +178,6 @@ export interface WeeklyMetrics {
   tasksDefeated: number;
   focusHours: number;
   efDebtScore: number;
-}
-
-export interface DualJobRow {
-  metric: string;
-  canonical: string | number;
-  precisionDrones: string | number;
-  personal: string | number;
 }
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────

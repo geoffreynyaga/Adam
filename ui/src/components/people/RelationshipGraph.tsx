@@ -1,5 +1,6 @@
 import '@xyflow/react/dist/style.css';
 import React, { useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
 import {
   ReactFlow,
@@ -21,7 +22,8 @@ import {
   InternalNode,
 } from '@xyflow/react';
 
-import { Contact, JobContext, RelationshipStrength } from '@/types';
+import { Contact, JobContextSetting, RelationshipStrength } from '@/types';
+import { getJobContexts } from '@/api/contexts.api';
 
 // ─── Strength colours ─────────────────────────────────────────────────────────
 
@@ -195,7 +197,7 @@ function GroupNode({ data }: NodeProps) {
   const display = label.replace(/_/g, ' ');
   return (
     <div
-      className="w-full h-full rounded-2xl relative"
+      className="relative w-full h-full rounded-2xl"
       style={{
         border:     `1.5px dashed ${colour}`,
         background: hexToRgba(colour, 0.07),
@@ -219,7 +221,7 @@ function YouNode(_: NodeProps) {
       <Handle type="source" position={Position.Top} style={centreStyle} />
       <div className="rounded-full bg-[#EA580C] flex items-center justify-center shadow-md"
            style={{ width: 52, height: 52 }}>
-        <span className="text-white text-xs font-black" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+        <span className="text-xs font-black text-white" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
           You
         </span>
       </div>
@@ -256,20 +258,40 @@ function groupNode(
   return { id, type: 'groupNode', position, data: { label, colour }, style: { width: size.width, height: size.height }, selectable: false, zIndex: 0 };
 }
 
-function buildNodes(contacts: Contact[], onSelect: (c: Contact) => void, selectedId: string | null): Node[] {
-  const byCtx: Record<string, Contact[]> = { canonical: [], precision_drones: [], personal: [] };
+function buildNodes(
+  contacts: Contact[],
+  contexts: JobContextSetting[],
+  onSelect: (c: Contact) => void,
+  selectedId: string | null,
+): Node[] {
+  // Group contacts by context slug — any slug not in contexts falls into an ad-hoc bucket
+  const byCtx: Record<string, Contact[]> = {};
+  contexts.forEach(ctx => { byCtx[ctx.slug] = []; });
   contacts.forEach(c => { (byCtx[c.jobContext] ??= []).push(c); });
 
-  const canonicalSz = groupSize(byCtx.canonical.length);
-  const dronesSz    = groupSize(byCtx.precision_drones.length);
-  const personalSz  = groupSize(byCtx.personal.length);
+  // Circular layout: groups orbit the You node at a fixed radius
+  const CENTER = { x: 416, y: 296 };
+  const RADIUS = 350;
+  const n = contexts.length || 1;
 
-  const colourOf = (ctx: string) => byCtx[ctx]?.[0]?.orgColour ?? DEFAULT_GROUP_COLOUR;
+  const groupNodes: Node[] = contexts.map((ctx, i) => {
+    const angle = (2 * Math.PI * i / n) - Math.PI / 2; // start at top
+    const size = groupSize(byCtx[ctx.slug]?.length ?? 0);
+    const cx = CENTER.x + RADIUS * Math.cos(angle);
+    const cy = CENTER.y + RADIUS * Math.sin(angle);
+    return groupNode(
+      `group-${ctx.slug}`,
+      ctx.name,
+      { x: Math.round(cx - size.width / 2), y: Math.round(cy - size.height / 2) },
+      size,
+      ctx.colorHex || DEFAULT_GROUP_COLOUR,
+    );
+  });
 
-  const groupIdOf = (ctx: JobContext) =>
-    ctx === 'precision_drones' ? 'group-drones' : `group-${ctx}`;
-
-  const contactNodes: Node[] = contacts.map(contact => {
+  const knownSlugs = new Set(contexts.map(ctx => ctx.slug));
+  const contactNodes: Node[] = contacts
+    .filter(contact => knownSlugs.has(contact.jobContext))
+    .map(contact => {
     const group = byCtx[contact.jobContext] ?? [];
     const idx   = group.indexOf(contact);
     const col   = idx % COLS;
@@ -277,7 +299,7 @@ function buildNodes(contacts: Contact[], onSelect: (c: Contact) => void, selecte
     return {
       id:       contact.id,
       type:     'contactNode',
-      parentId: groupIdOf(contact.jobContext),
+      parentId: `group-${contact.jobContext}`,
       extent:   'parent' as const,
       position: { x: GP_SIDE + col * NODE_W, y: GP_TOP + row * NODE_H },
       data:     { contact, isSelected: contact.id === selectedId, onSelect },
@@ -287,10 +309,8 @@ function buildNodes(contacts: Contact[], onSelect: (c: Contact) => void, selecte
   });
 
   return [
-    groupNode('group-canonical', 'canonical',        { x: 30,  y: 30  }, canonicalSz, colourOf('canonical')),
-    groupNode('group-drones',    'precision_drones',  { x: 595, y: 30  }, dronesSz,    colourOf('precision_drones')),
-    groupNode('group-personal',  'personal',          { x: 310, y: 455 }, personalSz,  colourOf('personal')),
     { id: 'you', type: 'youNode', position: { x: 390, y: 270 }, data: {}, selectable: false, zIndex: 10 },
+    ...groupNodes,
     ...contactNodes,
   ];
 }
@@ -329,17 +349,26 @@ interface RelationshipGraphProps {
 }
 
 export function RelationshipGraph({ contacts, selectedId, onSelect }: RelationshipGraphProps) {
-  const initialNodes = useMemo(() => buildNodes(contacts, onSelect, selectedId), []);  // eslint-disable-line react-hooks/exhaustive-deps
-  const initialEdges = useMemo(() => buildEdges(contacts), []);                         // eslint-disable-line react-hooks/exhaustive-deps
+  const { data: contexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
+
+  const initialNodes = useMemo(
+    () => contexts.length > 0 ? buildNodes(contacts, contexts, onSelect, selectedId) : [],
+    [contexts],  // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const initialEdges = useMemo(
+    () => contexts.length > 0 ? buildEdges(contacts) : [],
+    [contexts],  // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
 
-  // Reset graph when contacts load/change, preserving any positions the user dragged
+  // Reset graph when contacts or contexts load/change
   useEffect(() => {
-    setNodes(buildNodes(contacts, onSelect, selectedId));
+    if (contexts.length === 0) return;
+    setNodes(buildNodes(contacts, contexts, onSelect, selectedId));
     setEdges(buildEdges(contacts));
-  }, [contacts]);  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [contacts, contexts]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Update selection state without resetting positions
   useEffect(() => {
@@ -350,9 +379,17 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
     }));
   }, [selectedId, onSelect]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (contexts.length === 0) {
+    return (
+      <div className="flex items-center justify-center w-full h-full text-sm border text-stone-400 rounded-xl border-stone-200">
+        Loading...
+      </div>
+    );
+  }
+
   return (
     <>
-      <div className="w-full h-full rounded-xl overflow-hidden border border-stone-200">
+      <div className="w-full h-full overflow-hidden border rounded-xl border-stone-200">
         <ReactFlow
           nodes={nodes}
           edges={edges}

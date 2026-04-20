@@ -3,7 +3,6 @@ import type {
   CalendarEvent,
   ChatMessageType,
   Contact,
-  DualJobRow,
   FocusSession,
   Integration,
   JobContextSetting,
@@ -370,13 +369,6 @@ export const DUMMY_WEEKLY_METRICS: WeeklyMetrics = {
   focusHours: 6.5,
   efDebtScore: 42,
 };
-
-export const DUMMY_DUAL_JOB_ROWS: DualJobRow[] = [
-  { metric: 'Tasks completed', canonical: 8, precisionDrones: 4, personal: 2 },
-  { metric: 'Completion rate', canonical: '73%', precisionDrones: '80%', personal: '67%' },
-  { metric: 'Focus hours', canonical: '4.5h', precisionDrones: '1.5h', personal: '0.5h' },
-  { metric: 'Backlog size', canonical: 12, precisionDrones: 7, personal: 4 },
-];
 
 export const DUMMY_ACHIEVEMENTS: Achievement[] = [
   { id: 'a1', label: 'First Villain Defeated', description: 'Completed your first task.', icon: '⚔️', status: 'earned', earnedAt: '2026-03-01' },
