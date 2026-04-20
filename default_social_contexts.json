@@ -1,0 +1,12 @@
+{
+  "_comment": "Starter social_context rows seeded per user. Edit freely before seeding. Applied by finance/signals.py post_save on the user model, or manually with `python manage.py loaddata default_social_contexts`.",
+  "options": [
+    { "slug": "alone", "label": "Alone" },
+    { "slug": "with_kids", "label": "With kids" },
+    { "slug": "with_wife", "label": "With wife" },
+    { "slug": "with_friends", "label": "With friends" },
+    { "slug": "with_client", "label": "With client" },
+    { "slug": "solo_after_drinks", "label": "Solo after drinks" },
+    { "slug": "unknown", "label": "Unknown" }
+  ]
+}

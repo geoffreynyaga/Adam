@@ -107,4 +107,184 @@ CREATE_TASK_TOOL = {
     },
 }
 
+CREATE_TRANSACTION_TOOL = {
+    "name": "create_transaction",
+    "description": (
+        "Create a single finance transaction from the user's capture note. "
+        "Emit exactly one tool call per capture. If the note contains multiple money events, "
+        "do not guess — return no tool call. "
+        "Only the 5 required fields must be set. Omit any optional field you are not confident about; "
+        "the server will fill defaults. Prefer omission over guessing."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "amount_kes": {
+                "type": "number",
+                "description": "Transaction amount in Kenyan shillings.",
+            },
+            "direction": {
+                "type": "string",
+                "enum": ["in", "out"],
+                "description": "Use 'in' for income or refunds received, 'out' for spend or money sent.",
+            },
+            "note": {
+                "type": "string",
+                "description": "Short plain-language note preserving the user's intent. Max 200 chars.",
+            },
+            "occurred_at": {
+                "type": "string",
+                "description": (
+                    "Optional ISO 8601 datetime for when the spend, receipt, or promise happened. "
+                    "Use when the note clearly anchors the event in time. Omit otherwise."
+                ),
+            },
+            "context_slug": {
+                "type": "string",
+                "description": "Echo the provided job context slug unless the note clearly indicates a different context.",
+            },
+            "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "Confidence in the structured transaction. If below 0.7, the server will reject auto-capture.",
+            },
+            "status": {
+                "type": "string",
+                "enum": ["paid", "pending"],
+                "description": (
+                    "Optional. Defaults to 'paid'. "
+                    "Use 'pending' when the action is clearly in the future or not yet done: "
+                    "imperative verbs without a past tense signal ('send', 'pay', 'transfer', 'buy') "
+                    "or explicit future time ('by Friday', 'tomorrow', 'next week'). "
+                    "Use 'paid' when the action is clearly past ('spent', 'paid', 'bought', 'sent', 'received'). "
+                    "When in doubt with no time signal, prefer 'pending'."
+                ),
+            },
+            "is_prespent": {
+                "type": "boolean",
+                "description": (
+                    "Optional. Set true when the note describes a promise or future money obligation that "
+                    "has NOT yet been sent or paid. Examples: 'I promised', 'I told him I would send', "
+                    "'I owe her next week'. Leave false or omit when the money already moved."
+                ),
+            },
+            "payment_method": {
+                "type": "string",
+                "enum": ["mpesa", "card", "credit_card", "cash", "bank_transfer", "unknown"],
+                "description": "Optional. Only set when the note clearly signals the method (e.g. 'mpesa to', 'swiped card', 'cash at til'). Omit otherwise.",
+            },
+            "counterparty": {
+                "type": "string",
+                "description": (
+                    "The person, merchant, or entity on the other side of the transaction. "
+                    "Set this whenever the note names or implies one — do not omit. "
+                    "Examples: 'sister', 'mum', 'dad', 'wife', 'friend', '@handle', 'Naivas', 'KCB', 'landlord', 'mechanic'. "
+                    "Use the exact word or name from the note. Do not invent one if not mentioned."
+                ),
+            },
+            "promised_to": {
+                "type": "string",
+                "description": (
+                    "Optional. Use for promissory captures when is_prespent=true. "
+                    "If the user mentions a contact with @handle, return that exact handle here. "
+                    "If no saved contact exists and the user names a relation or free-text person, return the plain label here "
+                    "(for example 'sister', 'friend', 'Mary')."
+                ),
+            },
+            "location_class": {
+                "type": "string",
+                "enum": ["at_home", "out_of_home", "unknown"],
+                "description": (
+                    "Set this whenever the spatial context can be inferred — do not omit when the context is obvious. "
+                    "Use 'out_of_home' when the spend clearly happened away from home: supermarket, shop, mall, "
+                    "restaurant, bar, club, petrol station, pharmacy, hospital, office, market, CBD, town, matatu, "
+                    "uber, delivery pickup, or any named place. "
+                    "Use 'at_home' when the spend is a delivery, subscription, or home utility (Netflix, KPLC, water bill, rent). "
+                    "Use 'unknown' only when there is genuinely no spatial signal at all."
+                ),
+            },
+            "alcohol_involved": {
+                "type": "boolean",
+                "description": "Optional. Set true only when alcohol is explicit or strongly implied (beer, drinks, bar, club, pombe, jiweke). Omit otherwise.",
+            },
+            "social_context": {
+                "type": "string",
+                "description": (
+                    "Optional. Slug from the social_context list injected in the system context. "
+                    "Only use a slug that appears in that list — never invent. "
+                    "Omit the field when the note does not clearly signal social context."
+                ),
+            },
+            "mood": {
+                "type": "string",
+                "enum": ["happy", "sad", "angry", "ashamed", "anxious", "guilty", "celebratory", "neutral"],
+                "description": (
+                    "Optional. Infer from emotional words in the note: "
+                    "'feeling like shit / guilty / bummed' → sad or guilty; "
+                    "'celebrated / finally / treat' → celebratory; "
+                    "'pissed / annoyed' → angry; "
+                    "'worried / stressed' → anxious; "
+                    "'ashamed / embarrassed / should not have' → ashamed. "
+                    "Omit if the note has no emotional signal."
+                ),
+            },
+            "income_source": {
+                "type": "string",
+                "description": "Optional. Slug of the matching income source from the list in context. Only set when direction='in' and a clear match exists.",
+            },
+            "prespent_context_tag": {
+                "type": "string",
+                "enum": ["drunk_promise", "sober_promise", "committed_obligation"],
+                "description": (
+                    "Optional. Required when is_prespent=true. "
+                    "Use 'drunk_promise' for promises made while drinking, 'sober_promise' for normal verbal promises, "
+                    "and 'committed_obligation' for established obligations the user has already accepted."
+                ),
+            },
+            "due_on": {
+                "type": "string",
+                "description": (
+                    "Optional due date for promissory obligations. Use YYYY-MM-DD when the note gives a clear due date such as "
+                    "'tomorrow', 'on the 25th', or 'next Friday'. Omit otherwise."
+                ),
+            },
+            "envelope_name": {
+                "type": "string",
+                "description": "Optional. Envelope name hint based on the actual envelopes listed in context. Omit if no clear match.",
+            },
+            "trigger_kinds": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "spatial_alcohol_out",
+                        "dual_pressure",
+                        "telescoping_envelope",
+                        "phantom_debt_settle_soon",
+                        "paycheck_day_minus_one",
+                        "arsenal_fixture_weekend",
+                        "cash_advance_tax",
+                        "builder_inactive",
+                    ],
+                },
+                "description": (
+                    "Optional. Zero or more derived trigger kinds directly evidenced by the capture note. "
+                    "Only return values from the trigger list injected in the system context. "
+                    "Use this for note-local signals such as bar/drinks out, watching the Arsenal match, "
+                    "or an explicit cash-advance mention. Return an empty array or omit the field if none apply."
+                ),
+            },
+        },
+        "required": [
+            "amount_kes",
+            "direction",
+            "note",
+            "context_slug",
+            "confidence",
+        ],
+    },
+}
+
 ALL_TOOLS = [CREATE_TASK_TOOL]
+FINANCE_CAPTURE_TOOLS = [CREATE_TRANSACTION_TOOL]

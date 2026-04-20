@@ -1,0 +1,9 @@
+[
+  {"name": "Utilities & Subscriptions", "category": "household", "allocated_kes": "12000", "is_fixed": false, "priority": 3, "rollover_behaviour": "reset"},
+  {"name": "Mobile Loans", "category": "debt", "allocated_kes": "10000", "is_fixed": false, "priority": 3, "rollover_behaviour": "reset"},
+  {"name": "Household Cash Drop", "category": "household", "allocated_kes": "30000", "is_fixed": false, "priority": 3, "rollover_behaviour": "reset"},
+  {"name": "Groceries", "category": "household", "allocated_kes": "15000", "is_fixed": false, "priority": 3, "rollover_behaviour": "reset"},
+  {"name": "Regulation", "category": "regulation", "allocated_kes": "10000", "is_fixed": false, "priority": 4, "rollover_behaviour": "reset"},
+  {"name": "Leisure", "category": "leisure", "allocated_kes": "15000", "is_fixed": false, "priority": 4, "rollover_behaviour": "reset"},
+  {"name": "Buffer", "category": "buffer", "allocated_kes": "10000", "is_fixed": false, "priority": 5, "rollover_behaviour": "carry"}
+]

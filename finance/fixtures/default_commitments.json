@@ -1,0 +1,93 @@
+[
+  {
+    "name": "Rent",
+    "kind": "open_ended",
+    "envelope_category": "fixed",
+    "monthly_amount_kes": "51000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 1,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "School Fees",
+    "kind": "open_ended",
+    "envelope_category": "fixed",
+    "monthly_amount_kes": "20000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 1,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "Fuel",
+    "kind": "open_ended",
+    "envelope_category": "transport",
+    "monthly_amount_kes": "24000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 2,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "Expressway",
+    "kind": "open_ended",
+    "envelope_category": "transport",
+    "monthly_amount_kes": "24000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 2,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "House Help",
+    "kind": "open_ended",
+    "envelope_category": "household",
+    "monthly_amount_kes": "10000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 2,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "Grandfather Medication",
+    "kind": "open_ended",
+    "envelope_category": "family",
+    "monthly_amount_kes": "10000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 2,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  },
+  {
+    "name": "Dad Land Loan",
+    "kind": "capped",
+    "envelope_category": "family",
+    "monthly_amount_kes": "26000",
+    "total_amount_kes": null,
+    "start_date": "2026-03-25",
+    "end_date": null,
+    "status": "active",
+    "priority": 2,
+    "is_fixed": true,
+    "rollover_behaviour": "reset"
+  }
+]

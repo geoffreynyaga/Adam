@@ -62,6 +62,7 @@ OUR_APPS = [
     'intelligence',
     'calendar_app',
     'integrations',
+    'finance',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
@@ -256,5 +257,17 @@ CELERY_BEAT_SCHEDULE = {
     'weekly-link-notes': {
         'task': 'intelligence.tasks.link_notes',
         'schedule': crontab(hour=18, minute=0, day_of_week=0),  # Sunday 9pm EAT (6pm UTC)
+    },
+    'finance-daily-analysis': {
+        'task': 'finance.dispatch_daily_analyses',
+        'schedule': crontab(hour=20, minute=50),  # 11:50pm EAT (20:50 UTC) every day
+    },
+    'finance-weekly-analysis': {
+        'task': 'finance.dispatch_weekly_analyses',
+        'schedule': crontab(hour=20, minute=50, day_of_week=0),  # Sunday 11:50pm EAT
+    },
+    'finance-monthly-analysis': {
+        'task': 'finance.dispatch_monthly_analyses',
+        'schedule': crontab(hour=19, minute=0),  # 10pm EAT -- self-gates on cycle close date (24th)
     },
 }

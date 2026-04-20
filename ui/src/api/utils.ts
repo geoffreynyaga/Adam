@@ -65,3 +65,15 @@ export function patch(endpoint, body) {
     body: JSON.stringify(body),
   }).then(handleResponse);
 }
+
+export function del(endpoint) {
+  const csrfToken = cookie.load('csrftoken');
+  return fetch(endpoint, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: {
+      Accept: 'application/json',
+      'X-CSRFToken': csrfToken,
+    },
+  }).then(handleResponse);
+}
