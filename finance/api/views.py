@@ -705,14 +705,19 @@ class InterContextTransferListView(APIView):
         if not _check_pin(request):
             return Response({'detail': 'Finance locked.'}, status=status.HTTP_403_FORBIDDEN)
 
-        qs = InterContextTransfer.objects.filter(from_context__created_by=request.user)
+        qs = (
+            InterContextTransfer.objects
+            .filter(from_context__created_by=request.user)
+            .select_related('from_context', 'to_context', 'settles_transfer')
+            .order_by('-occurred_at', '-id')
+        )
         return Response(InterContextTransferSerializer(qs, many=True).data)
 
     def post(self, request: Request) -> Response:
         if not _check_pin(request):
             return Response({'detail': 'Finance locked.'}, status=status.HTTP_403_FORBIDDEN)
 
-        ser = InterContextTransferSerializer(data=request.data)
+        ser = InterContextTransferSerializer(data=request.data, context={'request': request})
         ser.is_valid(raise_exception=True)
         ser.save()
         return Response(ser.data, status=status.HTTP_201_CREATED)

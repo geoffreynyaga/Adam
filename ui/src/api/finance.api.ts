@@ -137,6 +137,24 @@ export interface PreSpentItem {
   note: string;
 }
 
+export type InterContextTransferKind = 'loan' | 'repayment';
+
+export interface InterContextTransfer {
+  id: number;
+  transfer_kind: InterContextTransferKind;
+  from_context: number;
+  to_context: number;
+  amount_kes: string;
+  occurred_at: string;
+  reason: string;
+  expected_return_on: string | null;
+  returned: boolean;
+  returned_on: string | null;
+  settles_transfer: number | null;
+  repaid_amount_kes: string;
+  outstanding_amount_kes: string;
+}
+
 export interface FinanceCaptureResult {
   capture_type: 'transaction' | 'prespent';
   transaction?: Transaction;
@@ -241,6 +259,10 @@ export const financeApi = {
   honourPreSpent: (id: number) => post(`/api/finance/prespent/${id}/honour/`, {}),
   cancelPreSpent: (id: number, mode: 'soft' | 'hard' = 'soft') =>
     post(`/api/finance/prespent/${id}/cancel/?mode=${mode}`, {}),
+
+  getTransfers: (): Promise<InterContextTransfer[]> => get('/api/finance/transfers/'),
+  createTransfer: (data: Partial<InterContextTransfer>): Promise<InterContextTransfer> =>
+    post('/api/finance/transfers/', data),
 
   getDebts: (): Promise<Debt[]> => get('/api/finance/debts/'),
 

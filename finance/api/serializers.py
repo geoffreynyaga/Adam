@@ -20,7 +20,13 @@ from finance.models import (
     SocialContextOption,
     StatementImport,
     Transaction,
+    InterContextTransferKind,
+    PaymentMethod,
+    TransactionDirection,
+    TransactionSource,
+    TransactionStatus,
 )
+from finance.services import cycle as cycle_service
 from finance.services.envelopes import remaining, spent, telescoping_check
 
 
@@ -229,13 +235,138 @@ class PinSetSerializer(serializers.Serializer):
 
 
 class InterContextTransferSerializer(serializers.ModelSerializer):
+    repaid_amount_kes = serializers.SerializerMethodField()
+    outstanding_amount_kes = serializers.SerializerMethodField()
+
     class Meta:
         model = InterContextTransfer
         fields = [
-            'id', 'from_context', 'to_context', 'amount_kes', 'occurred_at',
-            'reason', 'expected_return_on', 'returned', 'returned_on',
+            'id', 'transfer_kind', 'from_context', 'to_context', 'amount_kes', 'occurred_at',
+            'reason', 'expected_return_on', 'returned', 'returned_on', 'settles_transfer',
+            'repaid_amount_kes', 'outstanding_amount_kes',
         ]
         read_only_fields = ['id']
+
+    def get_repaid_amount_kes(self, obj: InterContextTransfer):
+        return str(obj.repaid_amount_kes)
+
+    def get_outstanding_amount_kes(self, obj: InterContextTransfer):
+        return str(obj.outstanding_amount_kes)
+
+    def validate(self, attrs):
+        request = self.context.get('request')
+        transfer_kind = attrs.get('transfer_kind', getattr(self.instance, 'transfer_kind', InterContextTransferKind.LOAN))
+        from_context = attrs.get('from_context', getattr(self.instance, 'from_context', None))
+        to_context = attrs.get('to_context', getattr(self.instance, 'to_context', None))
+        settles_transfer = attrs.get('settles_transfer', getattr(self.instance, 'settles_transfer', None))
+        amount = attrs.get('amount_kes', getattr(self.instance, 'amount_kes', None))
+
+        if request and request.user.is_authenticated:
+            if from_context and from_context.created_by_id != request.user.id:
+                raise serializers.ValidationError({'from_context': 'You can only transfer from your own contexts.'})
+            if to_context and to_context.created_by_id != request.user.id:
+                raise serializers.ValidationError({'to_context': 'You can only transfer into your own contexts.'})
+            if settles_transfer and settles_transfer.from_context.created_by_id != request.user.id:
+                raise serializers.ValidationError({'settles_transfer': 'You can only settle your own context transfers.'})
+
+        if from_context and to_context and from_context == to_context:
+            raise serializers.ValidationError({'to_context': 'Transfer contexts must be different.'})
+
+        if transfer_kind == InterContextTransferKind.LOAN and settles_transfer is not None:
+            raise serializers.ValidationError({'settles_transfer': 'Only repayment entries can settle an earlier transfer.'})
+
+        if transfer_kind == InterContextTransferKind.REPAYMENT:
+            if settles_transfer is None:
+                raise serializers.ValidationError({'settles_transfer': 'Repayment entries must point to the loan they settle.'})
+            if settles_transfer.transfer_kind != InterContextTransferKind.LOAN:
+                raise serializers.ValidationError({'settles_transfer': 'Repayments can only settle loan transfers.'})
+            if from_context and settles_transfer.to_context_id != from_context.id:
+                raise serializers.ValidationError({'from_context': 'Repayment must come from the context that originally borrowed the money.'})
+            if to_context and settles_transfer.from_context_id != to_context.id:
+                raise serializers.ValidationError({'to_context': 'Repayment must go back to the context that originally lent the money.'})
+            available_to_apply = settles_transfer.outstanding_amount_kes
+            if (
+                self.instance
+                and self.instance.transfer_kind == InterContextTransferKind.REPAYMENT
+                and self.instance.settles_transfer_id == settles_transfer.id
+            ):
+                available_to_apply += self.instance.amount_kes
+            if amount is not None and available_to_apply and amount > available_to_apply:
+                raise serializers.ValidationError({'amount_kes': 'Repayment amount cannot exceed the remaining outstanding balance.'})
+
+        return attrs
+
+    def create(self, validated_data):
+        transfer = super().create(validated_data)
+        self._sync_settled_loan(transfer)
+        self._sync_linked_transaction(transfer)
+        return transfer
+
+    def update(self, instance, validated_data):
+        transfer = super().update(instance, validated_data)
+        self._sync_settled_loan(transfer)
+        self._sync_linked_transaction(transfer)
+        return transfer
+
+    def _sync_settled_loan(self, transfer: InterContextTransfer) -> None:
+        loan = transfer.settles_transfer if transfer.transfer_kind == InterContextTransferKind.REPAYMENT else transfer
+        if not loan or loan.transfer_kind != InterContextTransferKind.LOAN:
+            return
+
+        outstanding = loan.outstanding_amount_kes
+        loan.returned = outstanding == 0
+        loan.returned_on = transfer.occurred_at.date() if loan.returned and transfer.transfer_kind == InterContextTransferKind.REPAYMENT else None
+        loan.save(update_fields=['returned', 'returned_on'])
+
+    def _sync_linked_transaction(self, transfer: InterContextTransfer) -> None:
+        user = transfer.from_context.created_by
+        occurred_date = transfer.occurred_at.date()
+        cycle = cycle_service.open_cycle(user, start_date=cycle_service.cycle_start_for(occurred_date))
+
+        if transfer.transfer_kind == InterContextTransferKind.LOAN:
+            direction = TransactionDirection.OUT
+            context = transfer.from_context
+            counterparty = transfer.to_context.name
+            note = f'Inter-context loan to {transfer.to_context.name}. {transfer.reason}'.strip()
+            field_name = 'linked_transaction_out'
+            other_field_name = 'linked_transaction_in'
+        else:
+            direction = TransactionDirection.IN
+            context = transfer.to_context
+            counterparty = transfer.from_context.name
+            note = f'Inter-context repayment from {transfer.from_context.name}. {transfer.reason}'.strip()
+            field_name = 'linked_transaction_in'
+            other_field_name = 'linked_transaction_out'
+
+        linked_transaction = getattr(transfer, field_name)
+        transaction_defaults = {
+            'cycle': cycle,
+            'context': context,
+            'direction': direction,
+            'status': TransactionStatus.PAID,
+            'amount_kes': transfer.amount_kes,
+            'occurred_at': transfer.occurred_at,
+            'payment_method': PaymentMethod.BANK_TRANSFER,
+            'counterparty': counterparty,
+            'note': note,
+            'source': TransactionSource.MANUAL,
+            'is_reviewed': True,
+        }
+
+        if linked_transaction:
+            for attr, value in transaction_defaults.items():
+                setattr(linked_transaction, attr, value)
+            linked_transaction.save()
+        else:
+            linked_transaction = Transaction.objects.create(**transaction_defaults)
+            setattr(transfer, field_name, linked_transaction)
+            transfer.save(update_fields=[field_name])
+
+        opposite_link = getattr(transfer, other_field_name)
+        if opposite_link:
+            opposite_link.delete()
+            setattr(transfer, other_field_name, None)
+            transfer.save(update_fields=[other_field_name])
 
 
 class StatementImportSerializer(serializers.ModelSerializer):

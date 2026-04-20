@@ -79,7 +79,7 @@
   },
   {
     "name": "Dad Land Loan",
-    "kind": "capped",
+    "kind": "open_ended",
     "envelope_category": "family",
     "monthly_amount_kes": "26000",
     "total_amount_kes": null,
@@ -91,3 +91,4 @@
     "rollover_behaviour": "reset"
   }
 ]
+

@@ -1,10 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AnalysisAccordion } from './AnalysisAccordion';
+import { getJobContexts } from '@/api/contexts.api';
 import { Button } from '@/components/ui/Button';
 import { CooldownSurface } from './CooldownSurface';
 import { EnvelopeGrid } from './EnvelopeGrid';
 import { FinanceSettingsDrawer } from './FinanceSettingsDrawer';
+import { InterContextTransferList } from './InterContextTransferList';
+import { InterContextTransferPanel } from './InterContextTransferPanel';
 import { NewTransactionPanel } from './NewTransactionPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PinGate } from './PinGate';
@@ -29,6 +32,7 @@ function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
 export function Finance() {
   const [unlocked, setUnlocked] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [transferPanelOpen, setTransferPanelOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const qc = useQueryClient();
 
@@ -65,6 +69,22 @@ export function Finance() {
     refetchOnWindowFocus: false,
   });
 
+  const { data: transfers } = useQuery({
+    queryKey: ['finance', 'transfers'],
+    queryFn: financeApi.getTransfers,
+    enabled: unlocked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const { data: jobContexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+    enabled: unlocked,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
   if (!unlocked) {
     return (
       <PageWrapper title="Finance" subtitle="Runway first. Balance second.">
@@ -82,6 +102,9 @@ export function Finance() {
   }
 
   const onChanged = () => qc.invalidateQueries({ queryKey: ['finance'] });
+  const hasOpenInterContextTransfers = (transfers ?? []).some(
+    transfer => transfer.transfer_kind === 'loan' && parseFloat(transfer.outstanding_amount_kes) > 0
+  );
 
   return (
     <>
@@ -92,6 +115,9 @@ export function Finance() {
         <div className="flex items-center gap-2">
           <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>
             Settings
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setTransferPanelOpen(true)}>
+            + Add inter transfer
           </Button>
           <Button size="sm" onClick={() => setPanelOpen(true)}>
             + Add transaction
@@ -107,6 +133,16 @@ export function Finance() {
         <TransactionQuickAdd cycleId={cycle.id} onCreated={onChanged} />
 
         <CooldownSurface items={prespent ?? []} />
+
+        {hasOpenInterContextTransfers && (
+          <section>
+            <SectionHeading
+              title="Inter-context transfers"
+              blurb="Loans between contexts that still need to come home."
+            />
+            <InterContextTransferList transfers={transfers ?? []} contexts={jobContexts} />
+          </section>
+        )}
 
 
         <section>
@@ -130,6 +166,10 @@ export function Finance() {
       open={panelOpen}
       onClose={() => setPanelOpen(false)}
       envelopes={cycle.envelopes}
+    />
+    <InterContextTransferPanel
+      open={transferPanelOpen}
+      onClose={() => setTransferPanelOpen(false)}
     />
     <FinanceSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>

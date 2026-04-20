@@ -141,6 +141,11 @@ class TriggerKind(models.TextChoices):
     BUILDER_INACTIVE = 'builder_inactive', 'Builder Identity Dormant'
 
 
+class InterContextTransferKind(models.TextChoices):
+    LOAN = 'loan', 'Loan'
+    REPAYMENT = 'repayment', 'Repayment'
+
+
 class RiskState(models.TextChoices):
     SAFE = 'safe', 'Safe'
     WATCH = 'watch', 'Watch'
@@ -588,6 +593,9 @@ class PreSpentLedger(models.Model):
 class InterContextTransfer(models.Model):
     """Money flowing between job contexts."""
 
+    transfer_kind = models.CharField(
+        max_length=20, choices=InterContextTransferKind.choices, default=InterContextTransferKind.LOAN
+    )
     from_context = models.ForeignKey(
         'core.JobContext', on_delete=models.PROTECT, related_name='transfers_out'
     )
@@ -600,6 +608,9 @@ class InterContextTransfer(models.Model):
     expected_return_on = models.DateField(null=True, blank=True)
     returned = models.BooleanField(default=False)
     returned_on = models.DateField(null=True, blank=True)
+    settles_transfer = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='repayments'
+    )
     linked_transaction_out = models.OneToOneField(
         Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name='transfer_out'
     )
@@ -608,6 +619,17 @@ class InterContextTransfer(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    @property
+    def repaid_amount_kes(self) -> Decimal:
+        return sum((repayment.amount_kes for repayment in self.repayments.all()), Decimal('0'))
+
+    @property
+    def outstanding_amount_kes(self) -> Decimal:
+        if self.transfer_kind != InterContextTransferKind.LOAN:
+            return Decimal('0')
+        outstanding = self.amount_kes - self.repaid_amount_kes
+        return outstanding if outstanding > 0 else Decimal('0')
 
     def __str__(self):
         return f'{self.amount_kes} KES {self.from_context} -> {self.to_context}'

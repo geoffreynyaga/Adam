@@ -155,16 +155,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
   return (
     <>
       <section>
-        <div className="mb-3">
-          <h2 className="text-xs tracking-wide uppercase text-stone-400">
-            Recent transactions
-            {totalShown > LIMIT && (
-              <span className="ml-2 normal-case text-stone-300">
-                showing {LIMIT} of {totalShown}
-              </span>
-            )}
-          </h2>
-        </div>
+
 
         {rows.length === 0 ? (
           <p className="text-sm text-stone-400">No transactions yet this cycle.</p>
