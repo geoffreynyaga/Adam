@@ -17,8 +17,7 @@ function formatDate(iso: string): string {
 }
 
 export function RunwayHero({ cycle, runway }: RunwayHeroProps) {
-  const risk = runway?.risk_state ?? 'safe';
-  const meta = riskCopy[risk];
+  const meta = runway ? riskCopy[runway.risk_state] : null;
   const days = runway ? Math.round(parseFloat(runway.days_of_runway)) : null;
   const burn = runway ? Math.round(parseFloat(runway.rolling_3d_burn_kes) / 3) : null;
 
@@ -46,8 +45,10 @@ export function RunwayHero({ cycle, runway }: RunwayHeroProps) {
         </div>
 
         <div className="flex flex-col items-end gap-1">
-          <span className={`text-sm font-medium ${meta.tone}`}>{meta.label}</span>
-          {runway?.projected_depletion_date && risk !== 'safe' && (
+          <span className={`text-sm font-medium ${meta?.tone ?? 'text-stone-400'}`}>
+            {meta?.label ?? 'Runway loading'}
+          </span>
+          {runway?.projected_depletion_date && runway.risk_state !== 'safe' && (
             <p className="text-xs text-stone-500 text-right">
               At current pace, funds deplete around{' '}
               {formatDate(runway.projected_depletion_date)}.

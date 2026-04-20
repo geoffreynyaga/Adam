@@ -37,7 +37,8 @@ def compute_snapshot(cycle: FinanceCycle, snapshot_date: date) -> RunwaySnapshot
         or Decimal('0')
     ) + cycle.actual_income_kes
 
-    rolling_start = today - timedelta(days=3)
+    # Keep a true 3-day inclusive window: today plus the prior 2 calendar days.
+    rolling_start = today - timedelta(days=2)
     rolling_3d = (
         Transaction.objects.filter(
             cycle=cycle,

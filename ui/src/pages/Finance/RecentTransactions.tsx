@@ -25,6 +25,10 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
   const [sorting, setSorting] = useState<SortingState>([{ id: 'occurred_at', desc: true }]);
 
   const data = useMemo(() => transactions.slice(0, LIMIT), [transactions]);
+  const envelopeById = useMemo(
+    () => new Map(envelopes.map(envelope => [envelope.id, envelope])),
+    [envelopes],
+  );
 
   const columns = useMemo<ColumnDef<Transaction>[]>(() => [
     {
@@ -44,13 +48,25 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       },
       sortingFn: 'basic',
     },
+
     {
-      id: 'counterparty',
-      accessorKey: 'counterparty',
-      header: 'Counterparty',
-      cell: ({ getValue }) => {
-        const v = String(getValue() ?? '');
-        return v ? <span className="text-sm text-stone-600">{v}</span> : <span className="text-sm text-stone-300">—</span>;
+      id: 'envelope',
+      header: 'Envelope',
+      cell: ({ row }) => {
+        const tx = row.original;
+        if (!tx.envelope) {
+          return <span className="text-sm text-stone-300">—</span>;
+        }
+        const envelope = envelopeById.get(tx.envelope);
+        if (!envelope) {
+          return <span className="text-sm text-stone-300">—</span>;
+        }
+        return (
+          <div className="flex flex-col">
+            <span className="text-sm text-stone-700">{envelope.name}</span>
+            <span className="text-[11px] uppercase tracking-wide text-stone-400">{envelope.category}</span>
+          </div>
+        );
       },
       enableSorting: false,
     },
@@ -75,6 +91,17 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
           );
         }
         return null;
+      },
+      enableSorting: false,
+    },
+    {
+      id: 'counterparty',
+      header: 'Counterparty',
+      cell: ({ row }) => {
+        const tx = row.original;
+        const value = tx.counterparty || (tx.counterparty_contact ? String(tx.counterparty_contact) : '');
+        const v = String(value ?? '');
+        return v ? <span className="text-sm text-stone-600">{v}</span> : <span className="text-sm text-stone-300">—</span>;
       },
       enableSorting: false,
     },
@@ -111,7 +138,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       ),
       sortingFn: 'basic',
     },
-  ], []);
+  ], [envelopeById]);
 
   const table = useReactTable({
     data,
@@ -205,4 +232,3 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
     </>
   );
 }
-

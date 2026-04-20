@@ -659,7 +659,7 @@ class FinanceTriggerEvent(models.Model):
 
 
 class RunwaySnapshot(models.Model):
-    """Nightly computed runway metric."""
+    """Daily runway snapshot computed lazily on first read and cached per cycle/date."""
 
     cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name='runway_snapshots')
     snapshot_date = models.DateField()
