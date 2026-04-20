@@ -8,7 +8,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ('core', '0002_jobcontext_notes_folder'),
-        ('finance', '0010_financeanalysis'),
+        ('finance', '0011_delete_financesession'),
     ]
 
     operations = [
