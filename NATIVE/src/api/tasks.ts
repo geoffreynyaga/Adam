@@ -1,0 +1,113 @@
+import { get, post, patch } from './utils';
+
+interface ApiTask {
+  id: number;
+  title: string;
+  ai_description: string | null;
+  priority: 1 | 2 | 3 | 4 | 5;
+  villain_level: 'minion' | 'elite' | 'boss';
+  status: string;
+  source: string;
+  deadline: string | null;
+  estimated_minutes: number;
+  actual_minutes: number | null;
+  created_at: string;
+  completed_at: string | null;
+  context: { id: number; name: string; slug: string; color_hex: string } | null;
+  project: { id: number; title: string } | null;
+  collaborators: { id: number; handle: string }[];
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  aiDescription?: string;
+  priority: 1 | 2 | 3 | 4 | 5;
+  jobContext: string;
+  contextColorHex: string;
+  source: string;
+  deadline?: string;
+  villainLevel: 'boss' | 'normal';
+  estimatedMinutes: number;
+  actualMinutes?: number;
+  status: string;
+  createdAt: string;
+  completedAt?: string;
+  project: { id: string; title: string } | null;
+  collaborators: { id: number; handle: string }[];
+}
+
+function adaptTask(raw: ApiTask): Task {
+  return {
+    id: String(raw.id),
+    title: raw.title,
+    aiDescription: raw.ai_description ?? undefined,
+    priority: raw.priority,
+    jobContext: raw.context?.slug ?? '',
+    contextColorHex: raw.context?.color_hex ?? '#9CA3AF',
+    source: raw.source,
+    deadline: raw.deadline ?? undefined,
+    villainLevel: raw.villain_level === 'boss' ? 'boss' : 'normal',
+    estimatedMinutes: raw.estimated_minutes,
+    actualMinutes: raw.actual_minutes ?? undefined,
+    status: raw.status,
+    createdAt: raw.created_at,
+    completedAt: raw.completed_at ?? undefined,
+    project: raw.project ? { id: String(raw.project.id), title: raw.project.title } : null,
+    collaborators: raw.collaborators ?? [],
+  };
+}
+
+export interface ApiProject {
+  id: number;
+  title: string;
+  slug: string;
+  context: { id: number; name: string; slug: string; color_hex: string } | null;
+}
+
+export interface CreateTaskPayload {
+  title: string;
+  context_slug: string;
+  priority: number;
+  project_id?: number | null;
+  collaborator_ids?: number[];
+  deadline?: string | null;
+  estimated_minutes?: number;
+}
+
+export interface UpdateTaskPayload {
+  title?: string;
+  status?: string;
+  collaborator_ids?: number[];
+}
+
+export const GetTasksAPI = async (
+  status?: 'all' | 'active' | 'completed' | 'snoozed' | 'stale'
+): Promise<Task[]> => {
+  const qs = status ? `?status=${status}` : '';
+  const data = await get<ApiTask[]>(`/api/tasks/${qs}`);
+  return data.map(adaptTask);
+};
+
+export const GetProjectsAPI = () => get<ApiProject[]>('/api/tasks/projects/');
+
+export const CreateTaskAPI = async (payload: CreateTaskPayload): Promise<Task> => {
+  const data = await post<ApiTask>('/api/tasks/create/', payload);
+  return adaptTask(data);
+};
+
+export const UpdateTaskAPI = async (
+  id: string | number,
+  payload: UpdateTaskPayload
+): Promise<Task> => {
+  const data = await patch<ApiTask>(`/api/tasks/${id}/`, payload);
+  return adaptTask(data);
+};
+
+export const GetWeeklyStatsAPI = () =>
+  get<{
+    tasks_completed: number;
+    tasks_overdue: number;
+    on_time_rate: number;
+    context_breakdown: { slug: string; name: string; completed: number; active: number }[];
+  }>('/api/tasks/weekly-stats/');
