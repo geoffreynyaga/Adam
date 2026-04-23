@@ -1,117 +1,285 @@
+import * as Haptics from 'expo-haptics';
+
+import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
+import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
+import { TaskFormSheet } from '@/components/tasks/TaskFormSheet';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { GetTasksAPI, type Task, UpdateTaskAPI } from '@/api/tasks';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
-import React, { useState } from 'react';
-import { TASKS, Task } from '@/data/mock';
-
-import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
-import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { Tag } from '@/components/ui/Tag';
+import { Ionicons } from '@expo/vector-icons';
 
-function PriorityIndicator({ priority }: { priority: Task['priority'] }) {
-  const colors = {
-    high: Colors.priorityHigh,
-    medium: Colors.priorityMedium,
-    low: Colors.priorityLow,
-  };
-  return <View style={[styles.priorityDot, { backgroundColor: colors[priority] }]} />;
+function isSameDate(dateTime: string | undefined, isoDate: string) {
+  return !!dateTime && dateTime.slice(0, 10) === isoDate;
 }
 
-function TaskCard({
+function formatDeadline(deadline?: string) {
+  if (!deadline) return 'No deadline';
+  const monthDay = deadline.slice(5, 10).replace('-', '/');
+  const time = deadline.includes('T') ? deadline.slice(11, 16) : '';
+  return time ? `${monthDay} · ${time}` : monthDay;
+}
+
+function getPriorityTone(priority: Task['priority']) {
+  if (priority <= 2) return Colors.priorityHigh;
+  if (priority === 3) return Colors.priorityMedium;
+  return Colors.priorityLow;
+}
+
+function sortByDeadline(tasks: Task[]) {
+  return [...tasks].sort((a, b) => {
+    if (!a.deadline && !b.deadline) return a.priority - b.priority;
+    if (!a.deadline) return 1;
+    if (!b.deadline) return -1;
+    return a.deadline.localeCompare(b.deadline) || a.priority - b.priority;
+  });
+}
+
+function TaskRow({
   task,
-  onPress,
-  boss = false,
+  onOpen,
+  onComplete,
+  disabled = false,
 }: {
   task: Task;
-  onPress?: () => void;
-  boss?: boolean;
+  onOpen: (task: Task) => void;
+  onComplete: (task: Task) => void;
+  disabled?: boolean;
 }) {
   return (
-    <Card
-      style={boss ? { ...styles.taskCard, ...styles.bossCard } : styles.taskCard}
-      onPress={onPress}
-      elevated={boss}
+    <TouchableOpacity
+      style={styles.taskRow}
+      activeOpacity={0.84}
+      onPress={() => onOpen(task)}
     >
-      <View style={styles.taskCardContent}>
-        <View style={styles.taskCardHeader}>
-          <View style={styles.titleRow}>
-            <PriorityIndicator priority={task.priority} />
-            <Text style={[styles.taskCardTitle, boss && styles.bossTitle]} numberOfLines={2}>
-              {task.title}
-            </Text>
-          </View>
-          {boss && (
-            <View style={styles.bossTag}>
-              <Ionicons name="flash" color={Colors.accent} size={11} />
-              <Text style={styles.bossTagText}>Boss</Text>
-            </View>
-          )}
-        </View>
+      <TouchableOpacity
+        style={styles.completeButton}
+        onPress={() => onComplete(task)}
+        disabled={disabled}
+        activeOpacity={0.82}
+      >
+        <View style={[styles.taskDot, { backgroundColor: task.contextColorHex }]} />
+      </TouchableOpacity>
 
-        {task.description && (
-          <Text style={styles.taskDesc} numberOfLines={2}>
-            {task.description}
-          </Text>
-        )}
-
-        {task.progress > 0 && (
-          <ProgressBar
-            progress={task.progress}
-            height={3}
-            style={{ marginTop: Spacing.sm, marginBottom: Spacing.xs }}
-          />
-        )}
-
-        <View style={styles.taskCardMeta}>
-          <View style={styles.taskMetaLeft}>
-            {task.estimatedMinutes > 0 && (
-              <View style={styles.timeChip}>
-                <Ionicons name="time-outline" color={Colors.textTertiary} size={11} />
-                <Text style={styles.timeText}>{task.estimatedMinutes}m</Text>
-              </View>
-            )}
-            {task.dueDate && (
-              <Text style={styles.dueText}>Due {task.dueDate.slice(5).replace('-', '/')}</Text>
-            )}
-          </View>
-          <View style={styles.taskTags}>
-            {task.tags.slice(0, 2).map((tag) => (
-              <Tag key={tag} label={tag} />
-            ))}
-          </View>
+      <View style={styles.taskMain}>
+        <Text style={styles.taskTitle} numberOfLines={2}>
+          {task.title}
+        </Text>
+        <View style={styles.taskMetaRow}>
+          <Text style={styles.taskMeta}>{task.estimatedMinutes || 0} min</Text>
+          <Text style={styles.taskMeta}>·</Text>
+          <Text style={styles.taskMeta}>{formatDeadline(task.deadline)}</Text>
+          {task.project?.title ? (
+            <>
+              <Text style={styles.taskMeta}>·</Text>
+              <Text style={styles.taskMeta} numberOfLines={1}>
+                {task.project.title}
+              </Text>
+            </>
+          ) : null}
         </View>
       </View>
-    </Card>
+
+      <View style={styles.rowRight}>
+        {task.villainLevel === 'boss' && (
+          <View style={styles.bossBadge}>
+            <Text style={styles.bossBadgeText}>Boss</Text>
+          </View>
+        )}
+        <View style={[styles.priorityChip, { backgroundColor: `${getPriorityTone(task.priority)}18` }]}>
+          <Text style={[styles.priorityText, { color: getPriorityTone(task.priority) }]}>
+            P{task.priority}
+          </Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+function UpcomingTable({
+  tasks,
+  onOpen,
+  onComplete,
+  disabled = false,
+  stale = false,
+}: {
+  tasks: Task[];
+  onOpen: (task: Task) => void;
+  onComplete: (task: Task) => void;
+  disabled?: boolean;
+  stale?: boolean;
+}) {
+  return (
+    <View style={styles.tableWrap}>
+      <View style={styles.tableHead}>
+        <Text style={[styles.tableHeadText, styles.taskColumn]}>Task</Text>
+        <Text style={styles.tableHeadText}>Due</Text>
+        <Text style={styles.tableHeadText}>Mins</Text>
+        <Text style={styles.tableHeadText}>State</Text>
+      </View>
+      {tasks.map((task, index) => (
+        <TouchableOpacity
+          key={task.id}
+          style={[
+            styles.tableRow,
+            stale ? styles.tableRowStale : undefined,
+            index < tasks.length - 1 && styles.rowDivider,
+          ]}
+          activeOpacity={0.82}
+          onPress={() => onOpen(task)}
+        >
+          <TouchableOpacity
+            style={styles.tableCheck}
+            onPress={() => onComplete(task)}
+            disabled={disabled}
+            activeOpacity={0.82}
+          >
+            <View style={[styles.taskDot, { backgroundColor: task.contextColorHex }]} />
+          </TouchableOpacity>
+          <Text style={[styles.tableTaskText, styles.taskColumn]} numberOfLines={1}>
+            {task.title}
+          </Text>
+          <Text style={styles.tableBodyText}>
+            {task.deadline ? task.deadline.slice(5, 10).replace('-', '/') : 'Later'}
+          </Text>
+          <Text style={styles.tableBodyText}>{task.estimatedMinutes || 0}</Text>
+          <View style={styles.tableStateCell}>
+            <View
+              style={[
+                styles.stateBadge,
+                stale ? styles.stateBadgeStale : styles.stateBadgeUpcoming,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.stateBadgeText,
+                  stale ? styles.stateBadgeTextStale : styles.stateBadgeTextUpcoming,
+                ]}
+              >
+                {stale ? 'Stale' : task.villainLevel === 'boss' ? 'Boss' : 'Queued'}
+              </Text>
+            </View>
+          </View>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
+function AnimatedCompletedRow({
+  task,
+  animateIn,
+}: {
+  task: Task;
+  animateIn: boolean;
+}) {
+  const checkOpacity = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
+  const strikeProgress = useRef(new Animated.Value(animateIn ? 0 : 1)).current;
+
+  useEffect(() => {
+    if (!animateIn) return;
+    Animated.sequence([
+      Animated.timing(strikeProgress, {
+        toValue: 1,
+        duration: 220,
+        useNativeDriver: false,
+      }),
+      Animated.timing(checkOpacity, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [animateIn, checkOpacity, strikeProgress]);
+
+  const strikeWidth = strikeProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
+
+  return (
+    <View style={styles.completedRow}>
+      <Animated.View style={[styles.completedCheck, { opacity: checkOpacity }]}>
+        <Ionicons name="checkmark" color={Colors.success} size={15} />
+      </Animated.View>
+      <View style={styles.completedTextWrap}>
+        <Text style={styles.completedTitle} numberOfLines={1}>
+          {task.title}
+        </Text>
+        <Animated.View style={[styles.completedStrike, { width: strikeWidth }]} />
+      </View>
+      <Text style={styles.completedMeta}>{task.completedAt?.slice(11, 16) ?? 'Done'}</Text>
+    </View>
   );
 }
 
 export default function TasksScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const [addSheet, setAddSheet] = useState(false);
   const [detailSheet, setDetailSheet] = useState<Task | null>(null);
+  const [recentlyCompletedId, setRecentlyCompletedId] = useState<string | null>(null);
 
-  const bossTask = TASKS.find((t) => t.isBossTask && t.status !== 'completed');
-  const todayTasks = TASKS.filter(
-    (t) => t.dueDate === '2026-04-23' && t.status !== 'completed' && !t.isBossTask
+  const isoToday = new Date().toISOString().slice(0, 10);
+
+  const { data: activeTasks = [], isLoading: loadingActive } = useQuery({
+    queryKey: ['tasks', 'active'],
+    queryFn: () => GetTasksAPI('active'),
+  });
+
+  const { data: staleTasks = [] } = useQuery({
+    queryKey: ['tasks', 'stale'],
+    queryFn: () => GetTasksAPI('stale'),
+  });
+
+  const { data: completedTasks = [], isLoading: loadingCompleted } = useQuery({
+    queryKey: ['tasks', 'completed'],
+    queryFn: () => GetTasksAPI('completed'),
+  });
+
+  const todayTasks = useMemo(
+    () => sortByDeadline(activeTasks.filter((task) => isSameDate(task.deadline, isoToday))),
+    [activeTasks, isoToday]
   );
-  const upcomingTasks = TASKS.filter(
-    (t) =>
-      t.dueDate > '2026-04-23' && t.status !== 'completed' && t.status !== 'stale'
+
+  const upcomingTasks = useMemo(
+    () => sortByDeadline(activeTasks.filter((task) => !isSameDate(task.deadline, isoToday))),
+    [activeTasks, isoToday]
   );
-  const staleTasks = TASKS.filter((t) => t.status === 'stale');
-  const completedTasks = TASKS.filter((t) => t.status === 'completed');
+
+  const completionMutation = useMutation({
+    mutationFn: (task: Task) => UpdateTaskAPI(task.id, { status: 'completed' }),
+    onSuccess: async (updatedTask) => {
+      setRecentlyCompletedId(updatedTask.id);
+      setDetailSheet(null);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'completed'] });
+      setTimeout(() => setRecentlyCompletedId((current) => (current === updatedTask.id ? null : current)), 1400);
+    },
+  });
+
+  const remainingToday = todayTasks.length + staleTasks.length;
+
+  function openTask(task: Task) {
+    setDetailSheet(task);
+  }
+
+  function completeTask(task: Task) {
+    if (completionMutation.isPending) return;
+    completionMutation.mutate(task);
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -120,117 +288,100 @@ export default function TasksScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View>
               <Text style={styles.screenTitle}>Tasks</Text>
               <Text style={styles.screenSub}>
-                {todayTasks.length + (bossTask ? 1 : 0)} remaining today
+                {remainingToday} item{remainingToday === 1 ? '' : 's'} need attention
               </Text>
-            </View>
-            <View style={styles.headerActions}>
-              <TouchableOpacity style={styles.iconBtn}>
-                <Ionicons name="filter-outline" color={Colors.textSecondary} size={18} />
-              </TouchableOpacity>
             </View>
           </View>
         </AnimatedEntrance>
 
-        {/* Boss Task */}
-        {bossTask && (
-          <AnimatedEntrance delay={80}>
-            <View style={styles.bossSection}>
-              <View style={styles.bossSectionHeader}>
-                <Text style={styles.bossSectionLabel}>ATTACK THIS VILLAIN</Text>
-                <Text style={styles.bossSectionSub}>Your main challenge today</Text>
-              </View>
-              <TaskCard
-                task={bossTask}
-                boss
-                onPress={() => setDetailSheet(bossTask)}
-              />
-              <TouchableOpacity style={styles.focusBtn}>
-                <Ionicons name="flash" color={Colors.white} size={16} />
-                <Text style={styles.focusBtnText}>Enter Focus Mode</Text>
-              </TouchableOpacity>
-            </View>
-          </AnimatedEntrance>
-        )}
-
-        {/* Today */}
-        {todayTasks.length > 0 && (
-          <AnimatedEntrance delay={160}>
-            <View style={styles.taskSection}>
-              <SectionHeader title="TODAY" />
-              {todayTasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  onPress={() => setDetailSheet(task)}
-                />
-              ))}
-            </View>
-          </AnimatedEntrance>
-        )}
-
-        {/* Upcoming */}
-        {upcomingTasks.length > 0 && (
-          <AnimatedEntrance delay={220}>
-            <View style={styles.taskSection}>
-              <SectionHeader title="UPCOMING" />
-              {upcomingTasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  onPress={() => setDetailSheet(task)}
-                />
-              ))}
-            </View>
-          </AnimatedEntrance>
-        )}
-
-        {/* Stale */}
         {staleTasks.length > 0 && (
-          <AnimatedEntrance delay={280}>
-            <View style={styles.taskSection}>
-              <SectionHeader
-                title="STALE"
-                actionLabel="Clear all"
-                onAction={() => {}}
-              />
-              <Text style={styles.staleNote}>
-                These have been waiting a while. Revisit or let them go.
+          <AnimatedEntrance delay={70}>
+            <View style={styles.section}>
+              <SectionHeader title="STALE FIRST" />
+              <Text style={styles.sectionNote}>
+                Clear these before you trust the rest of the list.
               </Text>
-              {staleTasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  onPress={() => setDetailSheet(task)}
-                />
-              ))}
+              <UpcomingTable
+                tasks={staleTasks}
+                onOpen={openTask}
+                onComplete={completeTask}
+                disabled={completionMutation.isPending}
+                stale
+              />
             </View>
           </AnimatedEntrance>
         )}
 
-        {/* Completed */}
-        {completedTasks.length > 0 && (
-          <AnimatedEntrance delay={340}>
-            <View style={styles.taskSection}>
-              <SectionHeader title="COMPLETED" />
-              {completedTasks.map((task) => (
-                <View key={task.id} style={styles.completedRow}>
-                  <View style={styles.completedCheck}>
-                    <Text style={styles.checkMark}>✓</Text>
+        <AnimatedEntrance delay={140}>
+          <View style={styles.section}>
+            <SectionHeader title="TODAY" />
+            {loadingActive ? (
+              <Text style={styles.emptyText}>Loading today&apos;s work…</Text>
+            ) : todayTasks.length === 0 ? (
+              <Text style={styles.emptyText}>Nothing due today. Keep the slate clean.</Text>
+            ) : (
+              <View style={styles.stackList}>
+                {todayTasks.map((task, index) => (
+                  <View key={task.id}>
+                    <TaskRow
+                      task={task}
+                      onOpen={openTask}
+                      onComplete={completeTask}
+                      disabled={completionMutation.isPending}
+                    />
+                    {index < todayTasks.length - 1 && <View style={styles.rowDivider} />}
                   </View>
-                  <Text style={styles.completedTitle}>{task.title}</Text>
-                </View>
-              ))}
-            </View>
-          </AnimatedEntrance>
-        )}
+                ))}
+              </View>
+            )}
+          </View>
+        </AnimatedEntrance>
 
-        <View style={{ height: 100 }} />
+        <AnimatedEntrance delay={210}>
+          <View style={styles.section}>
+            <SectionHeader title="UPCOMING" />
+            {loadingActive ? (
+              <Text style={styles.emptyText}>Loading upcoming work…</Text>
+            ) : upcomingTasks.length === 0 ? (
+              <Text style={styles.emptyText}>No upcoming tasks queued.</Text>
+            ) : (
+              <UpcomingTable
+                tasks={upcomingTasks}
+                onOpen={openTask}
+                onComplete={completeTask}
+                disabled={completionMutation.isPending}
+              />
+            )}
+          </View>
+        </AnimatedEntrance>
+
+        <AnimatedEntrance delay={280}>
+          <View style={styles.section}>
+            <SectionHeader title="COMPLETED" />
+            {loadingCompleted ? (
+              <Text style={styles.emptyText}>Loading completed work…</Text>
+            ) : completedTasks.length === 0 ? (
+              <Text style={styles.emptyText}>Nothing completed yet today.</Text>
+            ) : (
+              <View style={styles.completedList}>
+                {completedTasks.map((task) => (
+                  <AnimatedCompletedRow
+                    key={task.id}
+                    task={task}
+                    animateIn={task.id === recentlyCompletedId}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        </AnimatedEntrance>
+
+        <View style={styles.bottomSpacer} />
       </ScrollView>
 
       <TouchableOpacity
@@ -241,270 +392,200 @@ export default function TasksScreen() {
         <Ionicons name="add" color={Colors.white} size={24} />
       </TouchableOpacity>
 
-      {/* Add Task Sheet */}
-      <BottomSheet
-        visible={addSheet}
-        onClose={() => setAddSheet(false)}
-        title="New Task"
-      >
-        <View style={styles.sheetContent}>
-          <Input label="Task title" placeholder="What needs to be done?" />
-          <Input
-            label="Description"
-            placeholder="More detail (optional)"
-            multiline
-            numberOfLines={3}
-            containerStyle={{ marginTop: Spacing.lg }}
-            style={{ minHeight: 80, textAlignVertical: 'top' }}
-          />
-          <Input
-            label="Due date"
-            placeholder="When is this due?"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Input
-            label="Estimated time"
-            placeholder="e.g. 30 min"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Button
-            label="Add Task"
-            onPress={() => setAddSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
+      <TaskFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
 
-      {/* Task Detail Sheet */}
-      {detailSheet && (
-        <BottomSheet
-          visible={!!detailSheet}
-          onClose={() => setDetailSheet(null)}
-          title={detailSheet.isBossTask ? 'Boss Task' : 'Task'}
-        >
-          <View style={styles.sheetContent}>
-            <Text style={styles.detailTitle}>{detailSheet.title}</Text>
-            {detailSheet.description && (
-              <Text style={styles.detailDesc}>{detailSheet.description}</Text>
-            )}
-            <View style={styles.detailMeta}>
-              <View style={styles.detailMetaItem}>
-                <Text style={styles.detailMetaLabel}>Priority</Text>
-                <Text style={styles.detailMetaValue}>
-                  {detailSheet.priority.charAt(0).toUpperCase() + detailSheet.priority.slice(1)}
-                </Text>
-              </View>
-              <View style={styles.detailMetaItem}>
-                <Text style={styles.detailMetaLabel}>Due</Text>
-                <Text style={styles.detailMetaValue}>{detailSheet.dueDate}</Text>
-              </View>
-              <View style={styles.detailMetaItem}>
-                <Text style={styles.detailMetaLabel}>Est. time</Text>
-                <Text style={styles.detailMetaValue}>{detailSheet.estimatedMinutes}m</Text>
-              </View>
-            </View>
-            {detailSheet.progress > 0 && (
-              <View style={{ marginTop: Spacing.lg }}>
-                <Text style={styles.detailMetaLabel}>Progress</Text>
-                <ProgressBar
-                  progress={detailSheet.progress}
-                  style={{ marginTop: Spacing.sm }}
-                />
-                <Text style={[styles.detailMetaValue, { marginTop: 6 }]}>
-                  {Math.round(detailSheet.progress * 100)}%
-                </Text>
-              </View>
-            )}
-            <View style={styles.detailActions}>
-              {detailSheet.isBossTask && (
-                <Button
-                  label="Enter Focus Mode"
-                  onPress={() => setDetailSheet(null)}
-                  fullWidth
-                  style={{ marginBottom: Spacing.md }}
-                />
-              )}
-              <Button
-                label="Mark Complete"
-                onPress={() => setDetailSheet(null)}
-                variant="secondary"
-                fullWidth
-              />
-            </View>
-          </View>
-        </BottomSheet>
-      )}
+      <TaskDetailSheet task={detailSheet} onClose={() => setDetailSheet(null)} />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: Colors.surface },
-  scroll: { flex: 1 },
-  content: { paddingHorizontal: Spacing.screen, paddingTop: Spacing.lg },
-
+  safe: {
+    flex: 1,
+    backgroundColor: Colors.surface,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.lg,
+  },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: Spacing.xxl,
+    marginBottom: Spacing.lg,
   },
-  screenTitle: { ...Typography.h1, color: Colors.textPrimary },
-  screenSub: { ...Typography.body, color: Colors.textTertiary, marginTop: 4 },
-  headerActions: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    alignItems: 'center',
-  },
-  iconBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.white,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Boss Section
-  bossSection: {
-    marginBottom: Spacing.xxxl,
-  },
-  bossSectionHeader: {
-    marginBottom: Spacing.md,
-  },
-  bossSectionLabel: {
-    ...Typography.labelCaps,
-    color: Colors.accent,
-  },
-  bossSectionSub: {
-    ...Typography.bodySmall,
-    color: Colors.textTertiary,
-    marginTop: 2,
-  },
-  focusBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.accent,
-    borderRadius: Radius.full,
-    paddingVertical: Spacing.md,
-    marginTop: Spacing.md,
-    ...Shadows.accent,
-  },
-  focusBtnText: {
-    ...Typography.bodyMedium,
-    color: Colors.white,
-    fontFamily: 'Inter-SemiBold',
-  },
-
-  taskSection: {
-    marginBottom: Spacing.xxl,
-  },
-
-  // Task Card
-  taskCard: {
-    marginBottom: Spacing.md,
-    padding: 0,
-  },
-  bossCard: {
-    borderColor: Colors.accentLight,
-    backgroundColor: Colors.accentMuted,
-  },
-  titleRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-  },
-  priorityDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-    marginTop: 6,
-  },
-  taskCardContent: {
-    padding: Spacing.lg,
-  },
-  taskCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.sm,
-    marginBottom: 4,
-  },
-  taskCardTitle: {
-    flex: 1,
-    ...Typography.bodyMedium,
+  screenTitle: {
+    ...Typography.h1,
     color: Colors.textPrimary,
   },
-  bossTitle: {
-    fontFamily: 'Inter-SemiBold',
-    fontSize: 16,
+  screenSub: {
+    ...Typography.body,
+    color: Colors.textTertiary,
+    marginTop: 4,
   },
-  bossTag: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: Colors.white,
-    borderRadius: Radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  section: {
+    marginBottom: Spacing.lg,
   },
-  bossTagText: {
-    ...Typography.labelSmall,
-    color: Colors.accent,
-  },
-  taskDesc: {
+  sectionNote: {
     ...Typography.bodySmall,
     color: Colors.textTertiary,
     marginBottom: Spacing.sm,
   },
-  taskCardMeta: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: Spacing.sm,
+  stackList: {
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    overflow: 'hidden',
+    backgroundColor: Colors.white,
   },
-  taskMetaLeft: {
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
     gap: Spacing.md,
+    backgroundColor: Colors.white,
   },
-  timeChip: {
+  completeButton: {
+    width: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  taskDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+  },
+  taskMain: {
+    flex: 1,
+  },
+  taskTitle: {
+    ...Typography.bodyMedium,
+    color: Colors.textPrimary,
+  },
+  taskMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 6,
+    marginTop: 3,
   },
-  timeText: {
-    ...Typography.labelSmall,
-    color: Colors.textTertiary,
-  },
-  dueText: {
-    ...Typography.labelSmall,
-    color: Colors.textTertiary,
-  },
-  taskTags: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-
-  // Stale
-  staleNote: {
+  taskMeta: {
     ...Typography.bodySmall,
     color: Colors.textTertiary,
-    marginBottom: Spacing.md,
-    fontStyle: 'italic',
   },
-
-  // Completed
+  rowRight: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  bossBadge: {
+    backgroundColor: Colors.accentMuted,
+    borderRadius: Radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  bossBadgeText: {
+    ...Typography.labelSmall,
+    color: Colors.accent,
+  },
+  priorityChip: {
+    borderRadius: Radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  priorityText: {
+    ...Typography.labelSmall,
+  },
+  tableWrap: {
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    overflow: 'hidden',
+    backgroundColor: Colors.white,
+  },
+  tableHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  tableHeadText: {
+    ...Typography.labelCaps,
+    color: Colors.textTertiary,
+    flex: 0.7,
+  },
+  taskColumn: {
+    flex: 1.8,
+  },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.white,
+    gap: Spacing.sm,
+  },
+  tableRowStale: {
+    backgroundColor: Colors.warningLight,
+  },
+  tableCheck: {
+    width: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tableTaskText: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+  },
+  tableBodyText: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    flex: 0.7,
+  },
+  tableStateCell: {
+    flex: 0.9,
+    alignItems: 'flex-start',
+  },
+  stateBadge: {
+    borderRadius: Radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+  },
+  stateBadgeUpcoming: {
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+  },
+  stateBadgeStale: {
+    borderColor: '#F2C078',
+    backgroundColor: '#FFF7E8',
+  },
+  stateBadgeText: {
+    ...Typography.labelSmall,
+  },
+  stateBadgeTextUpcoming: {
+    color: Colors.textSecondary,
+  },
+  stateBadgeTextStale: {
+    color: Colors.warning,
+  },
+  completedList: {
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    overflow: 'hidden',
+  },
   completedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
@@ -512,43 +593,51 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: Colors.successLight,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: Colors.successLight,
   },
-  checkMark: {
-    fontSize: 11,
-    color: Colors.success,
+  completedTextWrap: {
+    flex: 1,
+    position: 'relative',
+    justifyContent: 'center',
   },
   completedTitle: {
     ...Typography.body,
     color: Colors.textTertiary,
-    textDecorationLine: 'line-through',
-    flex: 1,
   },
-
-  // Sheet
-  sheetContent: { paddingHorizontal: Spacing.xl },
-  detailTitle: { ...Typography.h3, color: Colors.textPrimary, marginBottom: Spacing.sm },
-  detailDesc: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.lg },
-  detailMeta: {
-    flexDirection: 'row',
-    gap: Spacing.xxl,
-    marginBottom: Spacing.lg,
+  completedStrike: {
+    position: 'absolute',
+    left: 0,
+    top: '50%',
+    height: 1.5,
+    backgroundColor: Colors.textTertiary,
   },
-  detailMetaItem: { gap: 4 },
-  detailMetaLabel: { ...Typography.label, color: Colors.textTertiary },
-  detailMetaValue: { ...Typography.bodyMedium, color: Colors.textPrimary },
-  detailActions: { marginTop: Spacing.xxl },
+  completedMeta: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+  },
+  emptyText: {
+    ...Typography.body,
+    color: Colors.textTertiary,
+    textAlign: 'center',
+    paddingVertical: Spacing.lg,
+    backgroundColor: Colors.white,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
   floatingAddBtn: {
     position: 'absolute',
-    right: Spacing.xl,
+    right: Spacing.screen,
     width: 56,
     height: 56,
     borderRadius: 28,
     backgroundColor: Colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
-    ...Shadows.accent,
+  },
+  bottomSpacer: {
+    height: 120,
   },
 });

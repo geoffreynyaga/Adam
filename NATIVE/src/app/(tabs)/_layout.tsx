@@ -6,9 +6,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 
 function TabBarBackground() {
-  return (
-    <View style={styles.tabBarBg} />
-  );
+  return <View style={styles.tabBarBg} />;
 }
 
 export default function TabLayout() {
@@ -34,15 +32,6 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="finance"
-        options={{
-          title: 'Finance',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="wallet-outline" color={color} size={size} />
-          ),
-        }}
-      />
-      <Tabs.Screen
         name="tasks"
         options={{
           title: 'Tasks',
@@ -61,13 +50,17 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="inbox"
+        name="finance"
         options={{
-          title: 'Inbox',
+          title: 'Finance',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="file-tray-outline" color={color} size={size} />
+            <Ionicons name="wallet-outline" color={color} size={size} />
           ),
         }}
+      />
+      <Tabs.Screen
+        name="inbox"
+        options={{ href: null }}
       />
     </Tabs>
   );

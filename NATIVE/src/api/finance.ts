@@ -114,14 +114,21 @@ export interface RunwaySnapshot {
 
 export interface CreateTransactionPayload {
   direction: TransactionDirection;
+  status?: TransactionStatus;
   amount_kes: string;
+  occurred_at?: string;
+  payment_method?: string;
   envelope?: number | null;
   context?: number | null;
   counterparty?: string;
+  counterparty_contact?: number | null;
   note?: string;
-  payment_method?: string;
+  location_class?: 'at_home' | 'out_of_home' | 'unknown';
+  alcohol_involved?: boolean;
+  social_context?: string;
   mood?: MoodTag;
-  occurred_at?: string;
+  income_source?: string;
+  is_cash_advance?: boolean;
 }
 
 export const GetCurrentCycleAPI = () => get<FinanceCycle>(`/api/finance/cycles/current/`);

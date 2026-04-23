@@ -1,129 +1,137 @@
 import { Ionicons } from '@expo/vector-icons';
-import { CALENDAR_EVENTS, INBOX_ITEMS, NOTIFICATIONS, TASKS } from '@/data/mock';
-import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import React, { useState } from 'react';
-
-import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
-import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { FAB, type FABAction } from '@/components/ui/FAB';
-import { Input } from '@/components/ui/Input';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+
+import { getTodayBriefing } from '@/api/intelligence';
+import { GetTasksAPI, type Task } from '@/api/tasks';
+import { getFromSecureStore } from '@/api/utils';
+import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
+import { Card } from '@/components/ui/Card';
+import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
+import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
+import { TaskFormSheet } from '@/components/tasks/TaskFormSheet';
+import { FAB, type FABAction } from '@/components/ui/FAB';
+import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+import { CALENDAR_EVENTS, INBOX_ITEMS, NOTIFICATIONS } from '@/data/mock';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
-const INBOX_GROUPS = [
-  {
-    key: 'needs_attention',
-    label: 'Needs Attention',
-    color: Colors.error,
-  },
-  {
-    key: 'follow_up',
-    label: 'Follow Up',
-    color: Colors.warning,
-  },
-  {
-    key: 'review_later',
-    label: 'Review Later',
-    color: Colors.info,
-  },
-] as const;
-
 function getGreeting() {
-  const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
   return 'Good evening';
 }
 
-function getPriorityColor(priority: 'high' | 'medium' | 'low') {
-  if (priority === 'high') return Colors.priorityHigh;
-  if (priority === 'medium') return Colors.priorityMedium;
-  return Colors.priorityLow;
+function getStatusLabel(status?: 'normal' | 'heavy' | 'critical') {
+  if (status === 'critical') return 'Critical load';
+  if (status === 'heavy') return 'Heavy load';
+  return 'In range';
 }
 
-function AccordionHeader({
-  eyebrow,
-  title,
-  meta,
-  open,
-  onPress,
-}: {
-  eyebrow: string;
-  title: string;
-  meta: string;
-  open: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <TouchableOpacity style={styles.accordionHeader} onPress={onPress} activeOpacity={0.85}>
-      <View style={styles.accordionHeaderText}>
-        <Text style={styles.sectionLabel}>{eyebrow}</Text>
-        <Text style={styles.accordionTitle}>{title}</Text>
-        <Text style={styles.accordionMeta}>{meta}</Text>
-      </View>
-      <View style={[styles.chevronWrap, open && styles.chevronWrapOpen]}>
-        <Ionicons
-          name={open ? 'chevron-up' : 'chevron-down'}
-          color={open ? Colors.accent : Colors.textTertiary}
-          size={16}
-        />
-      </View>
-    </TouchableOpacity>
-  );
+function getPulseTitle(status?: 'normal' | 'heavy' | 'critical') {
+  if (status === 'critical') return 'Protect the day. Cut the noise.';
+  if (status === 'heavy') return 'Keep the day tight and deliberate.';
+  return 'Clear inputs. Fewer decisions. Calm momentum.';
+}
+
+function cleanBriefingLine(line: string) {
+  return line
+    .replace(/^[-*+]\s*/, '')
+    .replace(/^\d+\.\s*/, '')
+    .replace(/\*\*/g, '')
+    .replace(/__/g, '')
+    .replace(/`/g, '')
+    .trim();
+}
+
+function getPulseLines(summary?: string | null) {
+  if (!summary) {
+    return ['Start with what needs your attention, then move into the next meaningful steps.'];
+  }
+
+  const lines = summary
+    .split('\n')
+    .map(cleanBriefingLine)
+    .filter(Boolean)
+    .slice(0, 3);
+
+  if (lines.length === 0) {
+    return ['Start with what needs your attention, then move into the next meaningful steps.'];
+  }
+
+  return lines;
+}
+
+function formatEventTime(startTime: string, endTime: string) {
+  return startTime === endTime ? `Due ${startTime}` : `${startTime} - ${endTime}`;
+}
+
+function formatTaskDeadline(deadline?: string) {
+  if (!deadline) return 'No deadline';
+  const monthDay = deadline.slice(5, 10).replace('-', '/');
+  const time = deadline.includes('T') ? deadline.slice(11, 16) : '';
+  return time ? `${monthDay} · ${time}` : monthDay;
 }
 
 export default function HomeScreen() {
   const router = useRouter();
+  const [firstName, setFirstName] = useState('');
   const [expenseSheet, setExpenseSheet] = useState(false);
   const [taskSheet, setTaskSheet] = useState(false);
-  const [eventSheet, setEventSheet] = useState(false);
-  const [noteSheet, setNoteSheet] = useState(false);
-  const [inboxOpen, setInboxOpen] = useState(true);
-  const [tasksOpen, setTasksOpen] = useState(true);
+  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   const now = new Date();
+  const isoToday = now.toISOString().slice(0, 10);
   const dateLabel = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
 
-  const topTasks = TASKS.filter((t) => t.status !== 'completed' && t.status !== 'stale').slice(0, 3);
-  const extraTaskCount = Math.max(
-    TASKS.filter((t) => t.status !== 'completed' && t.status !== 'stale').length - topTasks.length,
-    0
-  );
-  const todayEvents = CALENDAR_EVENTS.filter((e) => e.date === '2026-04-23');
-  const unreadCount = NOTIFICATIONS.filter((n) => !n.isRead).length;
-  const inboxPreview = INBOX_ITEMS.slice(0, 3);
-  const inboxCount = INBOX_ITEMS.length;
+  useEffect(() => {
+    getFromSecureStore('userFirstName').then((name) => {
+      if (name) setFirstName(name);
+    });
+  }, []);
+
+  const { data: briefing, isLoading: loadingBriefing } = useQuery({
+    queryKey: ['daily-briefing'],
+    queryFn: getTodayBriefing,
+  });
+
+  const { data: activeTasks = [], isLoading: loadingActive } = useQuery({
+    queryKey: ['tasks', 'active'],
+    queryFn: () => GetTasksAPI('active'),
+  });
+
+  const { data: staleTasks = [] } = useQuery({
+    queryKey: ['tasks', 'stale'],
+    queryFn: () => GetTasksAPI('stale'),
+  });
+
+  const upNext = activeTasks.slice(0, 3);
+  const extraCount = Math.max(activeTasks.length - upNext.length, 0);
+  const unreadCount = NOTIFICATIONS.filter((notification) => !notification.isRead).length;
+  const pendingCaptures = INBOX_ITEMS.filter(
+    (item) => item.group === 'needs_attention' || item.group === 'follow_up'
+  ).slice(0, 2);
+  const todaySchedule = CALENDAR_EVENTS.filter((event) => event.date === isoToday).slice(0, 3);
+  const pulseLines = useMemo(() => getPulseLines(briefing?.summary), [briefing?.summary]);
 
   const fabActions: FABAction[] = [
-    { label: 'Add expense', icon: 'card-outline', onPress: () => setExpenseSheet(true) },
     { label: 'Add task', icon: 'checkmark-circle-outline', onPress: () => setTaskSheet(true) },
-    { label: 'Add event', icon: 'calendar-outline', onPress: () => setEventSheet(true) },
-    { label: 'Capture note', icon: 'document-text-outline', onPress: () => setNoteSheet(true) },
+    { label: 'Add expense', icon: 'card-outline', onPress: () => setExpenseSheet(true) },
   ];
 
   return (
@@ -136,243 +144,234 @@ export default function HomeScreen() {
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View style={styles.headerText}>
-              <Text style={styles.greeting}>{getGreeting()}, Jordan</Text>
+              <Text style={styles.greeting}>
+                {getGreeting()}
+                {firstName ? `, ${firstName}` : ''}
+              </Text>
               <Text style={styles.date}>{dateLabel}</Text>
             </View>
-            <TouchableOpacity style={styles.bellBtn} onPress={() => router.push('/(tabs)/inbox')}>
-              <Ionicons name="notifications-outline" color={Colors.textSecondary} size={22} />
-              {unreadCount > 0 && <View style={styles.badge} />}
-            </TouchableOpacity>
+
+            <View style={styles.headerCluster}>
+              <View style={styles.streakPill}>
+                <Ionicons name="flame" color={Colors.accent} size={13} />
+                <Text style={styles.streakText}>5</Text>
+              </View>
+
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => router.push('/notifications')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="notifications-outline" color={Colors.textSecondary} size={20} />
+                {unreadCount > 0 && <View style={styles.badge} />}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.iconButton}
+                onPress={() => router.push('/settings')}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="settings-outline" color={Colors.textSecondary} size={20} />
+              </TouchableOpacity>
+            </View>
           </View>
         </AnimatedEntrance>
 
         <AnimatedEntrance delay={70}>
-          <Card style={styles.heroCard}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroDot} />
-              <Text style={styles.heroLabel}>HOME</Text>
+          <Card style={styles.pulseCard}>
+            <View style={styles.pulseTopRow}>
+              <View style={styles.pulseIdentity}>
+                <View style={styles.pulseDot} />
+                <Text style={styles.pulseLabel}>PULSE</Text>
+              </View>
+              <Text style={styles.pulseStatus}>{getStatusLabel(briefing?.status)}</Text>
             </View>
-            <Text style={styles.heroTitle}>Clear inputs. Fewer decisions. Calm momentum.</Text>
-            <Text style={styles.heroBody}>
-              Start with what needs your attention, then move into the next few meaningful steps.
-            </Text>
-          </Card>
-        </AnimatedEntrance>
 
-        <AnimatedEntrance delay={140}>
-          <Card style={styles.section}>
-            <AccordionHeader
-              eyebrow="INBOX"
-              title={`${inboxCount} captured item${inboxCount === 1 ? '' : 's'}`}
-              meta={`${unreadCount} unread notification${unreadCount === 1 ? '' : 's'} in the background`}
-              open={inboxOpen}
-              onPress={() => setInboxOpen((prev) => !prev)}
-            />
+            <Text style={styles.pulseTitle}>{getPulseTitle(briefing?.status)}</Text>
 
-            {inboxOpen && (
-              <View style={styles.accordionBody}>
-                <View style={styles.summaryChips}>
-                  {INBOX_GROUPS.map((group) => {
-                    const count = INBOX_ITEMS.filter((item) => item.group === group.key).length;
-                    return (
-                      <View key={group.key} style={styles.summaryChip}>
-                        <View style={[styles.summaryChipDot, { backgroundColor: group.color }]} />
-                        <Text style={styles.summaryChipText}>
-                          {group.label} {count}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                <View style={styles.stackList}>
-                  {inboxPreview.map((item, index) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[styles.inboxRow, index < inboxPreview.length - 1 && styles.rowDivider]}
-                      activeOpacity={0.82}
-                      onPress={() => router.push('/(tabs)/inbox')}
-                    >
-                      <View style={styles.inboxRowIcon}>
-                        <Ionicons name="ellipse" color={Colors.accent} size={8} />
-                      </View>
-                      <View style={styles.inboxRowContent}>
-                        <Text style={styles.inboxRowTitle} numberOfLines={1}>
-                          {item.title}
-                        </Text>
-                        <Text style={styles.inboxRowMeta}>
-                          {item.group.replace('_', ' ')} · {item.createdAt}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-
-                <TouchableOpacity
-                  style={styles.inlineAction}
-                  activeOpacity={0.8}
-                  onPress={() => router.push('/(tabs)/inbox')}
-                >
-                  <Text style={styles.inlineActionText}>Open Inbox</Text>
-                  <Ionicons name="arrow-forward" color={Colors.accent} size={14} />
-                </TouchableOpacity>
+            {loadingBriefing ? (
+              <ActivityIndicator color={Colors.accent} style={styles.loader} />
+            ) : (
+              <View style={styles.pulseBodyGroup}>
+                {pulseLines.map((line) => (
+                  <View key={line} style={styles.pulseLineRow}>
+                    <Text style={styles.pulseArrow}>→</Text>
+                    <Text style={styles.pulseBody}>{line}</Text>
+                  </View>
+                ))}
               </View>
             )}
           </Card>
         </AnimatedEntrance>
 
-        <AnimatedEntrance delay={210}>
+        <AnimatedEntrance delay={140}>
           <Card style={styles.section}>
-            <AccordionHeader
-              eyebrow="TASKS"
-              title={`${topTasks.length} next step${topTasks.length === 1 ? '' : 's'}`}
-              meta={extraTaskCount > 0 ? `${extraTaskCount} more waiting behind these` : 'A focused list for now'}
-              open={tasksOpen}
-              onPress={() => setTasksOpen((prev) => !prev)}
-            />
+            <View style={styles.sectionHeader}>
+              <View>
+                <Text style={styles.sectionLabel}>UP NEXT</Text>
+                <Text style={styles.sectionTitle}>
+                  {loadingActive
+                    ? 'Loading...'
+                    : `${activeTasks.length} task${activeTasks.length === 1 ? '' : 's'}`}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => router.push('/(tabs)/tasks')}>
+                <Ionicons name="chevron-forward" color={Colors.textTertiary} size={16} />
+              </TouchableOpacity>
+            </View>
 
-            {tasksOpen && (
-              <View style={styles.accordionBody}>
+            {loadingActive ? (
+              <ActivityIndicator color={Colors.accent} style={styles.loader} />
+            ) : upNext.length === 0 ? (
+              <Text style={styles.emptyText}>No active tasks. Add one with the button below.</Text>
+            ) : (
+              <>
                 <View style={styles.stackList}>
-                  {topTasks.map((task, index) => (
+                  {upNext.map((task, index) => (
                     <TouchableOpacity
                       key={task.id}
-                      style={[styles.taskRow, index < topTasks.length - 1 && styles.rowDivider]}
+                      style={[styles.taskRow, index < upNext.length - 1 && styles.rowDivider]}
                       activeOpacity={0.82}
-                      onPress={() => router.push('/(tabs)/tasks')}
+                      onPress={() => setSelectedTask(task)}
                     >
-                      <View
-                        style={[
-                          styles.priorityDot,
-                          { backgroundColor: getPriorityColor(task.priority) },
-                        ]}
-                      />
+                      <View style={[styles.contextDot, { backgroundColor: task.contextColorHex }]} />
                       <View style={styles.taskRowContent}>
                         <Text style={styles.taskTitle} numberOfLines={1}>
                           {task.title}
                         </Text>
                         <Text style={styles.taskMeta}>
                           {task.estimatedMinutes} min
-                          {task.dueDate ? ` · due ${task.dueDate.slice(5).replace('-', '/')}` : ''}
+                          {task.deadline ? ` · due ${task.deadline.slice(5).replace('-', '/')}` : ''}
                         </Text>
                       </View>
-                      {task.isBossTask && (
+                      {task.villainLevel === 'boss' && (
                         <View style={styles.bossBadge}>
-                          <Text style={styles.bossBadgeText}>Priority</Text>
+                          <Text style={styles.bossBadgeText}>Boss</Text>
                         </View>
                       )}
                     </TouchableOpacity>
                   ))}
                 </View>
 
-                <TouchableOpacity
-                  style={styles.inlineAction}
-                  activeOpacity={0.8}
-                  onPress={() => router.push('/(tabs)/tasks')}
-                >
-                  <Text style={styles.inlineActionText}>Open Tasks</Text>
-                  <Ionicons name="arrow-forward" color={Colors.accent} size={14} />
-                </TouchableOpacity>
-              </View>
+                {extraCount > 0 && (
+                  <TouchableOpacity
+                    style={styles.inlineAction}
+                    onPress={() => router.push('/(tabs)/tasks')}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.inlineActionText}>+{extraCount} more in Tasks</Text>
+                    <Ionicons name="arrow-forward" color={Colors.accent} size={14} />
+                  </TouchableOpacity>
+                )}
+              </>
             )}
           </Card>
         </AnimatedEntrance>
 
-        <AnimatedEntrance delay={280}>
+        <AnimatedEntrance delay={210}>
           <Card style={styles.section}>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionLabel}>TODAY</Text>
-                <Text style={styles.calendarHeading}>Schedule</Text>
+                <Text style={styles.sectionLabel}>TODAY&apos;S SCHEDULE</Text>
+                <Text style={styles.sectionTitle}>
+                  {todaySchedule.length === 0
+                    ? 'Open day'
+                    : `${todaySchedule.length} event${todaySchedule.length === 1 ? '' : 's'}`}
+                </Text>
               </View>
               <TouchableOpacity onPress={() => router.push('/(tabs)/calendar')}>
                 <Ionicons name="chevron-forward" color={Colors.textTertiary} size={16} />
               </TouchableOpacity>
             </View>
 
-            {todayEvents.slice(0, 3).map((event, index) => (
-              <TouchableOpacity
-                key={event.id}
-                style={[styles.eventRow, index < Math.min(todayEvents.length, 3) - 1 && styles.rowDivider]}
-                activeOpacity={0.82}
-                onPress={() => router.push('/(tabs)/calendar')}
-              >
-                <View style={[styles.eventDot, { backgroundColor: event.color }]} />
-                <View style={styles.eventInfo}>
-                  <Text style={styles.eventTitle}>{event.title}</Text>
-                  <Text style={styles.eventTime}>
-                    {event.startTime}
-                    {event.endTime !== event.startTime ? ` – ${event.endTime}` : ''}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-            ))}
+            {todaySchedule.length === 0 ? (
+              <Text style={styles.emptyText}>No events on the calendar yet.</Text>
+            ) : (
+              <View style={styles.stackList}>
+                {todaySchedule.map((event, index) => (
+                  <TouchableOpacity
+                    key={event.id}
+                    style={[styles.scheduleRow, index < todaySchedule.length - 1 && styles.rowDivider]}
+                    activeOpacity={0.82}
+                    onPress={() => router.push('/(tabs)/calendar')}
+                  >
+                    <View style={[styles.scheduleDot, { backgroundColor: event.color }]} />
+                    <View style={styles.taskRowContent}>
+                      <Text style={styles.taskTitle} numberOfLines={1}>
+                        {event.title}
+                      </Text>
+                      <Text style={styles.taskMeta}>
+                        {formatEventTime(event.startTime, event.endTime)}
+                        {event.location ? ` · ${event.location}` : ''}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
           </Card>
         </AnimatedEntrance>
 
-        <View style={{ height: 100 }} />
+        {staleTasks.length > 0 && (
+          <AnimatedEntrance delay={280}>
+            <TouchableOpacity
+              style={styles.staleNudge}
+              onPress={() => router.push('/(tabs)/tasks')}
+              activeOpacity={0.82}
+            >
+              <Ionicons name="time-outline" color={Colors.warning} size={16} />
+              <Text style={styles.staleNudgeText}>
+                {staleTasks.length} stale task{staleTasks.length === 1 ? '' : 's'} need a decision
+              </Text>
+              <Ionicons name="chevron-forward" color={Colors.textTertiary} size={14} />
+            </TouchableOpacity>
+          </AnimatedEntrance>
+        )}
+
+        {pendingCaptures.length > 0 && (
+          <AnimatedEntrance delay={350}>
+            <TouchableOpacity
+              style={styles.captureCard}
+              onPress={() => router.push('/notifications')}
+              activeOpacity={0.82}
+            >
+              <View style={styles.captureHeader}>
+                <View>
+                  <Text style={styles.sectionLabel}>PENDING CAPTURES</Text>
+                  <Text style={styles.sectionTitle}>
+                    Review {pendingCaptures.length} capture{pendingCaptures.length === 1 ? '' : 's'}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" color={Colors.textTertiary} size={16} />
+              </View>
+
+              {pendingCaptures.map((item) => (
+                <Text key={item.id} style={styles.captureLine} numberOfLines={1}>
+                  {item.title}
+                </Text>
+              ))}
+            </TouchableOpacity>
+          </AnimatedEntrance>
+        )}
+
+        <View style={styles.bottomSpacer} />
       </ScrollView>
 
       <FAB actions={fabActions} />
 
-      <BottomSheet visible={expenseSheet} onClose={() => setExpenseSheet(false)} title="Add Expense">
-        <View style={styles.sheetContent}>
-          <Input label="Amount" prefix="$" keyboardType="decimal-pad" placeholder="0.00" />
-          <Input
-            label="Description"
-            placeholder="What was it for?"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Button
-            label="Save Expense"
-            onPress={() => setExpenseSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
+      <TaskFormSheet visible={taskSheet} onClose={() => setTaskSheet(false)} />
 
-      <BottomSheet visible={taskSheet} onClose={() => setTaskSheet(false)} title="Add Task">
-        <View style={styles.sheetContent}>
-          <Input label="Task title" placeholder="What needs to be done?" />
-          <Button
-            label="Add Task"
-            onPress={() => setTaskSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
+      <TransactionFormSheet visible={expenseSheet} onClose={() => setExpenseSheet(false)} />
 
-      <BottomSheet visible={eventSheet} onClose={() => setEventSheet(false)} title="Add Event">
-        <View style={styles.sheetContent}>
-          <Input label="Event title" placeholder="Name this event" />
-          <Button
-            label="Add Event"
-            onPress={() => setEventSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
-
-      <BottomSheet visible={noteSheet} onClose={() => setNoteSheet(false)} title="Capture Note">
-        <View style={styles.sheetContent}>
-          <Input
-            label="Note"
-            placeholder="What's on your mind?"
-            multiline
-            numberOfLines={4}
-            style={{ minHeight: 100, textAlignVertical: 'top' }}
-          />
-          <Button
-            label="Save Note"
-            onPress={() => setNoteSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
+      <TaskDetailSheet
+        task={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        extraActionLabel="Open Full Task List"
+        onExtraAction={() => {
+          setSelectedTask(null);
+          router.push('/(tabs)/tasks');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -394,10 +393,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: Spacing.xl,
+    gap: Spacing.md,
   },
   headerText: {
     flex: 1,
-    paddingRight: Spacing.lg,
   },
   greeting: {
     ...Typography.h2,
@@ -408,11 +407,29 @@ const styles = StyleSheet.create({
     color: Colors.textTertiary,
     marginTop: 4,
   },
-  bellBtn: {
+  headerCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.accentMuted,
+    borderRadius: Radius.full,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  streakText: {
+    ...Typography.labelSmall,
+    color: Colors.accent,
+  },
+  iconButton: {
     position: 'relative',
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: Colors.white,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -421,61 +438,75 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 9,
+    right: 9,
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: 999,
     backgroundColor: Colors.accent,
   },
-  heroCard: {
+  pulseCard: {
     marginBottom: Spacing.lg,
     padding: Spacing.xl,
     backgroundColor: Colors.white,
     borderColor: Colors.borderLight,
     ...Shadows.md,
   },
-  heroTopRow: {
+  pulseTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  pulseIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    marginBottom: Spacing.md,
   },
-  heroDot: {
+  pulseDot: {
     width: 8,
     height: 8,
     borderRadius: 999,
     backgroundColor: Colors.accent,
   },
-  heroLabel: {
+  pulseLabel: {
     ...Typography.labelCaps,
     color: Colors.accent,
   },
-  heroTitle: {
+  pulseStatus: {
+    ...Typography.labelSmall,
+    color: Colors.textTertiary,
+  },
+  pulseTitle: {
     ...Typography.h2,
     color: Colors.textPrimary,
     marginBottom: Spacing.sm,
-    maxWidth: '88%',
+    maxWidth: '92%',
   },
-  heroBody: {
+  pulseBodyGroup: {
+    gap: Spacing.sm,
+  },
+  pulseLineRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  pulseArrow: {
+    ...Typography.bodyMedium,
+    color: Colors.accent,
+    marginTop: 1,
+  },
+  pulseBody: {
     ...Typography.body,
     color: Colors.textSecondary,
-    lineHeight: 24,
-    maxWidth: '92%',
+    flex: 1,
+    lineHeight: 23,
   },
   section: {
     marginBottom: Spacing.lg,
     padding: Spacing.xl,
     borderColor: Colors.borderLight,
-  },
-  accordionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  accordionHeaderText: {
-    flex: 1,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -486,55 +517,20 @@ const styles = StyleSheet.create({
   sectionLabel: {
     ...Typography.labelCaps,
     color: Colors.textTertiary,
-    marginBottom: 6,
+    marginBottom: 4,
   },
-  accordionTitle: {
+  sectionTitle: {
     ...Typography.h3,
     color: Colors.textPrimary,
-    marginBottom: 2,
   },
-  accordionMeta: {
-    ...Typography.bodySmall,
+  loader: {
+    marginVertical: Spacing.lg,
+  },
+  emptyText: {
+    ...Typography.body,
     color: Colors.textTertiary,
-    lineHeight: 20,
-  },
-  chevronWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: Colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  chevronWrapOpen: {
-    backgroundColor: Colors.accentMuted,
-  },
-  accordionBody: {
-    marginTop: Spacing.lg,
-  },
-  summaryChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: Spacing.lg,
-  },
-  summaryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radius.full,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  summaryChipDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-  },
-  summaryChipText: {
-    ...Typography.labelSmall,
-    color: Colors.textSecondary,
+    textAlign: 'center',
+    paddingVertical: Spacing.lg,
   },
   stackList: {
     backgroundColor: Colors.surface,
@@ -547,32 +543,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
-  inboxRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.white,
-  },
-  inboxRowIcon: {
-    width: 14,
-    alignItems: 'center',
-    paddingTop: 6,
-  },
-  inboxRowContent: {
-    flex: 1,
-  },
-  inboxRowTitle: {
-    ...Typography.bodyMedium,
-    color: Colors.textPrimary,
-    marginBottom: 2,
-  },
-  inboxRowMeta: {
-    ...Typography.bodySmall,
-    color: Colors.textTertiary,
-    textTransform: 'capitalize',
-  },
   taskRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -581,13 +551,26 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     backgroundColor: Colors.white,
   },
-  taskRowContent: {
-    flex: 1,
+  scheduleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.white,
   },
-  priorityDot: {
+  contextDot: {
     width: 8,
     height: 8,
     borderRadius: 999,
+  },
+  scheduleDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 999,
+  },
+  taskRowContent: {
+    flex: 1,
   },
   taskTitle: {
     ...Typography.bodyMedium,
@@ -619,34 +602,41 @@ const styles = StyleSheet.create({
     ...Typography.bodySmallMedium,
     color: Colors.accent,
   },
-  calendarHeading: {
-    ...Typography.h3,
-    color: Colors.textPrimary,
-  },
-  eventRow: {
+  staleNudge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
+    gap: Spacing.sm,
+    backgroundColor: Colors.warningLight,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
+    marginBottom: Spacing.lg,
   },
-  eventDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-  },
-  eventInfo: {
+  staleNudgeText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.warning,
     flex: 1,
   },
-  eventTitle: {
-    ...Typography.bodyMedium,
-    color: Colors.textPrimary,
+  captureCard: {
+    marginBottom: Spacing.lg,
+    padding: Spacing.xl,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
   },
-  eventTime: {
-    ...Typography.bodySmall,
-    color: Colors.textTertiary,
-    marginTop: 2,
+  captureHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
   },
-  sheetContent: {
-    paddingHorizontal: Spacing.xl,
+  captureLine: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    marginTop: 4,
+  },
+  bottomSpacer: {
+    height: 100,
   },
 });

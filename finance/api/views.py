@@ -62,7 +62,11 @@ def _check_pin(request: Request) -> bool:
     try:
         pin_cfg = request.user.finance_pin
     except FinancePinConfig.DoesNotExist:
-        return False
+        return True
+
+    # v1 rule: if no PIN has been configured yet, finance stays open.
+    if not pin_cfg.pin_hash:
+        return True
 
     unlocked_at = pin_cfg.last_unlocked_at
     if not unlocked_at:

@@ -7,7 +7,7 @@ import {
   TRANSACTIONS,
   Transaction,
 } from '@/data/mock';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ScrollView,
   StyleSheet,
@@ -17,10 +17,8 @@ import {
 } from 'react-native';
 
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
-import { BottomSheet } from '@/components/ui/BottomSheet';
-import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/Input';
+import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -88,7 +86,6 @@ function EnvelopeRow({ cat, last }: { cat: EnvelopeCategory; last?: boolean }) {
 export default function FinanceScreen() {
   const insets = useSafeAreaInsets();
   const [addSheet, setAddSheet] = useState(false);
-  const [txType, setTxType] = useState<'expense' | 'income'>('expense');
   const [filterType, setFilterType] = useState('all');
 
   const filteredTx =
@@ -229,50 +226,7 @@ export default function FinanceScreen() {
       </TouchableOpacity>
 
       {/* Add Transaction Sheet */}
-      <BottomSheet
-        visible={addSheet}
-        onClose={() => setAddSheet(false)}
-        title="Add Transaction"
-      >
-        <View style={styles.sheetContent}>
-          <SegmentedControl
-            segments={[
-              { key: 'expense', label: 'Expense' },
-              { key: 'income', label: 'Income' },
-            ]}
-            selectedKey={txType}
-            onChange={(k) => setTxType(k as 'expense' | 'income')}
-            style={{ marginBottom: Spacing.xl }}
-          />
-          <Input
-            label="Amount"
-            prefix="$"
-            keyboardType="decimal-pad"
-            placeholder="0.00"
-          />
-          <Input
-            label="Description"
-            placeholder="What was it?"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Input
-            label="Category"
-            placeholder="Choose a category"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Input
-            label="Note"
-            placeholder="Optional note"
-            containerStyle={{ marginTop: Spacing.lg }}
-          />
-          <Button
-            label={txType === 'expense' ? 'Add Expense' : 'Add Income'}
-            onPress={() => setAddSheet(false)}
-            fullWidth
-            style={{ marginTop: Spacing.xl }}
-          />
-        </View>
-      </BottomSheet>
+      <TransactionFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
     </SafeAreaView>
   );
 }
@@ -457,5 +411,4 @@ const styles = StyleSheet.create({
     ...Shadows.accent,
   },
 
-  sheetContent: { paddingHorizontal: Spacing.xl },
 });

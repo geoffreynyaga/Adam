@@ -1,0 +1,351 @@
+import * as Haptics from 'expo-haptics';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+
+import { GetContactsAPI, type Contact } from '@/api/people';
+import { type Task, UpdateTaskAPI } from '@/api/tasks';
+import { BottomSheet } from '@/components/ui/BottomSheet';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+
+interface TaskDetailSheetProps {
+  task: Task | null;
+  onClose: () => void;
+  extraActionLabel?: string;
+  onExtraAction?: () => void;
+}
+
+function formatTaskDeadline(deadline?: string) {
+  if (!deadline) return 'No deadline';
+  const monthDay = deadline.slice(5, 10).replace('-', '/');
+  const time = deadline.includes('T') ? deadline.slice(11, 16) : '';
+  return time ? `${monthDay} · ${time}` : monthDay;
+}
+
+export function TaskDetailSheet({
+  task,
+  onClose,
+  extraActionLabel,
+  onExtraAction,
+}: TaskDetailSheetProps) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState('');
+  const [status, setStatus] = useState<'active' | 'completed' | 'snoozed'>('active');
+  const [collaboratorIds, setCollaboratorIds] = useState<number[]>([]);
+  const [error, setError] = useState('');
+
+  const { data: contacts = [] } = useQuery({
+    queryKey: ['people', 'contacts'],
+    queryFn: GetContactsAPI,
+    enabled: !!task,
+  });
+
+  const scopedContacts = useMemo(
+    () =>
+      task?.jobContext
+        ? contacts.filter((contact) => contact.context?.slug === task.jobContext)
+        : contacts,
+    [contacts, task?.jobContext]
+  );
+
+  useEffect(() => {
+    if (!task) {
+      setTitle('');
+      setStatus('active');
+      setCollaboratorIds([]);
+      setError('');
+      return;
+    }
+
+    setTitle(task.title);
+    setStatus((task.status as 'active' | 'completed' | 'snoozed') || 'active');
+    setCollaboratorIds((task.collaborators ?? []).map((collaborator) => collaborator.id));
+    setError('');
+  }, [task]);
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      UpdateTaskAPI(task!.id, {
+        title: title.trim(),
+        status,
+        collaborator_ids: collaboratorIds,
+      }),
+    onSuccess: async (_, variables) => {
+      if (status === 'completed') {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'completed'] });
+      onClose();
+    },
+    onError: (mutationError) => {
+      setError(mutationError instanceof Error ? mutationError.message : 'Could not save changes.');
+    },
+  });
+
+  function toggleCollaborator(contactId: number) {
+    setCollaboratorIds((current) =>
+      current.includes(contactId)
+        ? current.filter((id) => id !== contactId)
+        : [...current, contactId]
+    );
+  }
+
+  function handleStatusPress(nextStatus: 'completed' | 'snoozed') {
+    setStatus((current) => (current === nextStatus ? 'active' : nextStatus));
+  }
+
+  function handleSave() {
+    if (!task || updateMutation.isPending) return;
+    if (!title.trim()) {
+      setError('Title is required.');
+      return;
+    }
+    setError('');
+    updateMutation.mutate();
+  }
+
+  return (
+    <BottomSheet
+      visible={!!task}
+      onClose={onClose}
+      title="Task"
+      snapHeight={560}
+      scrollable={false}
+    >
+      <View style={styles.frame}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.content}>
+            <Input label="Title" value={title} onChangeText={setTitle} />
+            {task?.project?.title ? (
+              <Text style={styles.projectText}>{task.project.title}</Text>
+            ) : null}
+
+            <View style={styles.metaGrid}>
+              <View style={styles.metaItem}>
+                <Text style={styles.metaLabel}>Priority</Text>
+                <Text style={styles.metaValue}>P{task?.priority}</Text>
+              </View>
+              <View style={styles.metaItem}>
+                <Text style={styles.metaLabel}>Estimate</Text>
+                <Text style={styles.metaValue}>{task?.estimatedMinutes || 0} min</Text>
+              </View>
+              <View style={styles.metaItem}>
+                <Text style={styles.metaLabel}>Deadline</Text>
+                <Text style={styles.metaValue}>{formatTaskDeadline(task?.deadline)}</Text>
+              </View>
+              <View style={styles.metaItem}>
+                <Text style={styles.metaLabel}>Context</Text>
+                <Text style={styles.metaValue}>{task?.jobContext || 'Unassigned'}</Text>
+              </View>
+            </View>
+
+            <Text style={styles.sectionLabel}>Status</Text>
+            <View style={styles.optionWrap}>
+              <TouchableOpacity
+                style={[styles.statusChip, status === 'completed' && styles.statusChipDone]}
+                onPress={() => handleStatusPress('completed')}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.statusChipText, status === 'completed' && styles.statusChipTextDone]}>
+                  Done
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.statusChip, status === 'snoozed' && styles.statusChipSnoozed]}
+                onPress={() => handleStatusPress('snoozed')}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.statusChipText, status === 'snoozed' && styles.statusChipTextSnoozed]}>
+                  Snooze
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sectionLabel}>Collaborators</Text>
+            {scopedContacts.length === 0 ? (
+              <Text style={styles.hintText}>No contacts available in this context.</Text>
+            ) : (
+              <View style={styles.optionWrap}>
+                {scopedContacts.map((contact: Contact) => {
+                  const selected = collaboratorIds.includes(contact.id);
+                  return (
+                    <TouchableOpacity
+                      key={contact.id}
+                      style={[styles.optionChip, selected && styles.optionChipActive]}
+                      onPress={() => toggleCollaborator(contact.id)}
+                      activeOpacity={0.85}
+                    >
+                      <Text style={[styles.optionChipText, selected && styles.optionChipTextActive]}>
+                        {contact.handle ? `@${contact.handle}` : contact.fullName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
+
+            {task?.aiDescription ? (
+              <>
+                <Text style={styles.sectionLabel}>AI Description</Text>
+                <View style={styles.descriptionBox}>
+                  <Text style={styles.descriptionText}>{task.aiDescription}</Text>
+                </View>
+              </>
+            ) : null}
+
+            {error ? <Text style={styles.errorText}>{error}</Text> : null}
+          </View>
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <Button
+            label={updateMutation.isPending ? 'Saving…' : 'Save Changes'}
+            onPress={handleSave}
+            fullWidth
+          />
+          {extraActionLabel && onExtraAction ? (
+            <Button
+              label={extraActionLabel}
+              onPress={onExtraAction}
+              variant="ghost"
+              fullWidth
+              style={{ marginTop: Spacing.sm }}
+            />
+          ) : null}
+        </View>
+      </View>
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: Spacing.md,
+  },
+  content: {
+    paddingHorizontal: Spacing.xl,
+  },
+  projectText: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: Spacing.sm,
+  },
+  metaGrid: {
+    marginTop: Spacing.xl,
+    gap: Spacing.md,
+  },
+  metaItem: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    padding: Spacing.lg,
+  },
+  metaLabel: {
+    ...Typography.labelCaps,
+    color: Colors.textTertiary,
+    marginBottom: 4,
+  },
+  metaValue: {
+    ...Typography.body,
+    color: Colors.textPrimary,
+  },
+  sectionLabel: {
+    ...Typography.labelCaps,
+    color: Colors.textTertiary,
+    marginTop: Spacing.xl,
+    marginBottom: Spacing.sm,
+  },
+  optionWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  optionChip: {
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  optionChipActive: {
+    borderColor: Colors.accent,
+    backgroundColor: Colors.accentMuted,
+  },
+  optionChipText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textSecondary,
+  },
+  optionChipTextActive: {
+    color: Colors.accent,
+  },
+  statusChip: {
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
+  statusChipDone: {
+    borderColor: Colors.success,
+    backgroundColor: Colors.successLight,
+  },
+  statusChipSnoozed: {
+    borderColor: Colors.warning,
+    backgroundColor: Colors.warningLight,
+  },
+  statusChipText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textSecondary,
+  },
+  statusChipTextDone: {
+    color: Colors.success,
+  },
+  statusChipTextSnoozed: {
+    color: Colors.warning,
+  },
+  hintText: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+  },
+  descriptionBox: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    padding: Spacing.lg,
+  },
+  descriptionText: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+  },
+  errorText: {
+    ...Typography.bodySmall,
+    color: Colors.error,
+    marginTop: Spacing.lg,
+  },
+  footer: {
+    paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+  },
+});

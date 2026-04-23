@@ -23,6 +23,7 @@ interface BottomSheetProps {
   title?: string;
   children: React.ReactNode;
   snapHeight?: number | 'auto';
+  scrollable?: boolean;
 }
 
 export function BottomSheet({
@@ -31,6 +32,7 @@ export function BottomSheet({
   title,
   children,
   snapHeight = SCREEN_HEIGHT * 0.7,
+  scrollable = true,
 }: BottomSheetProps) {
   const translateY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -83,6 +85,7 @@ export function BottomSheet({
         <Animated.View
           style={[
             styles.sheet,
+            snapHeight === 'auto' ? null : { height: snapHeight },
             { transform: [{ translateY }], paddingBottom: insets.bottom + Spacing.lg },
           ]}
         >
@@ -100,13 +103,17 @@ export function BottomSheet({
             </View>
           )}
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: Spacing.lg }}
-          >
-            {children}
-          </ScrollView>
+          {scrollable ? (
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: Spacing.lg }}
+            >
+              {children}
+            </ScrollView>
+          ) : (
+            children
+          )}
         </Animated.View>
       </View>
     </Modal>
