@@ -1,7 +1,17 @@
-import * as SecureStore from 'expo-secure-store';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from './config';
 
-// ─── Secure store ──────────────────────────────────────────────────────────
+// ─── Secure store with AsyncStorage fallback ───────────────────────────────
+// expo-secure-store requires a native dev/production build.
+// In Expo Go it is not available, so we fall back to AsyncStorage.
+// In a dev/production build the SecureStore module loads normally.
+
+let SecureStore: typeof import('expo-secure-store') | null = null;
+try {
+  SecureStore = require('expo-secure-store');
+} catch {
+  SecureStore = null;
+}
 
 export type TSecureStoreKey =
   | 'userEmail'
@@ -16,15 +26,26 @@ export type TSecureStoreKey =
   | 'calendarDefaultContext';
 
 export async function saveToSecureStore(key: TSecureStoreKey, value: string): Promise<void> {
-  await SecureStore.setItemAsync(key, value);
+  if (SecureStore) {
+    await SecureStore.setItemAsync(key, value);
+  } else {
+    await AsyncStorage.setItem(key, value);
+  }
 }
 
 export async function getFromSecureStore(key: TSecureStoreKey): Promise<string | null> {
-  return SecureStore.getItemAsync(key);
+  if (SecureStore) {
+    return SecureStore.getItemAsync(key);
+  }
+  return AsyncStorage.getItem(key);
 }
 
 export async function deleteFromSecureStore(key: TSecureStoreKey): Promise<void> {
-  await SecureStore.deleteItemAsync(key);
+  if (SecureStore) {
+    await SecureStore.deleteItemAsync(key);
+  } else {
+    await AsyncStorage.removeItem(key);
+  }
 }
 
 export async function clearSecureStore(): Promise<void> {
@@ -37,21 +58,11 @@ export async function clearSecureStore(): Promise<void> {
     'expoPushToken',
   ];
   for (const k of keys) {
-    await SecureStore.deleteItemAsync(k);
+    await deleteFromSecureStore(k);
   }
 }
 
 // ─── HTTP helpers ──────────────────────────────────────────────────────────
-
-export class ApiError extends Error {
-  status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
 
 async function getHeaders(includeAuth = true): Promise<Record<string, string>> {
   const headers: Record<string, string> = {
@@ -67,10 +78,15 @@ async function getHeaders(includeAuth = true): Promise<Record<string, string>> {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (res.status === 204) return null as T;
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(`Request failed (${res.status})`);
+  }
   const json = await res.json();
   if (!res.ok) {
-    const message = json?.detail ?? json?.error ?? json?.message ?? `Request failed (${res.status})`;
-    throw new ApiError(message, res.status);
+    const message =
+      json?.detail ?? json?.error ?? json?.message ?? `Request failed (${res.status})`;
+    throw new Error(message);
   }
   return json as T;
 }
@@ -81,7 +97,11 @@ export async function get<T = unknown>(path: string): Promise<T> {
   return handleResponse<T>(res);
 }
 
-export async function post<T = unknown>(path: string, data: unknown, includeAuth = true): Promise<T> {
+export async function post<T = unknown>(
+  path: string,
+  data: unknown,
+  includeAuth = true
+): Promise<T> {
   const headers = await getHeaders(includeAuth);
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',

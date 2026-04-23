@@ -17,7 +17,7 @@ export interface LoginResponse {
 }
 
 export const LoginAPI = async (data: LoginPayload): Promise<LoginResponse> => {
-  const res = await post<LoginResponse>('/api/accounts/login/', data, false);
+  const res = await post<LoginResponse>(`/api/accounts/login/`, data, false);
   await saveToSecureStore('userToken', res.token);
   await saveToSecureStore('userEmail', res.user.email);
   await saveToSecureStore('userFirstName', res.user.first_name);
@@ -28,7 +28,7 @@ export const LoginAPI = async (data: LoginPayload): Promise<LoginResponse> => {
 
 export const LogoutAPI = async (): Promise<void> => {
   try {
-    await post('/api/accounts/logout/', {});
+    await post(`/api/accounts/logout/`, {});
   } finally {
     await clearSecureStore();
   }
@@ -36,8 +36,8 @@ export const LogoutAPI = async (): Promise<void> => {
 
 export const GetMeAPI = () =>
   get<{ id: number; email: string; first_name: string; last_name: string }>(
-    '/api/accounts/me/'
+    `/api/accounts/me/`
   );
 
 export const RegisterPushTokenAPI = (expo_push_token: string) =>
-  post('/api/accounts/push-token/', { expo_push_token });
+  post(`/api/accounts/push-token/`, { expo_push_token });

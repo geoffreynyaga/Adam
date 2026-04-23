@@ -89,10 +89,10 @@ export const GetTasksAPI = async (
   return data.map(adaptTask);
 };
 
-export const GetProjectsAPI = () => get<ApiProject[]>('/api/tasks/projects/');
+export const GetProjectsAPI = () => get<ApiProject[]>(`/api/tasks/projects/`);
 
 export const CreateTaskAPI = async (payload: CreateTaskPayload): Promise<Task> => {
-  const data = await post<ApiTask>('/api/tasks/create/', payload);
+  const data = await post<ApiTask>(`/api/tasks/create/`, payload);
   return adaptTask(data);
 };
 
@@ -110,4 +110,4 @@ export const GetWeeklyStatsAPI = () =>
     tasks_overdue: number;
     on_time_rate: number;
     context_breakdown: { slug: string; name: string; completed: number; active: number }[];
-  }>('/api/tasks/weekly-stats/');
+  }>(`/api/tasks/weekly-stats/`);

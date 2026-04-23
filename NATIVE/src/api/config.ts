@@ -1,3 +1,9 @@
-export const API_URL = (
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:8000'
-).replace(/\/$/, '');
+const ENV = {
+  production: 'https://adam.geoffreynyaga.com',
+  local: 'http://192.168.100.7:8000',
+  emulator: 'http://10.0.2.2:8000',
+};
+
+// Switch this to 'local' or 'emulator' during development
+export const BASE_URL = ENV.local;
+export const API_URL = BASE_URL;

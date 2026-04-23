@@ -124,13 +124,13 @@ export interface CreateTransactionPayload {
   occurred_at?: string;
 }
 
-export const GetCurrentCycleAPI = () => get<FinanceCycle>('/api/finance/cycles/current/');
+export const GetCurrentCycleAPI = () => get<FinanceCycle>(`/api/finance/cycles/current/`);
 
 export const GetTransactionsAPI = (cycleId?: number) =>
   get<Transaction[]>(`/api/finance/transactions/${cycleId ? `?cycle=${cycleId}` : ''}`);
 
 export const CreateTransactionAPI = (data: CreateTransactionPayload) =>
-  post<Transaction>('/api/finance/transactions/', data);
+  post<Transaction>(`/api/finance/transactions/`, data);
 
 export const UpdateTransactionAPI = (id: number, data: Partial<CreateTransactionPayload>) =>
   patch<Transaction>(`/api/finance/transactions/${id}/`, data);
@@ -138,19 +138,19 @@ export const UpdateTransactionAPI = (id: number, data: Partial<CreateTransaction
 export const DeleteTransactionAPI = (id: number) =>
   del(`/api/finance/transactions/${id}/`);
 
-export const GetEnvelopesAPI = () => get<Envelope[]>('/api/finance/envelopes/');
+export const GetEnvelopesAPI = () => get<Envelope[]>(`/api/finance/envelopes/`);
 
-export const GetCommitmentsAPI = () => get<FinancialCommitment[]>('/api/finance/commitments/');
+export const GetCommitmentsAPI = () => get<FinancialCommitment[]>(`/api/finance/commitments/`);
 
 export const CreateCommitmentAPI = (data: Partial<FinancialCommitment>) =>
-  post<FinancialCommitment>('/api/finance/commitments/', data);
+  post<FinancialCommitment>(`/api/finance/commitments/`, data);
 
 export const UpdateCommitmentAPI = (id: number, data: Partial<FinancialCommitment>) =>
   patch<FinancialCommitment>(`/api/finance/commitments/${id}/`, data);
 
-export const GetIncomeSourcesAPI = () => get<IncomeSourceOption[]>('/api/finance/income-sources/');
+export const GetIncomeSourcesAPI = () => get<IncomeSourceOption[]>(`/api/finance/income-sources/`);
 
 export const GetSocialContextsAPI = () =>
-  get<SocialContextOption[]>('/api/finance/social-contexts/');
+  get<SocialContextOption[]>(`/api/finance/social-contexts/`);
 
-export const GetRunwayAPI = () => get<RunwaySnapshot>('/api/finance/runway/today/');
+export const GetRunwayAPI = () => get<RunwaySnapshot>(`/api/finance/runway/today/`);
