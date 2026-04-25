@@ -89,6 +89,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 |------|----------|
 | `daily-log-analysis.md` | **Primary Claude workflow**: Obsidian log → tool calls → Django |
 | `obsidian-integration.md` | Obsidian vault ↔ media/ ↔ Django full integration |
+| `note-provenance.md` | Stable filenames + source markers + `source_mix` convention |
 
 ### reference/
 | File | Contents |

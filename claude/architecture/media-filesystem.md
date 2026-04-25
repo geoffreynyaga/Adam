@@ -73,6 +73,7 @@ media/
 - **Slugified names:** lowercase, hyphens, no spaces. `multipass-pr-review.md`, not `Multipass PR Review.md`.
 - **Version suffixes for skills:** `messaging.md` (current), `messaging_v1.md` (archived).
 - **People notes:** first name or full name slug. `leo.md`, `sally-chen.md`.
+- **Do not encode provenance in filenames:** authorship state belongs in note metadata, not path names.
 
 ---
 

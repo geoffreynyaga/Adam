@@ -33,6 +33,9 @@ There is no automatic sync daemon in MVP. The workflow is:
 2. User copies or syncs the file to `media/notes/personal/daily/YYYY-MM-DD.md`
 3. User invokes Claude to analyze it (see `workflows/daily-log-analysis.md`)
 
+Do not rename daily logs to reflect authorship state. Provenance belongs in
+frontmatter and body markers, not in the filename.
+
 **Recommended sync method: rsync**
 
 rsync over SSH is the right solution — it's like FTP for the modern era. Only changed files are transferred. No git commits needed. No app to install on the VPS.
@@ -124,6 +127,9 @@ media/
 | Person note | `firstname-lastname.md` | `leo-kiprotich.md` |
 | Skill file | `skill-name.md` or `skill-name_v2.md` | `messaging_v2.md` |
 | Export | `YYYY-MM-DD-type.md` | `2026-03-31-weekly-report.md` |
+
+For authorship provenance, use `source_mix` in frontmatter and body markers
+defined in `workflows/note-provenance.md`.
 
 ---
 

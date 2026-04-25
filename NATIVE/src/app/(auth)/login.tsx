@@ -23,6 +23,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 async function registerForPushNotifications(): Promise<string | null> {
   if (!Device.isDevice) return null;
+  if (Platform.OS === 'ios') return null;
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {

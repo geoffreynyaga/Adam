@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.geoffreynyaga.NATIVE"
+      "bundleIdentifier": "com.geoffreynyaga.adam"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +19,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.geoffreynyaga.NATIVE"
+      "package": "com.geoffreynyaga.adam"
     },
     "web": {
       "output": "static",
@@ -29,14 +29,6 @@
       "expo-router",
       "expo-font",
       "expo-secure-store",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/images/icon.png",
-          "color": "#F97316",
-          "sounds": []
-        }
-      ],
       [
         "expo-splash-screen",
         {

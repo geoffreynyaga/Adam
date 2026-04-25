@@ -70,13 +70,17 @@ def generate_daily_logs(self):
 
             content = (
                 f'---\n'
+                f'title: Daily Log {today.isoformat()}\n'
                 f'date: {today.isoformat()}\n'
                 f'context: {ctx.slug}\n'
                 f'type: daily_log\n'
+                f'source_mix: ai_only\n'
                 f'---\n\n'
                 f'## Created\n\n'
+                f'[source::ai]\n\n'
                 f'{created_lines}\n\n'
                 f'## Completed\n\n'
+                f'[source::ai]\n\n'
                 f'{completed_lines}\n'
             )
 
