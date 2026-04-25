@@ -53,7 +53,7 @@ function TextInput({ value, onChange, placeholder, autoFocus }: {
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
       autoFocus={autoFocus}
-      className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
     />
   );
 }
@@ -126,6 +126,8 @@ interface NewTaskPanelProps {
 
 export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
   const queryClient = useQueryClient();
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState<number | null>(null);
 
   // ── Form state ──────────────────────────────────────────────────────────────
   const [title, setTitle]               = useState('');
@@ -207,6 +209,29 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
 
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const mediaQuery = window.matchMedia('(max-width: 639px)');
+    const updateViewport = () => {
+      setIsMobileViewport(mediaQuery.matches);
+      setViewportHeight(mediaQuery.matches ? Math.round(window.visualViewport?.height ?? window.innerHeight) : null);
+    };
+
+    updateViewport();
+    mediaQuery.addEventListener('change', updateViewport);
+    window.visualViewport?.addEventListener('resize', updateViewport);
+    window.visualViewport?.addEventListener('scroll', updateViewport);
+    window.addEventListener('resize', updateViewport);
+
+    return () => {
+      mediaQuery.removeEventListener('change', updateViewport);
+      window.visualViewport?.removeEventListener('resize', updateViewport);
+      window.visualViewport?.removeEventListener('scroll', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
   }, []);
 
   // ── Mutation ────────────────────────────────────────────────────────────────
@@ -310,9 +335,10 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
 
           {/* Panel */}
           <motion.div
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-full flex-col bg-white shadow-xl sm:w-[420px] sm:max-w-[420px]"
+            className="fixed right-0 top-0 z-50 flex w-full max-w-full flex-col bg-white shadow-xl sm:inset-y-0 sm:w-[420px] sm:max-w-[420px]"
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+            style={viewportHeight ? { height: `${viewportHeight}px` } : undefined}
           >
             {/* Header */}
             <div className="flex items-center justify-between flex-shrink-0 px-4 py-5 border-b border-stone-100 sm:px-6">
@@ -330,7 +356,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="flex-1 px-4 py-5 space-y-5 overflow-y-auto sm:px-6">
+            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5 sm:px-6">
 
               {/* Title */}
               <div>
@@ -339,7 +365,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                   value={title}
                   onChange={setTitle}
                   placeholder="Start with a verb — Review, Submit, Call…"
-                  autoFocus
+                  autoFocus={!isMobileViewport}
                 />
               </div>
 
@@ -395,7 +421,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                     }}
                     onFocus={() => setProjectPickerOpen(true)}
                     placeholder={jobContext ? 'Search projects in this context' : 'Choose a context to narrow projects'}
-                    className="w-full px-3 py-2 pr-20 text-sm transition-colors bg-white border rounded-lg border-stone-200 text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                    className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-20 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                   />
                   {projectId !== null && (
                     <button
@@ -477,14 +503,14 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                     type="date"
                     value={deadlineDate}
                     onChange={e => setDeadlineDate(e.target.value)}
-                    className="flex-1 px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+                    className="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                   />
                   <input
                     type="time"
                     value={deadlineTime}
                     onChange={e => setDeadlineTime(e.target.value)}
                     disabled={!deadlineDate}
-                    className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 disabled:opacity-40 sm:w-32"
+                    className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 disabled:opacity-40 sm:w-32 sm:text-sm"
                   />
                 </div>
               </div>
@@ -498,7 +524,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                       type="number" min="0" max="2"
                       value={estHours}
                       onChange={e => setEstHours(e.target.value)}
-                      className="w-16 px-3 py-2 text-sm text-center transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+                      className="w-16 rounded-lg border border-stone-200 px-3 py-2 text-base text-center text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                     />
                     <span className="text-xs text-stone-400">hr</span>
                   </div>
@@ -507,7 +533,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                       type="number" min="0" max="59"
                       value={estMinutes}
                       onChange={e => setEstMinutes(e.target.value)}
-                      className="w-16 px-3 py-2 text-sm text-center transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+                      className="w-16 rounded-lg border border-stone-200 px-3 py-2 text-base text-center text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                     />
                     <span className="text-xs text-stone-400">min</span>
                   </div>
@@ -552,7 +578,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                       }}
                       onFocus={() => setCollaboratorPickerOpen(true)}
                       placeholder="Search collaborators by name, handle, or org"
-                      className="w-full px-3 py-2 pr-16 text-sm transition-colors bg-white border rounded-lg border-stone-200 text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-16 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                     />
                     {collaboratorIds.length > 0 && (
                       <button
