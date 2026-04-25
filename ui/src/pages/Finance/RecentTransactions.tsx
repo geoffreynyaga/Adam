@@ -162,8 +162,75 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         {rows.length === 0 ? (
           <p className="text-sm text-stone-400">No transactions yet this cycle.</p>
         ) : (
-          <div className="overflow-hidden rounded-[16px] border border-stone-200 bg-white">
-            <table className="w-full border-separate border-spacing-0">
+          <>
+            <div className="divide-y divide-stone-100 overflow-hidden rounded-[16px] border border-stone-200 bg-white md:hidden">
+              {rows.map((row, index) => {
+                const tx = row.original;
+                const envelope = tx.envelope ? envelopeById.get(tx.envelope) : null;
+                const isIn = tx.direction === 'in';
+                const amount = `${isIn ? '+' : ''}${parseFloat(tx.amount_kes).toLocaleString()} KES`;
+                const counterparty = tx.counterparty || (tx.counterparty_contact ? `#${tx.counterparty_contact}` : '');
+
+                return (
+                  <motion.button
+                    key={row.id}
+                    type="button"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.15, delay: index * 0.02 }}
+                    onClick={() => setSelected(tx)}
+                    className="block w-full appearance-none border-0 bg-white px-4 py-3.5 text-left outline-none transition-colors active:bg-stone-50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className={cn('truncate text-sm font-semibold', isIn ? 'text-green-700' : 'text-stone-900')}>
+                          {amount}
+                        </p>
+                        <p className="mt-1 truncate text-xs text-stone-500">
+                          {counterparty || envelope?.name || 'No counterparty'}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="text-[11px] text-stone-400">
+                          {new Date(tx.occurred_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                        </span>
+                        {tx.status === 'pending' && (
+                          <span className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] text-amber-700">
+                            pending
+                          </span>
+                        )}
+                        {tx.status === 'voided' && (
+                          <span className="rounded-full border border-stone-300 px-2 py-0.5 text-[10px] text-stone-400">
+                            voided
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                      {envelope && (
+                        <span className="inline-flex rounded-full border border-stone-200 bg-stone-50 px-2 py-1">
+                          {envelope.name}
+                        </span>
+                      )}
+                      {tx.alcohol_involved && tx.location_class === 'out_of_home' && (
+                        <span className="inline-flex rounded-full border border-amber-300 px-2 py-1 text-amber-700">
+                          trigger
+                        </span>
+                      )}
+                      {tx.is_cash_advance && (
+                        <span className="inline-flex rounded-full border border-red-300 px-2 py-1 text-red-700">
+                          cash adv.
+                        </span>
+                      )}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-hidden rounded-[16px] border border-stone-200 bg-white md:block">
+              <table className="w-full border-separate border-spacing-0">
               <thead>
                 {table.getHeaderGroups().map(hg => (
                   <tr key={hg.id}>
@@ -212,8 +279,9 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                   ))}
                 </AnimatePresence>
               </motion.tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
 
         {(hasMore || canCollapse) && (

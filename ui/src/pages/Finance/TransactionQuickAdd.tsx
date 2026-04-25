@@ -46,19 +46,10 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
     <section className="space-y-3 rounded-xl border border-stone-200 bg-white p-4 md:p-5">
       <div className="flex items-center gap-3">
         <span className="h-px w-3 bg-[#EA580C]" />
-        <div>
-          <h2 className="text-sm font-semibold text-stone-900">Quick capture</h2>
-          <p className="text-xs text-stone-500">
-            Log one spend or income line at a time.
-          </p>
-        </div>
+        <h2 className="text-sm font-semibold text-stone-900">Capture a money event</h2>
       </div>
 
       <FinanceCaptureInput onCapture={handleCapture} />
-
-      <div className="text-xs text-stone-500">
-        <p>Examples: "spent 1200 groceries mpesa", "pay rent 50k by Friday", "received 20k salary", "promised my friend 10k and I was drunk".</p>
-      </div>
 
       {processing && <p className="text-xs text-stone-500">Saving finance capture…</p>}
       {feedback && (

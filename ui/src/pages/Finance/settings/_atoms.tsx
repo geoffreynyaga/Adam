@@ -33,7 +33,7 @@ export function TextInput(props: {
       value={props.value}
       onChange={e => props.onChange(e.target.value)}
       placeholder={props.placeholder}
-      className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     />
   );
@@ -48,7 +48,7 @@ export function SelectInput(props: {
     <select
       value={props.value}
       onChange={e => props.onChange(e.target.value)}
-      className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 bg-white focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {props.children}

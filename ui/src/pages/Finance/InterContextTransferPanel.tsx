@@ -1,10 +1,10 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { financeApi, type InterContextTransferKind } from '@/api/finance.api';
 import { getJobContexts } from '@/api/contexts.api';
 import { FieldLabel, GhostButton, SelectInput, TextAreaInput, TextInput } from './settings/_atoms';
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 
 interface InterContextTransferPanelProps {
   open: boolean;
@@ -146,46 +146,31 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/20"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-          />
-
-          <motion.div
-            className="fixed right-0 top-0 bottom-0 z-50 w-[420px] bg-white shadow-xl flex flex-col"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+    <ResponsiveOverlayPanel
+      open={open}
+      onClose={onClose}
+      title="Add Inter-Context Transfer"
+      description="Record a loan between contexts or the repayment that settles it."
+      desktopWidthClassName="sm:max-w-[420px]"
+      bodyClassName="p-0"
+      footer={
+        <div className="flex items-center justify-between gap-3">
+          {error && <p className="flex-1 text-xs text-red-500">{error}</p>}
+          {!error && <div className="flex-1" />}
+          <GhostButton onClick={onClose} disabled={mutation.isPending}>Cancel</GhostButton>
+          <button
+            type="submit"
+            form="inter-context-transfer-form"
+            disabled={mutation.isPending}
+            className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
-            <div className="flex items-center justify-between px-6 py-5 border-b border-stone-100 flex-shrink-0">
-              <div>
-                <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-                  Add Inter-Context Transfer
-                </p>
-                <p className="text-xs text-stone-400 mt-0.5">
-                  Record a loan between contexts or the repayment that settles it.
-                </p>
-              </div>
-              <button
-                onClick={onClose}
-                className="p-1 -mr-1 text-stone-400 hover:text-stone-700 transition-colors"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form id="inter-context-transfer-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+            {mutation.isPending ? 'Saving…' : 'Save transfer'}
+          </button>
+        </div>
+      }
+    >
+      <form id="inter-context-transfer-form" onSubmit={handleSubmit} className="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
               <div>
                 <FieldLabel>Flow</FieldLabel>
                 <SelectInput value={form.transfer_kind} onChange={v => set('transfer_kind', v as InterContextTransferKind)}>
@@ -277,25 +262,7 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
                   placeholder="Loaned Precision Drones 11,600 today"
                 />
               </div>
-            </form>
-
-            <div className="px-6 py-4 border-t border-stone-100 flex-shrink-0 flex items-center justify-between gap-3">
-              {error && <p className="text-xs text-red-500 flex-1">{error}</p>}
-              {!error && <div className="flex-1" />}
-              <GhostButton onClick={onClose} disabled={mutation.isPending}>Cancel</GhostButton>
-              <button
-                type="submit"
-                form="inter-context-transfer-form"
-                disabled={mutation.isPending}
-                className="px-4 py-2 text-sm font-bold text-white bg-[#EA580C] rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
-                style={{ fontFamily: 'Inter, ui-sans-serif' }}
-              >
-                {mutation.isPending ? 'Saving…' : 'Save transfer'}
-              </button>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+      </form>
+    </ResponsiveOverlayPanel>
   );
 }

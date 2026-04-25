@@ -112,13 +112,37 @@ export function Finance() {
       <PageWrapper
         title="Finance"
         subtitle="Runway first. Capture fast. Review calmly."
+        hideSubtitleOnMobile
+        headerClassName="py-3.5 md:py-5"
+        mainClassName="pt-3 md:pt-5"
         action={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="ghost" onClick={() => setSettingsOpen(true)}>
-              Settings
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSettingsOpen(true)}
+              className="px-2 sm:px-3"
+              aria-label="Finance settings"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              <span className="hidden sm:inline">Settings</span>
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTransferPanelOpen(true)}>
-              + Add inter transfer
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setTransferPanelOpen(true)}
+              className="px-2 sm:px-3"
+              aria-label="Add inter-context transfer"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M7 7h10l-3-3" />
+                <path d="M17 17H7l3 3" />
+                <path d="M17 7 7 17" />
+              </svg>
+              <span className="hidden sm:inline">+ Add inter transfer</span>
             </Button>
             <Button size="sm" onClick={() => setPanelOpen(true)}>
               + Add transaction

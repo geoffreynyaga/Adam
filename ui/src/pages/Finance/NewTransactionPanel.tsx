@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
@@ -8,6 +7,7 @@ import { getPeopleList } from '@/api/people.api';
 import type { Envelope, MoodTag } from '@/api/finance.api';
 
 import { FieldLabel, SelectInput, TextInput } from './settings/_atoms';
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 
 interface NewTransactionPanelProps {
   open: boolean;
@@ -83,7 +83,7 @@ function EnvelopePicker({ envelopes, value, onChange }: EnvelopePickerProps) {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search envelopes..."
-        className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+        className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       />
       {value && !open && (
@@ -170,7 +170,7 @@ function ContactPicker({ contacts, value, onChange, filterContextId }: ContactPi
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search contacts..."
-        className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+        className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       />
       {value !== null && !open && (
@@ -311,42 +311,27 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
   const isIn = form.direction === 'in';
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/20"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={handleClose}
-          />
-
-          <motion.div
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-full flex-col bg-white shadow-xl sm:w-[420px] sm:max-w-[420px]"
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+    <ResponsiveOverlayPanel
+      open={open}
+      onClose={handleClose}
+      title="New Transaction"
+      desktopWidthClassName="sm:max-w-[420px]"
+      bodyClassName="p-0"
+      footer={
+        <div className="flex gap-3 pt-1">
+          <button
+            type="submit"
+            form="new-transaction-form"
+            disabled={mutation.isPending}
+            className="flex-1 rounded-lg bg-[#EA580C] py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
-            <div className="flex items-center justify-between flex-shrink-0 px-4 py-5 border-b border-stone-100 sm:px-6">
-              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-                New Transaction
-              </p>
-              <button
-                onClick={handleClose}
-                className="p-1 -mr-1 transition-colors text-stone-400 hover:text-stone-700"
-                aria-label="Close"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="flex-1 px-4 py-5 space-y-5 overflow-y-auto sm:px-6">
+            {mutation.isPending ? 'Saving...' : 'Save transaction'}
+          </button>
+        </div>
+      }
+    >
+      <form id="new-transaction-form" onSubmit={handleSubmit} className="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
               <div className="flex gap-3">
                 <div className="flex-1">
                   <FieldLabel>Direction</FieldLabel>
@@ -539,7 +524,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
                   type="datetime-local"
                   value={form.occurred_at}
                   onChange={e => set('occurred_at', e.target.value)}
-                  className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300"
+                  className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 />
               </div>
@@ -549,21 +534,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
                   {error}
                 </p>
               )}
-
-              <div className="flex gap-3 pt-1 pb-4">
-                <button
-                  type="submit"
-                  disabled={mutation.isPending}
-                  className="flex-1 py-2.5 text-sm font-bold text-white bg-[#EA580C] rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
-                  style={{ fontFamily: 'Inter, ui-sans-serif' }}
-                >
-                  {mutation.isPending ? 'Saving...' : 'Save transaction'}
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+      </form>
+    </ResponsiveOverlayPanel>
   );
 }

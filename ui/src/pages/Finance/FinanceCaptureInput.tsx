@@ -420,7 +420,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
       }`}
     >
       {/* ── Context pills ─────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-1.5 flex-wrap px-4 pt-3 pb-2.5 border-b border-stone-100">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
         {contextPills.map(({ context, label, color }) => (
           <ContextPill
             key={context}
@@ -435,12 +435,12 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
           />
         ))}
         {autoSources.length > 0 && !contextConflict && (
-          <span className="text-[10px] text-stone-400 italic ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <span className="ml-0.5 hidden text-[10px] italic text-stone-400 md:inline" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             set by {autoSources.map(s => s.type === 'person' ? `@${s.label}` : `/${s.label}`).join(', ')}
           </span>
         )}
         {contextConflict && (
-          <span className="text-[10px] text-amber-500 font-medium ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <span className="ml-0.5 text-[10px] font-medium text-amber-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {contextConflict}
           </span>
         )}
@@ -458,10 +458,10 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
             setFocused(false);
             setTimeout(() => setAutocomplete(null), 150);
           }}
-          placeholder="Log a money event. Use @ for people, / for envelope. e.g. paid 2k at supermarket /groceries"
+          placeholder="Log a spend, income, or promise. Use @people or /envelopes."
           rows={2}
-          className="w-full px-4 pt-3 pb-2 text-sm leading-relaxed bg-transparent outline-none resize-none text-stone-800 placeholder-stone-400"
-          style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '72px', maxHeight: '240px' }}
+          className="w-full resize-none bg-transparent px-3 pt-2.5 pb-2 text-[13px] leading-relaxed text-stone-800 outline-none placeholder:text-[12px] placeholder:text-stone-400 md:px-4 md:pt-3 md:pb-2 md:text-sm md:placeholder:text-sm"
+          style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '60px', maxHeight: '220px' }}
         />
 
         <AnimatePresence>
@@ -484,11 +484,8 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.12 }}
-            className="flex items-center justify-between px-4 pt-1 pb-3 overflow-hidden"
+            className="flex items-center justify-end overflow-hidden px-3 pt-1 pb-3 md:px-4"
           >
-            <p className="text-[11px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              One money event per capture.
-            </p>
             <button
               onClick={submit}
               disabled={submitting}
