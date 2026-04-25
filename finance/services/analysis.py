@@ -186,9 +186,10 @@ def gather_daily(user, context, target_date: date) -> dict:
     }
 
 
-def gather_weekly(user, context, week_start: date) -> dict:
-    """Snapshot for a 7-day window Sun..Sat anchored on week_start."""
-    week_end = week_start + timedelta(days=6)
+def gather_weekly(user, context, week_start: date, week_end: date | None = None) -> dict:
+    """Snapshot for the window week_start..week_end (defaults to +6 days for a full week)."""
+    if week_end is None:
+        week_end = week_start + timedelta(days=6)
     period_start_dt, _ = _day_range(week_start)
     _, period_end_dt = _day_range(week_end)
     cycle = _cycle_for_day(user, week_end)

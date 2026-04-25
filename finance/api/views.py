@@ -171,6 +171,9 @@ class CloseCycleView(APIView):
         cycle.closed_at = timezone.now()
         cycle.save(update_fields=['status', 'closed_at'])
 
+        from finance.tasks import _trigger_cycle_close_tasks
+        _trigger_cycle_close_tasks(cycle)
+
         new_cycle = cycle_service.open_cycle(request.user)
         return Response({
             'closed': True,

@@ -27,6 +27,7 @@ from django.utils import timezone
 from core.models import JobContext
 from core.notes import context_prefix, write_note
 from finance.models import (
+    CycleStatus,
     FinanceAnalysis,
     FinanceAnalysisKind,
     FinanceAnalysisStatus,
@@ -318,14 +319,14 @@ def dispatch_daily_analyses():
     max_retries=3,
     default_retry_delay=120,
 )
-def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str):
+def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str, week_end_iso: str | None = None):
     user = User.objects.get(pk=user_id)
     context = JobContext.objects.get(pk=context_id)
     week_start = date.fromisoformat(week_start_iso)
-    week_end = week_start + timedelta(days=6)
+    week_end = date.fromisoformat(week_end_iso) if week_end_iso else week_start + timedelta(days=6)
 
     try:
-        snapshot = gather_weekly(user, context, week_start)
+        snapshot = gather_weekly(user, context, week_start, week_end)
         _run_analysis(
             user=user,
             context=context,
@@ -346,14 +347,26 @@ def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str
 
 @shared_task(name='finance.dispatch_weekly_analyses')
 def dispatch_weekly_analyses():
-    """Beat entry: Sunday 23:50 EAT. Week window is the previous Mon..Sun."""
+    """Beat entry: Sunday 23:50 EAT. Week window is Mon..Sun, clamped to cycle start.
+
+    If the cycle started mid-week (e.g. Wednesday the 25th), the first Sunday
+    analysis covers cycle_start..Sunday instead of Monday..Sunday so that no
+    pre-cycle days bleed into the report.
+    """
     today = date.today()
-    # Sunday is today. Week analysed = Monday of THIS calendar week (today - 6 days).
-    week_start = today - timedelta(days=6)
-    week_end = today
+    calendar_week_start = today - timedelta(days=6)  # Monday
 
     for user in User.objects.filter(is_active=True):
-        contexts = contexts_with_activity_between(user, week_start, week_end)
+        cycle = FinanceCycle.objects.filter(
+            user=user,
+            status=CycleStatus.OPEN,
+            cycle_start_date__lte=today,
+            cycle_end_date__gte=today,
+        ).order_by('-cycle_start_date').first()
+
+        week_start = max(calendar_week_start, cycle.cycle_start_date) if cycle else calendar_week_start
+
+        contexts = contexts_with_activity_between(user, week_start, today)
         for ctx in contexts:
             run_weekly_analysis.delay(user.pk, ctx.pk, week_start.isoformat())
         logger.info('finance: dispatched %d weekly analyses for user=%d', len(contexts), user.pk)
@@ -430,11 +443,15 @@ def _record_failure(user, context, kind: str, period_start: date, period_end: da
 
 # ─── Cycle rollover ─────────────────────────────────────────────────────────
 
+def _trigger_cycle_close_tasks(cycle: FinanceCycle) -> None:
+    """Enqueue all analysis tasks that must run when a cycle closes."""
+    dispatch_monthly_analyses_for_cycle.delay(cycle.pk)
+    dispatch_weekly_analyses_for_cycle.delay(cycle.pk)
+
+
 @shared_task(name='finance.rollover_cycle')
 def rollover_cycle():
     """Beat entry: 00:05 EAT on the 25th. Closes any cycles that ended yesterday and opens the next one."""
-    from datetime import timedelta
-    from finance.models import CycleStatus, FinanceCycle
     from finance.services.cycle import open_cycle
 
     yesterday = date.today() - timedelta(days=1)
@@ -447,8 +464,39 @@ def rollover_cycle():
         cycle.status = CycleStatus.CLOSED
         cycle.closed_at = timezone.now()
         cycle.save(update_fields=['status', 'closed_at'])
+        _trigger_cycle_close_tasks(cycle)
         new_cycle = open_cycle(cycle.user)
         logger.info('finance: rolled over cycle %d -> %d for user=%d', cycle.pk, new_cycle.pk, cycle.user_id)
+
+
+@shared_task(name='finance.dispatch_monthly_analyses_for_cycle')
+def dispatch_monthly_analyses_for_cycle(cycle_id: int):
+    """Trigger monthly analysis for a specific closed cycle (manual or auto close)."""
+    cycle = FinanceCycle.objects.select_related('user').get(pk=cycle_id)
+    contexts = contexts_with_activity_between(cycle.user, cycle.cycle_start_date, cycle.cycle_end_date)
+    for ctx in contexts:
+        run_monthly_analysis.delay(cycle.user_id, ctx.pk, cycle.pk)
+    logger.info('finance: dispatched %d monthly analyses for cycle=%d', len(contexts), cycle_id)
+
+
+@shared_task(name='finance.dispatch_weekly_analyses_for_cycle')
+def dispatch_weekly_analyses_for_cycle(cycle_id: int):
+    """Run weekly analysis for the last partial week of the closing cycle.
+
+    Window: from the most recent Monday within the cycle (or cycle_start if
+    the cycle was less than a week old) to cycle_end_date.
+    """
+    cycle = FinanceCycle.objects.select_related('user').get(pk=cycle_id)
+    cycle_end = cycle.cycle_end_date
+
+    days_since_monday = cycle_end.weekday()  # 0=Mon, 6=Sun
+    last_monday = cycle_end - timedelta(days=days_since_monday)
+    week_start = max(last_monday, cycle.cycle_start_date)
+
+    contexts = contexts_with_activity_between(cycle.user, week_start, cycle_end)
+    for ctx in contexts:
+        run_weekly_analysis.delay(cycle.user_id, ctx.pk, week_start.isoformat(), cycle_end.isoformat())
+    logger.info('finance: dispatched %d end-of-cycle weekly analyses for cycle=%d', len(contexts), cycle_id)
 
 
 # ─── Manual retry (called from the retry API view) ──────────────────────────
