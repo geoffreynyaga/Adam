@@ -13,7 +13,6 @@ import { cn, daysFromNow, formatDate, formatMinutes } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 
-import { Button } from '@/components/ui/Button';
 import { CountdownTimer } from '@/components/ui/CountdownTimer';
 
 type DeadlineTone = 'overdue' | 'today' | 'tomorrow' | 'normal';
@@ -155,7 +154,7 @@ function FilterRadioGroup<T extends string>({
   onChange,
 }: {
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; mobileLabel?: string }[];
   onChange: (value: T) => void;
 }) {
   return (
@@ -178,7 +177,8 @@ function FilterRadioGroup<T extends string>({
               active ? 'bg-[#111827] text-white' : 'text-stone-600 hover:bg-stone-100'
             )}
           >
-            {option.label}
+            <span className="md:hidden">{option.mobileLabel ?? option.label}</span>
+            <span className="hidden md:inline">{option.label}</span>
           </button>
         );
       })}
@@ -334,31 +334,52 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
 
   return (
     <div className="overflow-hidden rounded-[22px] border border-stone-200 bg-white shadow-sm">
-      <div className="px-4 py-4 border-b border-stone-200 bg-stone-50/80 md:px-5">
+      <div className="border-b border-stone-200 bg-stone-50/80 px-4 py-4 md:px-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
               Mission Board
             </p>
-            <p className="mt-1 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-stone-500 hidden md:block">
               Filter directly in the board and open any row for the full editor.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 md:hidden">
             <input
               type="search"
               value={globalFilter}
               onChange={e => setGlobalFilter(e.target.value)}
-              placeholder="Search tasks, projects, AI notes, or @handles"
-              className="min-h-[40px] w-full rounded-xl border border-stone-200 bg-white px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200 sm:w-[320px]"
+              placeholder="Search tasks"
+              className="min-h-[40px] flex-1 rounded-xl border border-stone-200 bg-white px-3 text-[13px] text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200"
+            />
+            <select
+              value={contextFilterValue}
+              onChange={e => table.getColumn('jobContext')?.setFilterValue(e.target.value === 'all' ? undefined : e.target.value)}
+              className="min-h-[40px] w-[118px] rounded-xl border border-stone-200 bg-white px-3 text-[13px] font-medium text-stone-700 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200"
+            >
+              <option value="all">All</option>
+              {jobContexts.map(context => (
+                <option key={context.slug} value={context.slug}>
+                  {context.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="hidden flex-col gap-2.5 md:flex md:flex-row md:flex-wrap md:items-center">
+            <input
+              type="search"
+              value={globalFilter}
+              onChange={e => setGlobalFilter(e.target.value)}
+              placeholder="Search tasks, @people, or /projects"
+              className="min-h-[40px] w-full rounded-xl border border-stone-200 bg-white px-3 text-[13px] text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200 md:w-[320px] md:text-sm"
             />
             {contextsLoading ? (
-              <div className="h-11 w-[280px] animate-pulse rounded-xl bg-stone-100" />
+              <div className="h-11 w-full animate-pulse rounded-xl bg-stone-100 md:w-[280px]" />
             ) : (
               <FilterRadioGroup
                 value={contextFilterValue}
                 options={[
-                  { value: 'all', label: 'All contexts' },
+                  { value: 'all', label: 'All contexts', mobileLabel: 'All' },
                   ...jobContexts.map(context => ({ value: context.slug, label: context.name })),
                 ]}
                 onChange={value => table.getColumn('jobContext')?.setFilterValue(value === 'all' ? undefined : value)}
@@ -367,7 +388,7 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
             <select
               value={deadlineFilterValue}
               onChange={e => table.getColumn('deadline')?.setFilterValue(e.target.value === 'all' ? undefined : e.target.value)}
-              className="min-h-[40px] rounded-xl border border-stone-200 bg-white px-3 text-sm text-stone-700 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200"
+              className="hidden min-h-[40px] rounded-xl border border-stone-200 bg-white px-3 text-sm text-stone-700 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-200 md:block"
             >
               {dueFilterOptions.map(option => (
                 <option key={option.value} value={option.value}>
@@ -375,24 +396,72 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
                 </option>
               ))}
             </select>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setGlobalFilter('');
-                table.resetColumnFilters();
-                setColumnFilters([]);
-              }}
-              className="min-h-[40px] rounded-xl border border-stone-200 px-3 text-xs text-stone-600"
-            >
-              Reset
-            </Button>
           </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="divide-y divide-stone-100 md:hidden">
+        {rows.length === 0 ? (
+          <div className="px-4 py-8 text-center">
+            <p className="text-sm font-medium text-stone-700">No tasks match these filters.</p>
+            <p className="mt-1 text-xs text-stone-400">Try another context or clear the search.</p>
+          </div>
+        ) : (
+          rows.map(row => {
+            const task = row.original;
+            const toneKey = getDeadlineTone(task);
+            const tone = toneClasses[toneKey];
+            const deadlineLabel = getDeadlineLabel(task);
+            const contextName = jobContexts.find(context => context.slug === task.jobContext)?.name ?? task.jobContext;
+
+            return (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => onTaskClick(task)}
+                className={cn('block w-full appearance-none border-0 bg-transparent px-4 py-3.5 text-left outline-none transition-colors active:bg-stone-50', tone.row)}
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={cn('font-jakarta text-sm font-semibold leading-snug', tone.title)}>{task.title}</p>
+                    </div>
+                    <span className={cn('inline-flex shrink-0 rounded-full border px-2 py-1 text-[11px] font-semibold', tone.badge)}>
+                      {toneKey === 'overdue' ? 'Stale' : deadlineLabel}
+                    </span>
+                  </div>
+
+                  {(task.project || (task.collaborators?.length ?? 0) > 0) && (
+                    <div className="flex items-center justify-between gap-3 text-[11px] text-stone-400">
+                      <p className="min-w-0 truncate">{task.project?.title ?? ''}</p>
+                      {(task.collaborators?.length ?? 0) > 0 && (
+                        <p className="max-w-[42%] truncate text-right">
+                          {(task.collaborators ?? []).map(c => `@${c.handle}`).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                    <ContextBadge value={contextName} />
+                    <span>{formatMinutes(task.estimatedMinutes)}</span>
+                    <span className="inline-flex rounded-full border border-stone-200 bg-white px-2 py-1 font-semibold text-stone-600">
+                      P{task.priority}
+                    </span>
+                    {task.status === 'snoozed' && (
+                      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-1 font-semibold text-amber-700">
+                        Snoozed
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            );
+          })
+        )}
+      </div>
+
+      <div className="hidden overflow-x-auto md:block">
         <table className="min-w-[940px] w-full border-separate border-spacing-0">
           <thead>
             {table.getHeaderGroups().map(headerGroup => (

@@ -225,6 +225,9 @@ export function Tasks() {
     <PageWrapper
       title="Tasks"
       subtitle={`${visibleTaskCount} visible of ${apiTasks.length} task${apiTasks.length !== 1 ? 's' : ''}`}
+      hideSubtitleOnMobile
+      headerClassName="py-3.5 md:py-5"
+      mainClassName="pt-3 md:pt-5"
       action={<Button size="sm" onClick={() => setNewTaskOpen(true)}>+ New task</Button>}
     >
       <div className="space-y-4">

@@ -35,8 +35,6 @@ interface CommandOption {
   contextSlug?: string | null; // inherited job context, if any
 }
 
-const TYPE_PILLS = ['Reminder', 'Follow-up', 'Meeting note', 'Idea'];
-
 const PROJECT_COLOR = '#EA580C';
 
 function projectToCommand(p: ApiProject): CommandOption {
@@ -189,22 +187,6 @@ function ContextPill({
   );
 }
 
-function TypePill({ label, selected, onClick }: { label: string; selected: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-all ${
-        selected
-          ? 'bg-orange-50 border border-orange-200 text-[#EA580C]'
-          : 'bg-stone-100 text-stone-400 hover:bg-stone-200'
-      }`}
-      style={{ fontFamily: 'Inter, ui-sans-serif' }}
-    >
-      {label}
-    </button>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 
 interface CaptureInputProps {
@@ -219,8 +201,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   const [manualContext, setManualContext] = useState<JobContext | null>(null);
   const [autoSources, setAutoSources] = useState<AutoSource[]>([]);
   const [contextConflict, setContextConflict] = useState<string | null>(null); // conflict warning message
-  const [typeHints, setTypeHints] = useState<Set<string>>(new Set());
-
   // Derived: last auto source wins; fall back to manual pill selection
   const effectiveContext: JobContext | null = autoSources.length > 0
     ? autoSources[autoSources.length - 1].jobContext
@@ -438,7 +418,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
         raw: trimmed,
         meta: {
           contextHint: effectiveContext ?? undefined,
-          typeHints: Array.from(typeHints),
+          typeHints: [],
           mentions: extractMentionHandles(trimmed),
         },
       });
@@ -447,7 +427,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       setManualContext(null);
       setAutoSources([]);
       setContextConflict(null);
-      setTypeHints(new Set());
       setAutocomplete(null);
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
     } catch {
@@ -464,7 +443,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       }`}
     >
       {/* ── Quick context pills ─────────────────────────────────────────── */}
-      <div className="flex items-center gap-1.5 flex-wrap px-4 pt-3 pb-2.5 border-b border-stone-100">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
         {contextPills.map(({ context, label, color }) => (
           <ContextPill
             key={context}
@@ -479,30 +458,15 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
           />
         ))}
         {autoSources.length > 0 && !contextConflict && (
-          <span className="text-[10px] text-stone-400 italic ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <span className="ml-0.5 hidden text-[10px] italic text-stone-400 md:inline" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             set by {autoSources.map(s => s.type === 'person' ? `@${s.label}` : `/${s.label}`).join(', ')}
           </span>
         )}
         {contextConflict && (
-          <span className="text-[10px] text-amber-500 font-medium ml-0.5" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <span className="ml-0.5 text-[10px] font-medium text-amber-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             ⚠ {contextConflict}
           </span>
         )}
-        <div className="w-px h-3 bg-stone-200 mx-0.5" />
-        {TYPE_PILLS.map(label => (
-          <TypePill
-            key={label}
-            label={label}
-            selected={typeHints.has(label)}
-            onClick={() =>
-              setTypeHints(prev => {
-                const next = new Set(prev);
-                if (next.has(label)) next.delete(label); else next.add(label);
-                return next;
-              })
-            }
-          />
-        ))}
       </div>
 
       {/* ── Textarea + autocomplete ──────────────────────────────────────── */}
@@ -518,10 +482,10 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             // Delay so onMouseDown on dropdown items fires first
             setTimeout(() => setAutocomplete(null), 150);
           }}
-          placeholder="Dump anything here — tasks, notes, reminders. Use @ for people, / for projects."
+          placeholder="Capture something. Use @people or /projects."
           rows={2}
-          className="w-full px-4 pt-3 pb-2 text-sm leading-relaxed bg-transparent outline-none resize-none text-stone-800 placeholder-stone-400"
-          style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '72px', maxHeight: '240px' }}
+          className="w-full resize-none bg-transparent px-3 pt-2.5 pb-2 text-[13px] leading-relaxed text-stone-800 outline-none placeholder:text-[12px] placeholder:text-stone-400 md:px-4 md:pt-3 md:pb-2 md:text-sm md:placeholder:text-sm"
+          style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '60px', maxHeight: '220px' }}
         />
 
         <AnimatePresence>
@@ -544,7 +508,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.12 }}
-            className="flex items-center justify-between px-4 pt-1 pb-3 overflow-hidden"
+            className="flex items-center justify-between overflow-hidden px-3 pt-1 pb-3 md:px-4"
           >
 
             <button
