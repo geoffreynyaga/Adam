@@ -46,9 +46,10 @@ interface NewPersonPanelProps {
 export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
   const queryClient = useQueryClient();
 
-  const [fullName, setFullName]     = useState('');
+  const [fullName, setFullName]       = useState('');
+  const [description, setDescription] = useState('');
   const [contextSlug, setContextSlug] = useState('');
-  const [error, setError]           = useState('');
+  const [error, setError]             = useState('');
 
   const { data: jobContextOptions = [], isLoading: contextsLoading } = useQuery<JobContextSetting[]>({
     queryKey: ['job-contexts'],
@@ -78,6 +79,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
     onClose();
     setTimeout(() => {
       setFullName('');
+      setDescription('');
       setContextSlug(jobContextOptions[0]?.slug ?? '');
       setError('');
     }, 300);
@@ -89,6 +91,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
     setError('');
     mutation.mutate({
       full_name: fullName.trim(),
+      description: description.trim() || undefined,
       context_slug: contextSlug || null,
     });
   }
@@ -138,6 +141,22 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
                   placeholder="e.g. Jane Smith"
                   autoFocus
                 />
+              </div>
+
+              {/* Description */}
+              <div>
+                <FieldLabel>Description (optional)</FieldLabel>
+                <textarea
+                  value={description}
+                  onChange={e => setDescription(e.target.value)}
+                  placeholder="Who is this person? e.g. cousin, lends money regularly, works at KCB"
+                  rows={3}
+                  className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 resize-none"
+                  style={{ fontFamily: 'Inter, ui-sans-serif' }}
+                />
+                <p className="mt-1 text-[10px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+                  Passed to the AI when this person is @mentioned in a capture.
+                </p>
               </div>
 
               {/* Context */}

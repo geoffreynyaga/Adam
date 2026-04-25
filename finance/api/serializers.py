@@ -382,7 +382,7 @@ class StatementImportSerializer(serializers.ModelSerializer):
 class FinanceSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancePinConfig
-        fields = ['default_context']
+        fields = ['default_context', 'default_payment_method']
 
 
 class FinanceAnalysisSerializer(serializers.ModelSerializer):

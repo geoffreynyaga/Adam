@@ -55,6 +55,16 @@ class Contact(models.Model):
         unique=True,
         help_text='GitHub username, Mattermost handle, etc.',
     )
+    description = models.TextField(
+        blank=True,
+        default='',
+        help_text='Who this person is: relationship, context, anything useful for the AI to know (e.g. "cousin, I lend money regularly, informal").',
+    )
+    aliases = models.TextField(
+        blank=True,
+        default='',
+        help_text='Other names, nicknames, or handles this person goes by. Space or comma separated, e.g. "gnyaga geoffreynyaga mama". Used for @mention lookup and passed to Claude.',
+    )
     context = models.ForeignKey(
         JobContext,
         on_delete=models.SET_NULL,
@@ -74,7 +84,7 @@ class Contact(models.Model):
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
+        on_delete=models.CASCADE,
         null=True,
         blank=True,
         related_name='created_contacts',
@@ -89,9 +99,14 @@ class Contact(models.Model):
             models.Index(fields=['is_active']),
         ]
 
+    def parsed_aliases(self) -> list[str]:
+        """Split aliases text on commas and whitespace, return lowercase tokens."""
+        import re
+        return [t.lower() for t in re.split(r'[\s,]+', self.aliases) if t]
+
     def save(self, *args, **kwargs) -> None:
         if not self.handle:
-            self.handle = slugify(self.full_name).replace('-', '')[:10] or None
+            self.handle = slugify(self.full_name)[:20] or None
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

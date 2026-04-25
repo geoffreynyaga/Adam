@@ -55,7 +55,7 @@ interface CardData {
   title: string;
   color: string;
   daysOverdue: number;
-  collaborators: { id: number; handle: string }[];
+  collaborators: { id: string; handle: string }[];
 }
 
 const PRIORITY_COLORS: Record<number, string> = {

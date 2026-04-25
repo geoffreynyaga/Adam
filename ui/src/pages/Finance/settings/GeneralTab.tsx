@@ -9,10 +9,21 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  mpesa: 'M-Pesa',
+  card: 'Card',
+  credit_card: 'Credit card',
+  cash: 'Cash',
+  bank_transfer: 'Bank transfer',
+  unknown: 'Unknown',
+};
+
 export function GeneralTab() {
   const qc = useQueryClient();
   const [defaultContext, setDefaultContext] = useState<number | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [defaultPaymentMethod, setDefaultPaymentMethod] = useState('');
+  const [savedContext, setSavedContext] = useState(false);
+  const [savedPayment, setSavedPayment] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
 
   const { data: settings } = useQuery({
@@ -33,16 +44,27 @@ export function GeneralTab() {
   useEffect(() => {
     if (settings !== undefined) {
       setDefaultContext(settings.default_context);
+      setDefaultPaymentMethod(settings.default_payment_method ?? '');
     }
-  }, [settings?.default_context]);
+  }, [settings?.default_context, settings?.default_payment_method]);
 
-  const saveSettings = useMutation({
+  const saveContext = useMutation({
     mutationFn: (contextId: number | null) =>
       financeApi.updateSettings({ default_context: contextId }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['finance', 'settings'] });
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      setSavedContext(true);
+      setTimeout(() => setSavedContext(false), 2000);
+    },
+  });
+
+  const savePaymentMethod = useMutation({
+    mutationFn: (method: string) =>
+      financeApi.updateSettings({ default_payment_method: method }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['finance', 'settings'] });
+      setSavedPayment(true);
+      setTimeout(() => setSavedPayment(false), 2000);
     },
   });
 
@@ -79,12 +101,40 @@ export function GeneralTab() {
           </select>
           <button
             type="button"
-            onClick={() => saveSettings.mutate(defaultContext)}
-            disabled={saveSettings.isPending}
+            onClick={() => saveContext.mutate(defaultContext)}
+            disabled={saveContext.isPending}
             className="shrink-0 rounded-lg bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
-            {saveSettings.isPending ? 'Saving...' : saved ? 'Saved' : 'Save'}
+            {saveContext.isPending ? 'Saving...' : savedContext ? 'Saved' : 'Save'}
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <FieldLabel hint="Pre-selected in the capture preview sheet and the manual transaction form. Adam may override this if the note signals a different method.">
+          Default payment method
+        </FieldLabel>
+        <div className="flex items-center gap-2 mt-1">
+          <select
+            value={defaultPaymentMethod}
+            onChange={e => setDefaultPaymentMethod(e.target.value)}
+            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
+          >
+            <option value="">No preference</option>
+            {Object.entries(PAYMENT_METHOD_LABELS).map(([v, l]) => (
+              <option key={v} value={v}>{l}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => savePaymentMethod.mutate(defaultPaymentMethod)}
+            disabled={savePaymentMethod.isPending}
+            className="shrink-0 rounded-lg bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
+          >
+            {savePaymentMethod.isPending ? 'Saving...' : savedPayment ? 'Saved' : 'Save'}
           </button>
         </div>
       </div>

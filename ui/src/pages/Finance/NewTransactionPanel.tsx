@@ -35,7 +35,7 @@ const BASE_FORM = {
   status: 'paid' as Status,
   amount_kes: '',
   occurred_at: new Date().toISOString().slice(0, 16),
-  payment_method: 'mpesa',
+  payment_method: 'unknown',
   counterparty: '',
   counterparty_contact: null as number | null,
   note: '',
@@ -250,12 +250,15 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
     enabled: open,
   });
 
-  // Seed context from settings default once loaded, only if the user hasn't already changed it.
+  // Seed context and payment method from settings once loaded, only if unchanged.
   useEffect(() => {
-    if (settings?.default_context !== undefined) {
-      setForm(f => f.context === null ? { ...f, context: settings.default_context } : f);
-    }
-  }, [settings?.default_context]);
+    if (settings === undefined) return;
+    setForm(f => ({
+      ...f,
+      context: f.context === null && settings.default_context != null ? settings.default_context : f.context,
+      payment_method: f.payment_method === 'unknown' && settings.default_payment_method ? settings.default_payment_method : f.payment_method,
+    }));
+  }, [settings?.default_context, settings?.default_payment_method]);
 
   const set = <K extends keyof FormState>(field: K, value: FormState[K]) =>
     setForm(f => ({ ...f, [field]: value }));
@@ -272,7 +275,11 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
   function handleClose() {
     onClose();
     setTimeout(() => {
-      setForm({ ...BASE_FORM, context: settings?.default_context ?? null });
+      setForm({
+        ...BASE_FORM,
+        context: settings?.default_context ?? null,
+        payment_method: settings?.default_payment_method || 'unknown',
+      });
       setError('');
     }, 300);
   }

@@ -7,7 +7,7 @@ export interface CaptureTaskPreview {
   priority: 1 | 2 | 3 | 4 | 5;
   deadline?: string | null;
   estimated_minutes: number;
-  collaborator_ids: number[];
+  collaborator_ids: string[];
   project_id: number | null;
   source: string;
   ai_description?: string | null;

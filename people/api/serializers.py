@@ -26,6 +26,8 @@ class ContactSerializer(serializers.ModelSerializer):
             'id',
             'full_name',
             'handle',
+            'description',
+            'aliases',
             'context',
             'context_slug',
             'relationship_strength',

@@ -22,6 +22,18 @@ class ContactListCreateView(generics.ListCreateAPIView):
         serializer.save(created_by=self.request.user)
 
 
+class ContactRetrieveUpdateView(generics.RetrieveUpdateAPIView):
+    serializer_class = ContactSerializer
+    permission_classes = [IsAuthenticated]
+    http_method_names = ['get', 'patch']
+
+    def get_queryset(self):
+        return Contact.objects.filter(created_by=self.request.user).select_related('context')
+
+    def perform_update(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
 class FollowUpListView(generics.ListAPIView):
     """Interactions that require a follow-up, ordered by follow_up_at (overdue first)."""
     serializer_class = FollowUpInteractionSerializer

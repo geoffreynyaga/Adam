@@ -17,7 +17,7 @@ interface ApiTask {
   completed_at: string | null;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
-  collaborators: { id: number; handle: string }[];
+  collaborators: { id: string; handle: string }[];
 }
 
 function adaptTask(api: ApiTask): Task {
@@ -65,7 +65,7 @@ export interface CreateTaskPayload {
   context_slug: string;
   priority: number;
   project_id?: number | null;
-  collaborator_ids?: number[];
+  collaborator_ids?: string[];
   deadline?: string | null;
   estimated_minutes?: number;
 }
@@ -78,7 +78,7 @@ export async function createTask(payload: CreateTaskPayload): Promise<Task> {
 export interface UpdateTaskPayload {
   title?: string;
   status?: TaskStatus;
-  collaborator_ids?: number[];
+  collaborator_ids?: string[];
 }
 
 export async function updateTask(id: string | number, payload: UpdateTaskPayload): Promise<Task> {

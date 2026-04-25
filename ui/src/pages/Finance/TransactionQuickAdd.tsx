@@ -1,45 +1,61 @@
 import { useState } from 'react';
-import { financeApi } from '@/api/finance.api';
+import { useQueryClient } from '@tanstack/react-query';
+import { financeApi, type CapturePreview, type ConfirmPayload } from '@/api/finance.api';
 import { FinanceCaptureInput, type FinanceCapturePayload } from './FinanceCaptureInput';
+import { FinanceCapturePreviewSheet } from './FinanceCapturePreviewSheet';
 
 interface TransactionQuickAddProps {
   cycleId: number;
   onCreated: () => void;
 }
+
 export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddProps) {
-  const [processing, setProcessing] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
+  const qc = useQueryClient();
+  const [previewing, setPreviewing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [preview, setPreview] = useState<CapturePreview | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleCapture = async ({ raw, meta }: FinanceCapturePayload) => {
-    setProcessing(true);
-    setFeedback(null);
+    setPreviewing(true);
+    setError(null);
     try {
-      const result = await financeApi.captureTransaction(raw, meta.contextHint ?? '', cycleId);
-
-      onCreated();
-      if (result.capture_type === 'prespent' && result.prespent) {
-        setFeedback({
-          tone: 'success',
-          message: `Saved ${Number(result.prespent.amount_kes).toLocaleString()} KES as a promise${result.prespent.promised_to_label ? ` for ${result.prespent.promised_to_label}` : ''}.`,
-        });
-      } else if (result.transaction) {
-        setFeedback({
-          tone: 'success',
-          message: `Logged ${Number(result.transaction.amount_kes).toLocaleString()} KES${result.transaction.counterparty ? ` for ${result.transaction.counterparty}` : ''}.`,
-        });
-      } else {
-        setFeedback({
-          tone: 'success',
-          message: 'Saved the finance capture.',
-        });
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Could not log that transaction.';
-      setFeedback({ tone: 'error', message });
-      throw error;
+      const result = await financeApi.previewCapture(raw, meta.contextHint ?? '', cycleId);
+      setPreview(result);
+      setSheetOpen(true);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not parse that capture.';
+      setError(msg);
+      throw e;
     } finally {
-      setProcessing(false);
+      setPreviewing(false);
     }
+  };
+
+  const handleConfirm = async (payload: ConfirmPayload) => {
+    setConfirming(true);
+    setError(null);
+    try {
+      await financeApi.confirmCapture(payload);
+      setSheetOpen(false);
+      setPreview(null);
+      onCreated();
+      qc.invalidateQueries({ queryKey: ['finance', 'transactions'] });
+      qc.invalidateQueries({ queryKey: ['finance', 'cycle'] });
+      qc.invalidateQueries({ queryKey: ['finance', 'runway'] });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not save that capture.';
+      setError(msg);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const handleClose = () => {
+    if (confirming) return;
+    setSheetOpen(false);
+    setPreview(null);
   };
 
   return (
@@ -51,12 +67,24 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
 
       <FinanceCaptureInput onCapture={handleCapture} />
 
-      {processing && <p className="text-xs text-stone-500">Saving finance capture…</p>}
-      {feedback && (
-        <p className={`text-sm ${feedback.tone === 'error' ? 'text-red-600' : 'text-[#EA580C]'}`}>
-          {feedback.message}
+      {previewing && (
+        <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          Reading your capture...
         </p>
       )}
+      {error && (
+        <p className="text-sm text-red-600" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          {error}
+        </p>
+      )}
+
+      <FinanceCapturePreviewSheet
+        preview={preview}
+        open={sheetOpen}
+        onClose={handleClose}
+        onConfirm={handleConfirm}
+        confirming={confirming}
+      />
     </section>
   );
 }

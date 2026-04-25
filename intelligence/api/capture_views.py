@@ -18,9 +18,8 @@ from datetime import date
 
 import anthropic
 from decouple import config
+from django.db.models import Q
 from drf_spectacular.utils import extend_schema
-
-logger = logging.getLogger(__name__)
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -31,6 +30,8 @@ from intelligence.tools import ALL_TOOLS
 from people.models import Contact
 from tasks.api.serializers import TaskCreateSerializer, TaskListSerializer
 from tasks.models import Project, Task
+
+logger = logging.getLogger(__name__)
 
 
 # ─── Mock message helper ──────────────────────────────────────────────────────
@@ -85,9 +86,83 @@ def _truncate(text: str, max_length: int) -> str:
     if not text or len(text) <= max_length:
         return text
     truncated = text[:max_length]
-    # Step back to the last space so we don't cut mid-word
     last_space = truncated.rfind(' ')
     return truncated[:last_space].rstrip() if last_space > 0 else truncated
+
+
+def _contact_hint_line(contact) -> str:
+    line = f'handle: {contact.handle or "none"} | name: {contact.full_name}'
+    if contact.aliases:
+        line += f' | aliases: {contact.aliases}'
+    if contact.description:
+        line += f' | desc: {contact.description.strip()}'
+    if contact.context:
+        line += f' | context: {contact.context.slug}'
+    return line
+
+
+def _extract_task_contact_hints(user, raw: str) -> str:
+    """
+    Build contact hints for Claude task capture.
+    @mentions found: inject only those contacts.
+    No @mentions: inject the full active roster so Claude can infer collaborators.
+    """
+    base_qs = Contact.objects.filter(
+        Q(created_by=user) | Q(created_by__isnull=True),
+        is_active=True,
+    ).select_related('context').order_by('full_name')
+
+    mentioned_handles = re.findall(r'@(\w+)', raw)
+    if mentioned_handles:
+        lines = []
+        for handle in mentioned_handles:
+            contact = base_qs.filter(handle__iexact=handle).first()
+            if not contact:
+                for c in base_qs.exclude(aliases=''):
+                    if handle.lower() in c.parsed_aliases():
+                        contact = c
+                        break
+            if contact:
+                lines.append(_contact_hint_line(contact))
+        if not lines:
+            return ''
+        header = '[People mentioned — use their exact handle in the collaborators array if >=95% confident of match. Match on name, handle, alias, or desc:]'
+        return header + '\n' + '\n'.join(lines)
+
+    contacts = list(base_qs)
+    if not contacts:
+        return ''
+    header = '[Known contacts — include their @handle in collaborators when the capture references them. Match on name, handle, alias, OR desc field:]'
+    return header + '\n' + '\n'.join(_contact_hint_line(c) for c in contacts)
+
+
+def _resolve_collaborator(user, token: str):
+    """
+    Resolve a single collaborator token (@handle or name) to a Contact.
+    Priority: handle match -> full name match -> alias match.
+    """
+    base_qs = Contact.objects.filter(
+        Q(created_by=user) | Q(created_by__isnull=True),
+        is_active=True,
+    )
+    handle = token.lstrip('@').strip()
+    if not handle:
+        return None
+
+    contact = base_qs.filter(handle__iexact=handle).first()
+    if contact:
+        return contact
+
+    contact = base_qs.filter(full_name__iexact=handle).first()
+    if contact:
+        return contact
+
+    needle = handle.lower()
+    for c in base_qs.exclude(aliases=''):
+        if needle in c.parsed_aliases():
+            return c
+
+    return None
 
 
 # ─── ProcessCaptureView ───────────────────────────────────────────────────────
@@ -157,23 +232,16 @@ class ProcessCaptureView(APIView):
                     dl = f', due {str(t["deadline"])[:10]}' if t['deadline'] else ''
                     context_lines.append(f'    - {t["title"]} (priority {t["priority"]}{dl})')
 
-        known_contacts = list(
-            Contact.objects.filter(created_by=request.user)
-            .values('full_name', 'handle')
-            .order_by('full_name')
-        )
-        if known_contacts:
-            context_lines.append('Known contacts (full name → @handle):')
-            for c in known_contacts:
-                if c['handle']:
-                    context_lines.append(f'  - {c["full_name"]} → @{c["handle"]}')
-
         context_text = '\n'.join(context_lines)
+
+        contact_hints = _extract_task_contact_hints(request.user, raw)
+        raw_for_claude = f'{raw}\n\n{contact_hints}' if contact_hints else raw
+        logger.debug('capture.process: contact_hints=%r', contact_hints)
 
         # ── 3. Call Claude ─────────────────────────────────────────────────
         if config('IS_CLAUDE_TESTING', default=False, cast=bool):
             message = MockMessage({
-                'title': f'Captured: {raw[:50]}',
+                'title': f'Captured: {raw_for_claude[:50]}',
                 'job_context': job_context,
                 'priority': 3,
                 'deadline': None,
@@ -196,23 +264,18 @@ class ProcessCaptureView(APIView):
                     model='claude-sonnet-4-6',
                     max_tokens=4096,
                     system=[
-                        # Stable block: skill file + project notes. Cache boundary sits here.
-                        # Repeated captures in the same project reuse the cache, saving ~80%
-                        # on input tokens for the system prompt portion.
                         {
                             'type': 'text',
                             'text': stable_context,
                             'cache_control': {'type': 'ephemeral'},
                         },
-                        # Dynamic block: today's date, job context, contacts, open tasks.
-                        # Changes per request so it stays outside the cache boundary.
                         {
                             'type': 'text',
                             'text': context_text,
                         },
                     ],
                     tools=ALL_TOOLS,  # type: ignore[arg-type]
-                    messages=[{'role': 'user', 'content': raw}],
+                    messages=[{'role': 'user', 'content': raw_for_claude}],
                 )
             except anthropic.AuthenticationError as e:
                 logger.error('capture.process: AuthenticationError %s', e)
@@ -357,16 +420,13 @@ class ProcessCaptureView(APIView):
 
             for raw_handle in collaborator_tokens:
                 token = str(raw_handle).strip()
-                normalized = token.lstrip('@')
-                contact = Contact.objects.filter(
-                    handle__iexact=normalized, created_by=request.user
-                ).first()
+                contact = _resolve_collaborator(request.user, token)
                 if contact:
                     collaborator_ids.append(contact.pk)
-                    logger.info('capture.process: resolved handle @%s → contact pk=%d', normalized, contact.pk)
+                    logger.info('capture.process: resolved %s → contact pk=%s', token, contact.pk)
                 else:
                     unresolved_handles.append(token)
-                    logger.warning('capture.process: unresolved handle %s', token)
+                    logger.warning('capture.process: unresolved collaborator %s', token)
 
             collaborator_ids = list(dict.fromkeys(collaborator_ids))
 

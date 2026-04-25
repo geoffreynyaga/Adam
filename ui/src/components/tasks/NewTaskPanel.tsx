@@ -14,7 +14,7 @@ import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 type JobContext = string;
 
 interface ApiContact {
-  id: number;
+  id: string;
   full_name: string;
   handle: string | null;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
@@ -93,7 +93,7 @@ function CollaboratorOption({
 }: {
   contact: ApiContact;
   selected: boolean;
-  onToggle: (id: number) => void;
+  onToggle: (id: string) => void;
 }) {
   return (
     <button
@@ -140,7 +140,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
   const [estMinutes, setEstMinutes]     = useState('15');
   const [collaboratorQuery, setCollaboratorQuery] = useState('');
   const [collaboratorPickerOpen, setCollaboratorPickerOpen] = useState(false);
-  const [collaboratorIds, setCollaboratorIds] = useState<number[]>([]);
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
   const [error, setError]               = useState('');
   const collaboratorPickerRef = useRef<HTMLDivElement>(null);
 
@@ -248,7 +248,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
     setCollaboratorIds([]);
   }
 
-  function toggleCollaborator(id: number) {
+  function toggleCollaborator(id: string) {
     setCollaboratorIds(prev =>
       prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
     );

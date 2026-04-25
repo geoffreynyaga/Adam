@@ -63,11 +63,9 @@ export function ResponsiveOverlayPanel({
         <DrawerContent>
           <DrawerHeader className="px-4 pb-4">
             <DrawerTitle style={{ fontFamily: 'Syne, ui-sans-serif' }}>{title}</DrawerTitle>
-            {description && (
-              <DrawerDescription style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-                {description}
-              </DrawerDescription>
-            )}
+            <DrawerDescription className={description ? undefined : 'sr-only'} style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              {description ?? title}
+            </DrawerDescription>
           </DrawerHeader>
           <div className={cn('flex-1 overflow-y-auto px-4 pb-4', bodyClassName)}>{children}</div>
           {footer && <DrawerFooter>{footer}</DrawerFooter>}
@@ -83,11 +81,9 @@ export function ResponsiveOverlayPanel({
           <div className="flex items-start justify-between border-b border-stone-100 px-6 py-5">
             <SheetHeader>
               <SheetTitle style={{ fontFamily: 'Syne, ui-sans-serif' }}>{title}</SheetTitle>
-              {description && (
-                <SheetDescription style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-                  {description}
-                </SheetDescription>
-              )}
+              <SheetDescription className={description ? undefined : 'sr-only'} style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+                {description ?? title}
+              </SheetDescription>
             </SheetHeader>
             <button
               onClick={onClose}

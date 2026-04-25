@@ -1,10 +1,10 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import type { Task, TaskStatus } from '@/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import ReactMarkdown from 'react-markdown';
 import { WikiLinkAnchor, applyWikilinks } from '@/components/WikiLink';
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
 import remarkGfm from 'remark-gfm';
@@ -24,7 +24,7 @@ function FieldLabel({ children }: { children: string }) {
 }
 
 interface ApiContact {
-  id: number;
+  id: string;
   full_name: string;
   handle: string | null;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
@@ -34,8 +34,8 @@ interface ApiContact {
 
 interface CollaboratorPickerProps {
   contacts: ApiContact[];
-  selectedIds: number[];
-  onChange: (ids: number[]) => void;
+  selectedIds: string[];
+  onChange: (ids: string[]) => void;
 }
 
 function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPickerProps) {
@@ -61,7 +61,7 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
     setQuery('');
   }
 
-  function remove(id: number) {
+  function remove(id: string) {
     onChange(selectedIds.filter(x => x !== id));
   }
 
@@ -162,7 +162,7 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
 
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<TaskStatus>('active');
-  const [collaboratorIds, setCollaboratorIds] = useState<number[]>([]);
+  const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
   const [error, setError] = useState('');
 
   // Seed form whenever the task changes
@@ -217,166 +217,123 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
     });
   }
 
+  const footer = (
+    <div className="flex items-center gap-3 w-full">
+      {error && <p className="text-xs text-red-500 flex-1">{error}</p>}
+      {!error && <div className="flex-1" />}
+      <button
+        type="button"
+        onClick={onClose}
+        className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800 transition-colors"
+        style={{ fontFamily: 'Inter, ui-sans-serif' }}
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={handleSubmit}
+        disabled={mutation.isPending}
+        className="flex items-center gap-2 px-4 py-2 bg-[#EA580C] hover:bg-[#C2400A] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+        style={{ fontFamily: 'Inter, ui-sans-serif' }}
+      >
+        {mutation.isPending ? 'Saving...' : 'Save changes'}
+      </button>
+    </div>
+  );
+
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* Backdrop */}
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/20"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
+    <ResponsiveOverlayPanel
+      open={open}
+      onClose={onClose}
+      title="Edit Task"
+      description={task?.project ? `└ ${task.project.title}` : undefined}
+      footer={footer}
+    >
+      <div className="space-y-5">
+        {/* Title */}
+        <div>
+          <FieldLabel>Title *</FieldLabel>
+          <input
+            type="text"
+            value={title}
+            onChange={e => setTitle(e.target.value)}
+            autoFocus
+            className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
           />
+        </div>
 
-          {/* Panel */}
-          <motion.div
-            className="fixed right-0 top-0 bottom-0 z-50 w-[420px] bg-white shadow-xl flex flex-col"
-            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-stone-100 flex-shrink-0">
-              <div>
-                <p
-                  className="text-sm font-bold text-stone-900"
-                  style={{ fontFamily: 'Syne, ui-sans-serif' }}
-                >
-                  Edit Task
-                </p>
-                {task?.project && (
-                  <p className="text-xs text-stone-400 mt-0.5">└ {task.project.title}</p>
-                )}
-              </div>
-              <button
-                onClick={onClose}
-                className="p-1 -mr-1 text-stone-400 hover:text-stone-700 transition-colors"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
-              {/* Title */}
-              <div>
-                <FieldLabel>Title *</FieldLabel>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={e => setTitle(e.target.value)}
-                  autoFocus
-                  className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
-                />
-              </div>
-
-              {/* Status */}
-              <div>
-                <FieldLabel>Status</FieldLabel>
-                <div className="flex gap-2">
-                  {/* Mark done */}
-                  <button
-                    type="button"
-                    onClick={() => handleStatusToggle('completed')}
-                    className={cn(
-                      'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
-                      status === 'completed'
-                        ? 'bg-green-600 border-green-600 text-white'
-                        : 'bg-white border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
-                    )}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    Done
-                  </button>
-
-                  {/* Snooze */}
-                  <button
-                    type="button"
-                    onClick={() => handleStatusToggle('snoozed')}
-                    className={cn(
-                      'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
-                      status === 'snoozed'
-                        ? 'bg-amber-500 border-amber-500 text-white'
-                        : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
-                    )}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M17.657 18.657A8 8 0 0 1 6.343 7.343" />
-                      <path d="M3.868 3.868A8 8 0 0 0 12 20a8 8 0 0 0 7.071-4.272" />
-                      <line x1="12" y1="12" x2="12" y2="8" />
-                      <line x1="12" y1="12" x2="15" y2="12" />
-                    </svg>
-                    Snooze
-                  </button>
-                </div>
-                {status === 'active' && (
-                  <p className="mt-1.5 text-[11px] text-stone-400">
-                    Currently active — tap a button to change.
-                  </p>
-                )}
-              </div>
-
-              {/* Collaborators */}
-              <div>
-                <FieldLabel>Collaborators</FieldLabel>
-                <CollaboratorPicker
-                  contacts={filteredContacts as ApiContact[]}
-                  selectedIds={collaboratorIds}
-                  onChange={setCollaboratorIds}
-                />
-              </div>
-
-              {task?.aiDescription && (
-                <div>
-                  <FieldLabel>AI Description</FieldLabel>
-                  <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3">
-                    <div className="prose prose-stone prose-sm max-w-none prose-p:my-2 prose-headings:mb-2 prose-headings:mt-4 first:prose-headings:mt-0 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-code:text-[0.9em]">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{ a: WikiLinkAnchor }}
-                      >
-                        {applyWikilinks(task.aiDescription)}
-                      </ReactMarkdown>
-                    </div>
-                  </div>
-                </div>
+        {/* Status */}
+        <div>
+          <FieldLabel>Status</FieldLabel>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => handleStatusToggle('completed')}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
+                status === 'completed'
+                  ? 'bg-green-600 border-green-600 text-white'
+                  : 'bg-white border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
               )}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              Done
+            </button>
 
-            </form>
+            <button
+              type="button"
+              onClick={() => handleStatusToggle('snoozed')}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
+                status === 'snoozed'
+                  ? 'bg-amber-500 border-amber-500 text-white'
+                  : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
+              )}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M17.657 18.657A8 8 0 0 1 6.343 7.343" />
+                <path d="M3.868 3.868A8 8 0 0 0 12 20a8 8 0 0 0 7.071-4.272" />
+                <line x1="12" y1="12" x2="12" y2="8" />
+                <line x1="12" y1="12" x2="15" y2="12" />
+              </svg>
+              Snooze
+            </button>
+          </div>
+          {status === 'active' && (
+            <p className="mt-1.5 text-[11px] text-stone-400">
+              Currently active — tap a button to change.
+            </p>
+          )}
+        </div>
 
-            {/* Footer */}
-            <div className="px-6 py-4 border-t border-stone-100 flex-shrink-0 flex items-center justify-between gap-3">
-              {error && <p className="text-xs text-red-500 flex-1">{error}</p>}
-              {!error && <div className="flex-1" />}
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                onClick={handleSubmit}
-                disabled={mutation.isPending}
-                className="flex items-center gap-2 px-4 py-2 bg-[#EA580C] hover:bg-[#C2400A] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-              >
-                {mutation.isPending ? 'Saving…' : 'Save changes'}
-                {!mutation.isPending && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-                  </svg>
-                )}
-              </button>
+        {/* Collaborators */}
+        <div>
+          <FieldLabel>Collaborators</FieldLabel>
+          <CollaboratorPicker
+            contacts={filteredContacts as ApiContact[]}
+            selectedIds={collaboratorIds}
+            onChange={setCollaboratorIds}
+          />
+        </div>
+
+        {task?.aiDescription && (
+          <div>
+            <FieldLabel>AI Description</FieldLabel>
+            <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3">
+              <div className="prose prose-stone prose-sm max-w-none prose-p:my-2 prose-headings:mb-2 prose-headings:mt-4 first:prose-headings:mt-0 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-code:text-[0.9em]">
+                <ReactMarkdown
+                  remarkPlugins={[remarkGfm]}
+                  components={{ a: WikiLinkAnchor }}
+                >
+                  {applyWikilinks(task.aiDescription)}
+                </ReactMarkdown>
+              </div>
             </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+          </div>
+        )}
+      </div>
+    </ResponsiveOverlayPanel>
   );
 }

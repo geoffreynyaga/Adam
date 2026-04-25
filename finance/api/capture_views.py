@@ -1,4 +1,5 @@
 import logging
+import re
 from datetime import date
 
 import anthropic
@@ -31,6 +32,8 @@ from finance.services import cycle as cycle_service
 from intelligence.models import AIInteraction
 from intelligence.tools import FINANCE_CAPTURE_TOOLS
 from people.models import Contact
+
+from decimal import Decimal
 
 logger = logging.getLogger(__name__)
 
@@ -170,10 +173,29 @@ def _resolve_income_source(user, slug: str | None) -> str:
 def _resolve_contact(user, counterparty: str | None):
     if not counterparty:
         return None
+    from django.db.models import Q
+    base_qs = Contact.objects.filter(Q(created_by=user) | Q(created_by__isnull=True), is_active=True)
+
+    # 1. exact handle match
     handle = counterparty.lstrip('@').strip()
-    if not handle:
-        return None
-    return Contact.objects.filter(handle__iexact=handle, created_by=user).first()
+    if handle:
+        contact = base_qs.filter(handle__iexact=handle).first()
+        if contact:
+            return contact
+
+    # 2. full name match (Claude often echoes the contact's name from the hints list)
+    contact = base_qs.filter(full_name__iexact=counterparty.strip()).first()
+    if contact:
+        return contact
+
+    # 3. alias match
+    needle = handle.lower()
+    if needle:
+        for c in base_qs.exclude(aliases=''):
+            if needle in c.parsed_aliases():
+                return c
+
+    return None
 
 
 def _promised_to_label(raw_promised_to: str | None, fallback_counterparty: str | None, resolved_contact) -> str:
@@ -357,6 +379,8 @@ class TransactionCaptureView(APIView):
             cycle = cycle_service.open_cycle(request.user)
 
         stable_context = _build_finance_context(request.user, job_context_slug, cycle)
+        contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
+        raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
 
         if config('IS_CLAUDE_TESTING', default=False, cast=bool):
             message = MockFinanceMessage({
@@ -380,7 +404,7 @@ class TransactionCaptureView(APIView):
                         },
                     ],
                     tools=FINANCE_CAPTURE_TOOLS,  # type: ignore[arg-type]
-                    messages=[{'role': 'user', 'content': raw}],
+                    messages=[{'role': 'user', 'content': raw_for_claude}],
                 )
             except anthropic.AuthenticationError as exc:
                 AIInteraction.objects.create(
@@ -456,8 +480,7 @@ class TransactionCaptureView(APIView):
             return Response({'error': 'That capture is ambiguous. Use the manual form or make the note more specific.'}, status=422)
 
         resolved_envelope = _resolve_envelope(request.user, cycle, str(claude_output.get('envelope_name') or ''))
-        promissory_contact = claude_output.get('promised_to') or claude_output.get('counterparty')
-        resolved_contact = _resolve_contact(request.user, promissory_contact)
+        resolved_contact = _resolve_contact_from_output(request.user, claude_output, confidence)
 
         # Context priority: Claude explicit > commitment context > user default
         claude_context_slug = claude_output.get('context_slug', '').strip()
@@ -476,7 +499,7 @@ class TransactionCaptureView(APIView):
             'amount_kes': str(claude_output.get('amount_kes')),
             'occurred_at': claude_output.get('occurred_at') or request.data.get('occurred_at') or timezone.now().isoformat(),
             'payment_method': claude_output.get('payment_method', 'unknown'),
-            'counterparty': str(claude_output.get('counterparty') or ''),
+            'counterparty': resolved_contact.full_name if resolved_contact else str(claude_output.get('counterparty') or ''),
             'note': str(claude_output.get('note') or raw),
             'location_class': claude_output.get('location_class', 'unknown'),
             'alcohol_involved': bool(claude_output.get('alcohol_involved', False)),
@@ -553,3 +576,327 @@ class TransactionCaptureView(APIView):
             },
             status=201,
         )
+
+
+# ─── Preview / Confirm (two-phase capture for the web UI) ─────────────────────
+
+def _contact_hint_line(contact, mention: str | None = None) -> str:
+    """Format a single contact as a hint line for Claude."""
+    line = f'handle: {contact.handle or "none"} | name: {contact.full_name}'
+    if contact.aliases:
+        line += f' | aliases: {contact.aliases}'
+    if contact.description:
+        line += f' | desc: {contact.description.strip()}'
+    if contact.context:
+        line += f' | context: {contact.context.slug}'
+    return line
+
+
+def _extract_contact_hints(user, raw: str, job_context_slug: str = '') -> str:
+    """
+    Build a contact context block for the Claude user message.
+
+    - @mentions found: inject only those contacts with full detail.
+    - No @mentions: inject the full roster so Claude can infer who is mentioned
+      and set counterparty_handle when confidence is >=95%.
+    """
+    mentioned_handles = re.findall(r'@(\w+)', raw)
+
+    if mentioned_handles:
+        from django.db.models import Q
+        lines = []
+        for handle in mentioned_handles:
+            contact = Contact.objects.filter(
+                Q(created_by=user) | Q(created_by__isnull=True),
+                handle__iexact=handle,
+            ).first()
+            if not contact:
+                for c in Contact.objects.filter(
+                    Q(created_by=user) | Q(created_by__isnull=True),
+                ).exclude(aliases=''):
+                    if handle.lower() in c.parsed_aliases():
+                        contact = c
+                        break
+            if not contact:
+                continue
+            lines.append(_contact_hint_line(contact, mention=handle))
+        if not lines:
+            return ''
+        header = '[People mentioned — set counterparty_handle (exact handle, no @) if >=95% confident of match. Match on name, handle, alias, or desc:]'
+        return header + '\n' + '\n'.join(lines)
+
+    # No @mentions — emit the full roster so Claude can infer
+    from django.db.models import Q
+    qs = Contact.objects.filter(
+        Q(created_by=user) | Q(created_by__isnull=True),
+        is_active=True,
+    ).select_related('context').order_by('full_name')
+    contacts = list(qs)
+    if not contacts:
+        return ''
+    lines = [_contact_hint_line(c) for c in contacts]
+    header = '[Known contacts — set counterparty_handle (exact handle, no @) if >=95% confident the capture references one of these. Match on name, handle, alias, or desc field:]'
+    return header + '\n' + '\n'.join(lines)
+
+
+def _resolve_contact_from_output(user, claude_output: dict, confidence: float):
+    """
+    Resolve Claude's output to a Contact record.
+
+    Priority:
+    1. counterparty_handle field (Claude already enforces >=95% confidence internally)
+    2. Fallback: free-text counterparty / promised_to field via _resolve_contact
+    """
+    handle = str(claude_output.get('counterparty_handle') or '').strip()
+    if handle:
+        contact = _resolve_contact(user, handle)
+        if contact:
+            return contact
+    promissory = claude_output.get('promised_to') or claude_output.get('counterparty')
+    return _resolve_contact(user, promissory)
+
+
+def _call_claude(raw: str, stable_context: str):
+    """Calls Claude and returns (claude_output_dict, error_msg). One must be None."""
+    if config('IS_CLAUDE_TESTING', default=False, cast=bool):
+        return {'amount_kes': 1000, 'direction': 'out', 'note': raw, 'confidence': 0.99}, None
+    try:
+        client = anthropic.Anthropic(api_key=config('ANTHROPIC_API_KEY'))
+        message = client.messages.create(
+            model='claude-sonnet-4-6',
+            max_tokens=1600,
+            system=[{'type': 'text', 'text': stable_context, 'cache_control': {'type': 'ephemeral'}}],
+            tools=FINANCE_CAPTURE_TOOLS,
+            messages=[{'role': 'user', 'content': raw}],
+        )
+    except (anthropic.AuthenticationError, anthropic.RateLimitError, anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+        return None, str(exc)
+
+    tool_calls = [
+        block.input for block in message.content
+        if getattr(block, 'type', None) == 'tool_use'
+        and getattr(block, 'name', None) == 'create_transaction'
+        and isinstance(block.input, dict)
+    ]
+    if len(tool_calls) != 1:
+        return None, 'Capture one finance item at a time.'
+    return tool_calls[0], None
+
+
+def _resolve_context_from_output(claude_output, resolved_envelope, job_context_slug):
+    claude_context_slug = claude_output.get('context_slug', '').strip()
+    if claude_context_slug:
+        return JobContext.objects.filter(slug=claude_context_slug).first()
+    if resolved_envelope and resolved_envelope.commitment_id:
+        env = Envelope.objects.select_related('commitment__context').filter(pk=resolved_envelope.pk).first()
+        ctx = env.commitment.context if env and env.commitment else None
+        return ctx or JobContext.objects.filter(slug=job_context_slug).first()
+    return JobContext.objects.filter(slug=job_context_slug).first()
+
+
+def _debt_info(user, claude_output):
+    """Returns (debt_action, new_debt_data, resolved_debt, warnings)."""
+    debt_action = None
+    new_debt_data = None
+    resolved_debt = None
+    warnings = []
+
+    new_debt_raw = claude_output.get('new_debt')
+    debt_id = claude_output.get('debt_id')
+
+    if new_debt_raw and isinstance(new_debt_raw, dict):
+        debt_action = 'new_debt'
+        new_debt_data = {
+            'name': str(new_debt_raw.get('name', '')),
+            'kind': str(new_debt_raw.get('kind', 'mobile')),
+            'amount_kes': str(claude_output.get('amount_kes', '0')),
+        }
+    elif debt_id:
+        debt_action = 'repayment'
+        obj = Debt.objects.filter(pk=debt_id, user=user, status=DebtStatus.ACTIVE).first()
+        if obj:
+            resolved_debt = {
+                'id': obj.pk, 'name': obj.name, 'kind': obj.kind,
+                'current_balance_kes': str(obj.current_balance_kes),
+            }
+        else:
+            warnings.append('Could not find that debt. Select from the list or confirm without linking.')
+
+    return debt_action, new_debt_data, resolved_debt, warnings
+
+
+class TransactionCapturePreviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Finance'], summary='Preview a finance capture without saving')
+    def post(self, request):
+        data = request.data
+        raw = str(data.get('raw', '')).strip()
+        if not raw:
+            return Response({'error': 'raw text is required'}, status=400)
+
+        frontend_context = str(data.get('job_context', '')).strip()
+        if frontend_context:
+            job_context_slug = frontend_context
+        else:
+            pin_cfg = FinancePinConfig.objects.filter(user=request.user).first()
+            job_context_slug = pin_cfg.default_context.slug if pin_cfg and pin_cfg.default_context else 'personal'
+
+        cycle = None
+        cycle_id = data.get('cycle_id')
+        if cycle_id:
+            cycle = FinanceCycle.objects.filter(pk=cycle_id, user=request.user).first()
+        if not cycle:
+            cycle = cycle_service.current_cycle(request.user)
+        if not cycle:
+            cycle = cycle_service.open_cycle(request.user)
+
+        stable_context = _build_finance_context(request.user, job_context_slug, cycle)
+        contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
+        raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
+        logger.debug('finance_capture_preview: contact_hints=%r', contact_hints)
+        claude_output, err = _call_claude(raw_for_claude, stable_context)
+        if err:
+            return Response({'error': err}, status=422)
+
+        logger.debug('finance_capture_preview: claude_output=%r', claude_output)
+        confidence = float(claude_output.get('confidence', 0))
+        if confidence < 0.7:
+            return Response({'error': 'That capture is ambiguous. Make the note more specific.'}, status=422)
+
+        resolved_envelope = _resolve_envelope(request.user, cycle, str(claude_output.get('envelope_name') or ''))
+        resolved_contact = _resolve_contact_from_output(request.user, claude_output, confidence)
+        logger.debug('finance_capture_preview: counterparty_handle=%r resolved_contact=%r', claude_output.get('counterparty_handle'), resolved_contact)
+        resolved_context = _resolve_context_from_output(claude_output, resolved_envelope, job_context_slug)
+        trigger_kinds = _resolve_trigger_kinds(claude_output.get('trigger_kinds'))
+        is_prespent = bool(claude_output.get('is_prespent', False))
+
+        debt_action, new_debt_data, resolved_debt, warnings = _debt_info(request.user, claude_output)
+
+        all_debts = list(
+            Debt.objects.filter(user=request.user, status=DebtStatus.ACTIVE)
+            .order_by('name').values('id', 'name', 'kind', 'current_balance_kes')
+        )
+        for d in all_debts:
+            d['current_balance_kes'] = str(d['current_balance_kes'])
+
+        if is_prespent:
+            alcohol_involved = bool(claude_output.get('alcohol_involved', False))
+            context_tag = _resolve_prespent_context_tag(claude_output.get('prespent_context_tag'), alcohol_involved)
+            prespent_preview = {
+                'amount_kes': str(claude_output.get('amount_kes')),
+                'promised_to': str(resolved_contact.pk) if resolved_contact else None,
+                'promised_to_label': _promised_to_label(claude_output.get('promised_to'), claude_output.get('counterparty'), resolved_contact),
+                'context': resolved_context.pk if resolved_context else None,
+                'context_slug': resolved_context.slug if resolved_context else job_context_slug,
+                'promised_at': claude_output.get('occurred_at') or timezone.now().isoformat(),
+                'due_on': claude_output.get('due_on') or None,
+                'context_tag': context_tag,
+                'alcohol_involved': alcohol_involved,
+                'note': str(claude_output.get('note') or raw),
+            }
+            return Response({
+                'raw': raw, 'is_prespent': True, 'confidence': confidence,
+                'trigger_kinds': trigger_kinds, 'transaction': None,
+                'prespent': prespent_preview, 'debt_action': None,
+                'new_debt': None, 'resolved_debt': None,
+                'all_debts': all_debts, 'warnings': warnings,
+            })
+
+        tx_preview = {
+            'amount_kes': str(claude_output.get('amount_kes')),
+            'direction': claude_output.get('direction', 'out'),
+            'occurred_at': claude_output.get('occurred_at') or timezone.now().isoformat(),
+            'note': str(claude_output.get('note') or raw),
+            'counterparty': resolved_contact.full_name if resolved_contact else str(claude_output.get('counterparty') or ''),
+            'counterparty_contact': str(resolved_contact.pk) if resolved_contact else None,
+            'payment_method': claude_output.get('payment_method', 'unknown'),
+            'status': claude_output.get('status', 'paid'),
+            'location_class': claude_output.get('location_class', 'unknown'),
+            'alcohol_involved': bool(claude_output.get('alcohol_involved', False)),
+            'social_context': _resolve_social_context(request.user, claude_output.get('social_context')),
+            'mood': claude_output.get('mood', ''),
+            'income_source': _resolve_income_source(request.user, claude_output.get('income_source')),
+            'context': resolved_context.pk if resolved_context else None,
+            'context_slug': resolved_context.slug if resolved_context else job_context_slug,
+            'envelope': resolved_envelope.pk if resolved_envelope else None,
+            'envelope_name': resolved_envelope.name if resolved_envelope else None,
+        }
+        if resolved_debt:
+            tx_preview['debt'] = resolved_debt['id']
+
+        return Response({
+            'raw': raw, 'is_prespent': False, 'confidence': confidence,
+            'trigger_kinds': trigger_kinds, 'transaction': tx_preview,
+            'prespent': None, 'debt_action': debt_action,
+            'new_debt': new_debt_data, 'resolved_debt': resolved_debt,
+            'all_debts': all_debts, 'warnings': warnings,
+        })
+
+
+class TransactionCaptureConfirmView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Finance'], summary='Save a previewed finance capture after user review')
+    def post(self, request):
+        data = request.data
+        raw = str(data.get('raw', '')).strip()
+        is_prespent = bool(data.get('is_prespent', False))
+        confidence = float(data.get('confidence', 1.0))
+        trigger_kinds = list(data.get('trigger_kinds', []))
+
+        cycle = cycle_service.current_cycle(request.user)
+        if not cycle:
+            cycle = cycle_service.open_cycle(request.user)
+
+        resolved_context = None
+
+        if is_prespent:
+            prespent_payload = dict(data.get('prespent', {}))
+            context_pk = prespent_payload.get('context')
+            if context_pk:
+                resolved_context = JobContext.objects.filter(pk=context_pk).first()
+            serializer = PreSpentLedgerSerializer(data=prespent_payload)
+            if not serializer.is_valid():
+                return Response({'error': 'Invalid promise data.', 'debug': serializer.errors}, status=422)
+            prespent = serializer.save(user=request.user)
+            AIInteraction.objects.create(
+                user=request.user, raw_input=raw, context=resolved_context,
+                claude_output={}, confirmed_payload={**prespent_payload, 'is_prespent': True, 'trigger_kinds': trigger_kinds},
+                outcome=AIInteraction.Outcome.CONFIRMED,
+            )
+            return Response({'capture_type': 'prespent', 'prespent': PreSpentLedgerSerializer(prespent).data}, status=201)
+
+        tx_payload = dict(data.get('transaction', {}))
+        context_pk = tx_payload.get('context')
+        if context_pk:
+            resolved_context = JobContext.objects.filter(pk=context_pk).first()
+
+        # Strip display-only fields the UI may have included
+        for key in ('context_slug', 'envelope_name'):
+            tx_payload.pop(key, None)
+
+        serializer = TransactionCreateSerializer(data=tx_payload)
+        if not serializer.is_valid():
+            return Response({'error': 'Invalid transaction data.', 'debug': serializer.errors}, status=422)
+
+        tx = serializer.save(cycle=cycle, source='capture', confidence=confidence, raw_capture_text=raw, is_reviewed=False)
+        _create_capture_trigger_events(request.user, tx, raw, trigger_kinds)
+
+        create_debt = data.get('create_debt')
+        if create_debt and isinstance(create_debt, dict):
+            amount = Decimal(str(tx_payload.get('amount_kes', '0')))
+            Debt.objects.create(
+                user=request.user,
+                name=str(create_debt.get('name', 'Loan')),
+                kind=str(create_debt.get('kind', 'mobile')),
+                principal_kes=amount,
+                current_balance_kes=amount,
+            )
+
+        AIInteraction.objects.create(
+            user=request.user, raw_input=raw, context=resolved_context,
+            claude_output={}, confirmed_payload={**tx_payload, 'trigger_kinds': trigger_kinds},
+            outcome=AIInteraction.Outcome.CONFIRMED,
+        )
+        return Response({'capture_type': 'transaction', 'transaction': TransactionSerializer(tx).data}, status=201)

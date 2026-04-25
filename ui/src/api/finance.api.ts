@@ -95,7 +95,7 @@ export interface Transaction {
   occurred_at: string;
   payment_method: string;
   counterparty: string;
-  counterparty_contact: number | null;
+  counterparty_contact: string | null;
   note: string;
   location_class: string;
   alcohol_involved: boolean;
@@ -171,6 +171,67 @@ export interface Debt {
   status: string;
 }
 
+export interface DebtStub {
+  id: number;
+  name: string;
+  kind: string;
+  current_balance_kes: string;
+}
+
+export interface CapturePreview {
+  raw: string;
+  is_prespent: boolean;
+  confidence: number;
+  trigger_kinds: string[];
+  transaction: {
+    amount_kes: string;
+    direction: 'in' | 'out';
+    occurred_at: string;
+    note: string;
+    counterparty: string;
+    counterparty_contact: string | null;
+    payment_method: string;
+    status: string;
+    location_class: string;
+    alcohol_involved: boolean;
+    social_context: string;
+    mood: string;
+    income_source: string;
+    context: number | null;
+    context_slug: string;
+    envelope: number | null;
+    envelope_name: string | null;
+    debt?: number;
+  } | null;
+  prespent: {
+    amount_kes: string;
+    promised_to: string | null;
+    promised_to_label: string;
+    context: number | null;
+    context_slug: string;
+    promised_at: string;
+    due_on: string | null;
+    context_tag: string;
+    alcohol_involved: boolean;
+    note: string;
+  } | null;
+  debt_action: 'new_debt' | 'repayment' | null;
+  new_debt: { name: string; kind: string; amount_kes: string } | null;
+  resolved_debt: DebtStub | null;
+  all_debts: DebtStub[];
+  warnings: string[];
+}
+
+export interface ConfirmPayload {
+  raw: string;
+  is_prespent: boolean;
+  confidence: number;
+  trigger_kinds: string[];
+  transaction?: CapturePreview['transaction'] & { debt?: number | null };
+  prespent?: CapturePreview['prespent'];
+  create_debt?: { name: string; kind: string } | null;
+}
+
 export interface RegulationSubstitute {
   id: number;
   name: string;
@@ -218,6 +279,10 @@ export const financeApi = {
     get(`/api/finance/transactions/${cycleId ? `?cycle=${cycleId}` : ''}`),
   captureTransaction: (raw: string, job_context: JobContext, cycle_id?: number): Promise<FinanceCaptureResult> =>
     post('/api/finance/transactions/capture/', { raw, job_context, cycle_id }),
+  previewCapture: (raw: string, job_context: JobContext, cycle_id?: number): Promise<CapturePreview> =>
+    post('/api/finance/transactions/capture/preview/', { raw, job_context, cycle_id }),
+  confirmCapture: (payload: ConfirmPayload): Promise<FinanceCaptureResult> =>
+    post('/api/finance/transactions/capture/confirm/', payload),
   createTransaction: (data: Partial<Transaction>) => post('/api/finance/transactions/', data),
   updateTransaction: (id: number, data: Partial<Transaction>): Promise<Transaction> =>
     patch(`/api/finance/transactions/${id}/`, data),
@@ -268,8 +333,8 @@ export const financeApi = {
 
   getSubstitutes: (): Promise<RegulationSubstitute[]> => get('/api/finance/substitutes/'),
 
-  getSettings: (): Promise<{ default_context: number | null }> => get('/api/finance/settings/'),
-  updateSettings: (data: { default_context: number | null }) => patch('/api/finance/settings/', data),
+  getSettings: (): Promise<{ default_context: number | null; default_payment_method: string }> => get('/api/finance/settings/'),
+  updateSettings: (data: { default_context?: number | null; default_payment_method?: string }) => patch('/api/finance/settings/', data),
 
   getAnalyses: (opts?: { kind?: FinanceAnalysisKind; days?: number }): Promise<FinanceAnalysis[]> => {
     const params = new URLSearchParams();

@@ -62,13 +62,14 @@ CREATE_TASK_TOOL = {
                 "items": {"type": "string"},
                 "description": (
                     "List of @handles for people involved in this task. "
-                    "A 'Known contacts' list is provided in the system context — "
-                    "use it to resolve names or approximate spellings in the text to the correct @handle. "
-                    "If any person is mentioned in the text (or appears in the title), collaborators must be included. "
+                    "A Known Contacts list is appended to the user message — "
+                    "each entry has handle, name, aliases, desc, and context. "
+                    "RULE: for every person mentioned in the text or title, "
+                    "check the Known Contacts list and use their exact handle if you match them "
+                    "by name, handle, alias, OR desc field. "
+                    "Example: desc says 'my daughter', note says 'for my daughter' — match, use that handle. "
                     "If you put @someone in the title, include @someone in collaborators too. "
-                    "If a name in the text matches or closely resembles a known contact's full name, "
-                    "return their @handle. "
-                    "If no match is found, return the name as written (Django will flag it as unresolved). "
+                    "If no match is found in the list, return the name as written. "
                     "Omit field entirely if no people are mentioned."
                 ),
             },
@@ -183,6 +184,17 @@ CREATE_TRANSACTION_TOOL = {
                     "Use the exact word or name from the note. Do not invent one if not mentioned."
                 ),
             },
+            "counterparty_handle": {
+                "type": "string",
+                "description": (
+                    "The handle of the counterparty from the Known Contacts list (no @ symbol). "
+                    "RULE: if you matched the counterparty to anyone in the Known Contacts list — "
+                    "by name, handle, alias, OR desc field — you MUST set this field. "
+                    "Example: desc says 'my daughter', note says 'for my daughter' → match, set handle. "
+                    "Setting `counterparty` to a known contact's name without also setting this field is wrong. "
+                    "Omit ONLY when the counterparty is a merchant, business, or someone not in the Known Contacts list."
+                ),
+            },
             "promised_to": {
                 "type": "string",
                 "description": (
@@ -281,6 +293,25 @@ CREATE_TRANSACTION_TOOL = {
                     "Optional. Set to the id of the debt from the active debts list in context when this "
                     "transaction is a repayment towards a named debt. Omit for all other transactions."
                 ),
+            },
+            "new_debt": {
+                "type": "object",
+                "description": (
+                    "Set when the note describes the user taking on a new loan or borrowing money. "
+                    "Do NOT set for repayments. The transaction amount_kes is used as the principal."
+                ),
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "description": "Short descriptive name, e.g. 'KCB Loan', 'Tala Loan', 'Family Loan from Dad'.",
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": ["revolving", "mobile", "family", "friends", "bank_term"],
+                        "description": "Use 'mobile' for Tala/Fuliza/Branch, 'family' for loans from immediate family (parents, siblings, spouse), 'friends' for loans from friends or social acquaintances, 'bank_term' for bank loans, 'revolving' for credit cards.",
+                    },
+                },
+                "required": ["name", "kind"],
             },
         },
         "required": [

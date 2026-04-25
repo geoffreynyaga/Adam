@@ -1,15 +1,16 @@
-import type { Contact, JobContext, RelationshipStrength } from '@/types';
 import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { NewPersonPanel } from '@/components/people/NewPersonPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { RelationshipGraph } from '@/components/people/RelationshipGraph';
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { ViewToggle } from './ViewToggle';
 import { formatDate } from '@/lib/utils';
-import { getPeopleList } from '@/api/people.api';
-import { useQuery } from '@tanstack/react-query';
+import { getPeopleList, updatePerson } from '@/api/people.api';
+import { getJobContexts } from '@/api/contexts.api';
+import type { Contact, JobContext, RelationshipStrength } from '@/types';
 
 // ─── API shape ────────────────────────────────────────────────────────────────
 
@@ -24,6 +25,8 @@ interface ApiContact {
   id: string;
   full_name: string;
   handle: string | null;
+  description: string;
+  aliases: string;
   context: ApiContext | null;
   relationship_strength: number;
   last_contacted_at: string | null;
@@ -31,8 +34,7 @@ interface ApiContact {
   created_at: string;
 }
 
-
-// ─── Adapter: API → Contact type ─────────────────────────────────────────────
+// ─── Adapter: API → Contact type (graph only) ─────────────────────────────────
 
 function adaptContact(c: ApiContact): Contact {
   const score = c.relationship_strength;
@@ -57,12 +59,6 @@ function adaptContact(c: ApiContact): Contact {
   };
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-function initials(fullName: string) {
-  return fullName.trim().split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-}
-
 type PeopleView = 'list' | 'map';
 
 function strengthColor(score: number) {
@@ -71,121 +67,256 @@ function strengthColor(score: number) {
   return '#DC2626';
 }
 
-// ─── Score ring ───────────────────────────────────────────────────────────────
+// ─── Row ─────────────────────────────────────────────────────────────────────
 
-function ScoreRing({ score, size = 44 }: { score: number; size?: number }) {
-  const r = (size / 2) - 3;
-  const circ = 2 * Math.PI * r;
-  const dash = (score / 100) * circ;
-  const color = strengthColor(score);
-  const c = size / 2;
-  return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="absolute inset-0">
-      <circle cx={c} cy={c} r={r} fill="none" stroke="#E5E7EB" strokeWidth="2.5" />
-      <circle cx={c} cy={c} r={r} fill="none" stroke={color} strokeWidth="2.5"
-        strokeLinecap="round" strokeDasharray={`${dash} ${circ}`}
-        transform={`rotate(-90 ${c} ${c})`} />
-    </svg>
-  );
-}
-
-// ─── Card ─────────────────────────────────────────────────────────────────────
-
-function PersonCard({ contact, isSelected, onClick }: { contact: ApiContact; isSelected: boolean; onClick: () => void }) {
-  const size = 44;
-  const orgColour = contact.context?.color_hex ?? '#6B7280';
+function PersonRow({ contact, onClick }: { contact: ApiContact; onClick: () => void }) {
+  const orgColour = contact.context?.color_hex ?? '#9CA3AF';
   return (
     <button
       onClick={onClick}
-      className={`relative w-full text-left bg-white rounded-xl p-4 border transition-all hover:shadow-sm ${
-        isSelected ? 'border-stone-400 shadow-sm' : 'border-stone-200'
-      }`}
+      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-stone-50 transition-colors border-b border-stone-100 last:border-b-0"
     >
-      {/* org colour dot — top-right */}
+      {/* strength dot */}
       <span
-        className="absolute top-3 right-3 w-2 h-2 rounded-full"
-        style={{ backgroundColor: orgColour }}
-        title={contact.context?.name}
+        className="flex-shrink-0 w-2 h-2 rounded-full"
+        style={{ backgroundColor: strengthColor(contact.relationship_strength) }}
+        title={`Strength ${contact.relationship_strength}`}
       />
 
-      <div className="flex items-center gap-3">
-        <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
-          <ScoreRing score={contact.relationship_strength} size={size} />
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="flex items-center justify-center text-xs font-semibold rounded-full w-7 h-7 bg-stone-200 text-stone-600">
-              {initials(contact.full_name)}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold leading-tight truncate text-stone-900"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-            {contact.full_name}
-          </p>
-          {contact.context && (
-            <p className="text-xs truncate text-stone-400">{contact.context.name}</p>
-          )}
-          <p className="text-[11px] text-stone-300 mt-0.5">
-            {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never contacted'}
-          </p>
-        </div>
+      {/* name + handle */}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-stone-900 truncate" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          {contact.full_name}
+        </p>
+        {contact.handle && (
+          <p className="text-xs text-stone-400 truncate">@{contact.handle}</p>
+        )}
       </div>
+
+      {/* context badge — hidden on very small screens */}
+      {contact.context && (
+        <span
+          className="hidden sm:inline-flex flex-shrink-0 items-center px-2 py-0.5 rounded text-[10px] font-medium"
+          style={{ backgroundColor: `${orgColour}18`, color: orgColour }}
+        >
+          {contact.context.name}
+        </span>
+      )}
+
+      {/* last contact */}
+      <p className="flex-shrink-0 text-xs text-stone-400 w-24 text-right">
+        {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}
+      </p>
     </button>
   );
 }
 
-// ─── Detail panel ─────────────────────────────────────────────────────────────
+// ─── Edit panel ───────────────────────────────────────────────────────────────
 
-function PersonDetail({ contact, onClose }: { contact: ApiContact; onClose: () => void }) {
-  const orgColour = contact.context?.color_hex ?? '#6B7280';
-  return (
-    <div className="flex flex-col flex-shrink-0 h-full overflow-y-auto bg-white border-l w-72 border-stone-200">
-      <div
-        className="flex items-start justify-between p-5 border-b border-stone-100"
-        style={{ borderTop: `3px solid ${orgColour}` }}
+interface EditPanelProps {
+  contact: ApiContact;
+  open: boolean;
+  onClose: () => void;
+}
+
+function EditPanel({ contact, open, onClose }: EditPanelProps) {
+  const qc = useQueryClient();
+  const [fullName, setFullName] = useState(contact.full_name);
+  const [description, setDescription] = useState(contact.description ?? '');
+  const [aliases, setAliases] = useState(contact.aliases ?? '');
+  const [handle, setHandle] = useState(contact.handle ?? '');
+  const [contextSlug, setContextSlug] = useState(contact.context?.slug ?? '');
+  const [error, setError] = useState('');
+
+  const { data: jobContexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+    enabled: open,
+    staleTime: 300_000,
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: Parameters<typeof updatePerson>[1]) => updatePerson(contact.id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['people'] });
+      onClose();
+    },
+    onError: () => setError('Could not save changes. Try again.'),
+  });
+
+  function handleSave() {
+    if (!fullName.trim()) { setError('Name is required.'); return; }
+    setError('');
+    mutation.mutate({
+      full_name: fullName.trim(),
+      description: description.trim() || undefined,
+      aliases: aliases.trim() || undefined,
+      handle: handle.trim() || undefined,
+      context_slug: contextSlug || null,
+    });
+  }
+
+  const orgColour = contact.context?.color_hex ?? '#9CA3AF';
+
+  const footer = (
+    <div className="flex items-center gap-3 w-full">
+      <button
+        type="button"
+        onClick={onClose}
+        disabled={mutation.isPending}
+        className="flex-1 rounded-lg border border-stone-200 px-4 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-50 disabled:opacity-50"
+        style={{ fontFamily: 'Inter, ui-sans-serif' }}
       >
-        <div>
-          <p className="font-semibold text-stone-900">{contact.full_name}</p>
-          {contact.context && (
-            <p className="text-xs mt-0.5" style={{ color: orgColour }}>{contact.context.name}</p>
-          )}
-          {contact.handle && (
-            <p className="text-xs text-stone-400">@{contact.handle}</p>
-          )}
-        </div>
-        <button onClick={onClose} className="p-1 text-stone-400 hover:text-stone-700">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
-      </div>
+        Cancel
+      </button>
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={mutation.isPending}
+        className="flex-1 rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+        style={{ fontFamily: 'Inter, ui-sans-serif' }}
+      >
+        {mutation.isPending ? 'Saving...' : 'Save'}
+      </button>
+    </div>
+  );
 
-      <div className="px-5 py-4 space-y-3">
+  return (
+    <ResponsiveOverlayPanel
+      open={open}
+      onClose={onClose}
+      title={contact.full_name}
+      description={contact.context?.name}
+      footer={footer}
+    >
+      <div className="space-y-5">
+        {/* strength bar */}
         <div>
-          <p className="text-[10px] uppercase tracking-wide font-medium text-stone-400 mb-1">Relationship strength</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            Relationship strength
+          </p>
           <div className="flex items-center gap-2">
             <div className="flex-1 h-1.5 rounded-full bg-stone-100">
-              <div className="h-1.5 rounded-full transition-all"
-                style={{ width: `${contact.relationship_strength}%`, backgroundColor: strengthColor(contact.relationship_strength) }} />
+              <div
+                className="h-1.5 rounded-full transition-all"
+                style={{ width: `${contact.relationship_strength}%`, backgroundColor: strengthColor(contact.relationship_strength) }}
+              />
             </div>
-            <span className="text-xs text-stone-500">{contact.relationship_strength}</span>
+            <span className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>{contact.relationship_strength}</span>
           </div>
         </div>
 
-        <div>
-          <p className="text-[10px] uppercase tracking-wide font-medium text-stone-400 mb-1">Last contact</p>
-          <p className="text-sm text-stone-700">
-            {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}
-          </p>
+        <div className="grid grid-cols-2 gap-4 text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+            <p>{contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Added</p>
+            <p>{formatDate(contact.created_at)}</p>
+          </div>
         </div>
 
-        <div>
-          <p className="text-[10px] uppercase tracking-wide font-medium text-stone-400 mb-1">Added</p>
-          <p className="text-sm text-stone-700">{formatDate(contact.created_at)}</p>
+        <div className="border-t border-stone-100 pt-5 space-y-4">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            Edit
+          </p>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Full name</p>
+            <input
+              type="text"
+              value={fullName}
+              onChange={e => setFullName(e.target.value)}
+              className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
+            />
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              Description
+            </p>
+            <textarea
+              value={description}
+              onChange={e => setDescription(e.target.value)}
+              rows={3}
+              placeholder="Who is this person? e.g. cousin, lends money regularly, works at KCB"
+              className="w-full resize-none rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
+            />
+            <p className="mt-1 text-[10px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              Passed to the AI when this person is @mentioned in a capture.
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              Aliases
+            </p>
+            <input
+              type="text"
+              value={aliases}
+              onChange={e => setAliases(e.target.value)}
+              placeholder="gnyaga geoffreynyaga mama"
+              className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
+            />
+            <p className="mt-1 text-[10px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              Other names, nicknames, or platform handles. Space or comma separated.
+            </p>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Handle</p>
+            <div className="flex items-center gap-1">
+              <span className="text-sm text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>@</span>
+              <input
+                type="text"
+                value={handle}
+                onChange={e => setHandle(e.target.value)}
+                placeholder="e.g. john"
+                className="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                style={{ fontFamily: 'Inter, ui-sans-serif' }}
+              />
+            </div>
+          </div>
+
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setContextSlug('')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                  contextSlug === '' ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                }`}
+                style={{ fontFamily: 'Inter, ui-sans-serif' }}
+              >
+                None
+              </button>
+              {(jobContexts as { id: number; name: string; slug: string; color_hex?: string }[]).map(ctx => (
+                <button
+                  key={ctx.slug}
+                  type="button"
+                  onClick={() => setContextSlug(ctx.slug)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                    contextSlug === ctx.slug ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                  }`}
+                  style={{ fontFamily: 'Inter, ui-sans-serif' }}
+                >
+                  {ctx.name}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
+
+        {error && (
+          <p className="text-sm text-red-600" style={{ fontFamily: 'Inter, ui-sans-serif' }}>{error}</p>
+        )}
       </div>
-    </div>
+    </ResponsiveOverlayPanel>
   );
 }
 
@@ -216,16 +347,11 @@ export function People() {
     ? apiContacts.filter(c => c.context?.id === contextFilter)
     : apiContacts;
 
-  // Adapted contacts for the graph
   const graphContacts = useMemo(() => apiContacts.map(adaptContact), [apiContacts]);
   const selectedGraphContact = useMemo(
     () => selected ? adaptContact(selected) : null,
     [selected],
   );
-
-  function handleSelect(contact: ApiContact) {
-    setSelected(prev => prev?.id === contact.id ? null : contact);
-  }
 
   function handleGraphSelect(contact: Contact) {
     const api = apiContacts.find(c => c.id === contact.id) ?? null;
@@ -233,101 +359,105 @@ export function People() {
   }
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <div className="flex flex-col flex-1 overflow-hidden">
-        <PageWrapper
-          title="People"
-          subtitle={isLoading ? 'Loading…' : `${filtered.length} contacts`}
-          action={
-            <div className="flex items-center gap-2">
-              <ViewToggle active={view} onChange={setView} />
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                + New person
-              </Button>
-            </div>
-          }
-        >
-          {/* Context filters — list view only */}
-          {view === 'list' && !isLoading && !isError && contexts.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-4">
-              <button
-                onClick={() => setContextFilter(null)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                  contextFilter === null
-                    ? 'bg-stone-800 text-white'
-                    : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
-                }`}
-              >
-                All
-              </button>
-              {contexts.map(ctx => (
-                <button
-                  key={ctx.id}
-                  onClick={() => setContextFilter(prev => prev === ctx.id ? null : ctx.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                    contextFilter === ctx.id
-                      ? 'text-white border-transparent'
-                      : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
-                  }`}
-                  style={contextFilter === ctx.id ? { backgroundColor: ctx.color_hex, borderColor: ctx.color_hex } : {}}
-                >
-                  <span
-                    className="w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: contextFilter === ctx.id ? 'rgba(255,255,255,0.7)' : ctx.color_hex }}
-                  />
-                  {ctx.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {isLoading && (
-            <div className="flex items-center justify-center py-20 text-sm text-stone-400">
-              Loading contacts…
-            </div>
-          )}
-          {isError && (
-            <div className="flex items-center justify-center py-20 text-sm text-red-400">
-              Could not load contacts.
-            </div>
-          )}
-
-          {!isLoading && !isError && view === 'list' && (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {filtered.map(contact => (
-                <PersonCard
-                  key={contact.id}
-                  contact={contact}
-                  isSelected={selected?.id === contact.id}
-                  onClick={() => handleSelect(contact)}
-                />
-              ))}
-            </div>
-          )}
-
-          {!isLoading && !isError && view === 'map' && (
-            <div style={{ height: '70vh' }}>
-              <RelationshipGraph
-                contacts={graphContacts}
-                selectedId={selectedGraphContact?.id ?? null}
-                onSelect={handleGraphSelect}
+    <PageWrapper
+      title="People"
+      subtitle={isLoading ? 'Loading...' : `${filtered.length} contacts`}
+      action={
+        <div className="flex items-center gap-2">
+          <ViewToggle active={view} onChange={setView} />
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            + New person
+          </Button>
+        </div>
+      }
+    >
+      {/* Context filters */}
+      {view === 'list' && !isLoading && !isError && contexts.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4">
+          <button
+            onClick={() => setContextFilter(null)}
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
+              contextFilter === null ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+            }`}
+          >
+            All
+          </button>
+          {contexts.map(ctx => (
+            <button
+              key={ctx.id}
+              onClick={() => setContextFilter(prev => prev === ctx.id ? null : ctx.id)}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                contextFilter === ctx.id ? 'text-white border-transparent' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+              }`}
+              style={contextFilter === ctx.id ? { backgroundColor: ctx.color_hex, borderColor: ctx.color_hex } : {}}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full flex-shrink-0"
+                style={{ backgroundColor: contextFilter === ctx.id ? 'rgba(255,255,255,0.7)' : ctx.color_hex }}
               />
-            </div>
-          )}
-        </PageWrapper>
-      </div>
+              {ctx.name}
+            </button>
+          ))}
+        </div>
+      )}
 
-      <AnimatePresence>
-        {selected && (
-          <PersonDetail
-            key={selected.id}
-            contact={selected}
-            onClose={() => setSelected(null)}
+      {isLoading && (
+        <div className="flex items-center justify-center py-20 text-sm text-stone-400">
+          Loading contacts...
+        </div>
+      )}
+      {isError && (
+        <div className="flex items-center justify-center py-20 text-sm text-red-400">
+          Could not load contacts.
+        </div>
+      )}
+
+      {!isLoading && !isError && view === 'list' && (
+        <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+          {/* Table header — desktop only */}
+          <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-b border-stone-100 bg-stone-50">
+            <span className="w-2 flex-shrink-0" />
+            <p className="flex-1 text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Name</p>
+            <p className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24 text-right" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+          </div>
+
+          {filtered.length === 0 && (
+            <p className="px-4 py-8 text-sm text-center text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              No contacts yet.
+            </p>
+          )}
+
+          {filtered.map(contact => (
+            <PersonRow
+              key={contact.id}
+              contact={contact}
+              onClick={() => setSelected(contact)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && !isError && view === 'map' && (
+        <div style={{ height: '70vh' }}>
+          <RelationshipGraph
+            contacts={graphContacts}
+            selectedId={selectedGraphContact?.id ?? null}
+            onSelect={handleGraphSelect}
           />
-        )}
-      </AnimatePresence>
+        </div>
+      )}
+
+      {selected && (
+        <EditPanel
+          key={selected.id}
+          contact={selected}
+          open={selected !== null}
+          onClose={() => setSelected(null)}
+        />
+      )}
 
       <NewPersonPanel open={createOpen} onClose={() => setCreateOpen(false)} />
-    </div>
+    </PageWrapper>
   );
 }

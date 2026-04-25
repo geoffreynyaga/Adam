@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .capture_views import TransactionCaptureView
+from .capture_views import TransactionCaptureConfirmView, TransactionCapturePreviewView, TransactionCaptureView
 from .views import (
     CloseCycleView,
     CommitmentDetailView,
@@ -57,6 +57,8 @@ urlpatterns = [
     path('social-contexts/seed-defaults/', SocialContextSeedDefaultsView.as_view(), name='finance-social-context-seed-defaults'),
 
     path('transactions/capture/', TransactionCaptureView.as_view(), name='finance-transaction-capture'),
+    path('transactions/capture/preview/', TransactionCapturePreviewView.as_view(), name='finance-transaction-capture-preview'),
+    path('transactions/capture/confirm/', TransactionCaptureConfirmView.as_view(), name='finance-transaction-capture-confirm'),
     path('transactions/', TransactionListView.as_view(), name='finance-transactions'),
     path('transactions/<int:pk>/', TransactionDeleteView.as_view(), name='finance-transaction-delete'),
 

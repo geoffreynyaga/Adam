@@ -127,8 +127,10 @@ class FinanceSettingsView(APIView):
 
     def get(self, request: Request) -> Response:
         pin_cfg = FinancePinConfig.objects.filter(user=request.user).first()
-        default_context = pin_cfg.default_context_id if pin_cfg else None
-        return Response({'default_context': default_context})
+        return Response({
+            'default_context': pin_cfg.default_context_id if pin_cfg else None,
+            'default_payment_method': pin_cfg.default_payment_method if pin_cfg else '',
+        })
 
     def patch(self, request: Request) -> Response:
         pin_cfg, _ = FinancePinConfig.objects.get_or_create(
@@ -138,7 +140,11 @@ class FinanceSettingsView(APIView):
         ser = FinanceSettingsSerializer(pin_cfg, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         ser.save()
-        return Response({'default_context': pin_cfg.default_context_id})
+        pin_cfg.refresh_from_db()
+        return Response({
+            'default_context': pin_cfg.default_context_id,
+            'default_payment_method': pin_cfg.default_payment_method,
+        })
 
 
 class CurrentCycleView(APIView):

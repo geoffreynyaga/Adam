@@ -14,8 +14,6 @@ export class ApiError extends Error {
 
 async function handleResponse(res: Response) {
   if (!res.ok) {
-    // Try to extract a clean message from a JSON error body; fall back to
-    // a generic status string — never expose raw HTML/tracebacks to the UI.
     let message: string | null = null;
     let debug: Record<string, unknown> | undefined;
     try {
@@ -25,7 +23,9 @@ async function handleResponse(res: Response) {
     } catch {
       message = null;
     }
-    throw new ApiError(message ?? `Request failed (${res.status})`, res.status, debug);
+    const err = new ApiError(message ?? `Request failed (${res.status})`, res.status, debug);
+    console.error('[api]', res.status, res.url, err.message, debug ?? '');
+    throw err;
   }
   if (res.status === 204) return null;
   return res.json();

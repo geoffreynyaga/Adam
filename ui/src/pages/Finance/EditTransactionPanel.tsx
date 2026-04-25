@@ -1,10 +1,10 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import type { Envelope, Transaction, TransactionStatus } from '@/api/finance.api';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cn } from '@/lib/utils';
 import { financeApi } from '@/api/finance.api';
 import { getPeopleList } from '@/api/people.api';
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 
 // ─── FieldLabel ───────────────────────────────────────────────────────────────
 
@@ -22,15 +22,15 @@ function FieldLabel({ children }: { children: string }) {
 // ─── Contact picker ───────────────────────────────────────────────────────────
 
 interface ApiContact {
-  id: number;
+  id: string;
   full_name: string;
   handle: string | null;
 }
 
 interface ContactPickerProps {
   contacts: ApiContact[];
-  selectedId: number | null;
-  onChange: (id: number | null) => void;
+  selectedId: string | null;
+  onChange: (id: string | null) => void;
 }
 
 function ContactPicker({ contacts, selectedId, onChange }: ContactPickerProps) {
@@ -225,7 +225,7 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
 
   const [amount, setAmount] = useState('');
   const [counterparty, setCounterparty] = useState('');
-  const [counterpartyContactId, setCounterpartyContactId] = useState<number | null>(null);
+  const [counterpartyContactId, setCounterpartyContactId] = useState<string | null>(null);
   const [envelopeId, setEnvelopeId] = useState<number | null>(null);
   const [txStatus, setTxStatus] = useState<TransactionStatus>('pending');
   const [error, setError] = useState('');
@@ -279,183 +279,149 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
   const cycleEnvelopes = envelopes.filter(e => transaction?.direction === 'out' || true);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div
-            className="fixed inset-0 z-40 bg-black/20"
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
+    <ResponsiveOverlayPanel
+      open={open}
+      onClose={onClose}
+      title="Edit Transaction"
+      description={
+        transaction
+          ? `${transaction.direction === 'out' ? 'Spend' : 'Income'} · ${new Date(transaction.occurred_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+          : undefined
+      }
+      desktopWidthClassName="sm:max-w-[420px]"
+      bodyClassName="p-0"
+      footer={
+        <div className="flex items-center gap-3">
+          {error ? (
+            <p className="flex-1 text-sm text-red-600" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              {error}
+            </p>
+          ) : (
+            <div className="flex-1" />
+          )}
+          <button
+            type="button"
             onClick={onClose}
-          />
-
-          <motion.div
-            className="fixed right-0 top-0 bottom-0 z-50 w-[420px] bg-white shadow-xl flex flex-col"
-            initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+            className="px-4 py-2 text-sm text-stone-500 transition-colors hover:text-stone-800"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-stone-100 flex-shrink-0">
-              <div>
-                <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-                  Edit Transaction
-                </p>
-                <p className="text-xs text-stone-400 mt-0.5">
-                  {transaction?.direction === 'out' ? 'Spend' : 'Income'} &middot;{' '}
-                  {new Date(transaction?.occurred_at ?? '').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                </p>
-              </div>
-              <button
-                onClick={onClose}
-                className="p-1 -mr-1 text-stone-400 hover:text-stone-700 transition-colors"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form="edit-transaction-form"
+            disabled={mutation.isPending}
+            className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#C2400A] disabled:opacity-50"
+            style={{ fontFamily: 'Inter, ui-sans-serif' }}
+          >
+            {mutation.isPending ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
+      }
+    >
+      <form id="edit-transaction-form" onSubmit={handleSubmit} className="space-y-5 px-4 py-4 sm:px-6 sm:py-5">
+        <div>
+          <FieldLabel>Amount (KES) *</FieldLabel>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={amount}
+            onChange={e => setAmount(e.target.value)}
+            autoFocus
+            className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+          />
+        </div>
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-
-              {/* Amount */}
-              <div>
-                <FieldLabel>Amount (KES) *</FieldLabel>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={amount}
-                  onChange={e => setAmount(e.target.value)}
-                  autoFocus
-                  className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
-                />
-              </div>
-
-              {/* Status */}
-              <div>
-                <FieldLabel>Status</FieldLabel>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTxStatus('paid')}
-                    className={cn(
-                      'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
-                      txStatus === 'paid'
-                        ? 'bg-green-600 border-green-600 text-white'
-                        : 'bg-white border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
-                    )}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    Paid
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTxStatus('pending')}
-                    className={cn(
-                      'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
-                      txStatus === 'pending'
-                        ? 'bg-amber-500 border-amber-500 text-white'
-                        : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
-                    )}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10" />
-                      <polyline points="12 6 12 12 16 14" />
-                    </svg>
-                    Pending
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTxStatus('voided')}
-                    className={cn(
-                      'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
-                      txStatus === 'voided'
-                        ? 'bg-stone-500 border-stone-500 text-white'
-                        : 'bg-white border-stone-200 text-stone-600 hover:border-stone-400 hover:text-stone-700',
-                    )}
-                  >
-                    Void
-                  </button>
-                </div>
-              </div>
-
-              {/* Counterparty */}
-              <div>
-                <FieldLabel>Counterparty</FieldLabel>
-                <input
-                  type="text"
-                  value={counterparty}
-                  onChange={e => setCounterparty(e.target.value)}
-                  placeholder="Person, merchant, employer…"
-                  className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
-                />
-              </div>
-
-              {/* Counterparty contact */}
-              <div>
-                <FieldLabel>Counterparty contact</FieldLabel>
-                <ContactPicker
-                  contacts={allContacts as ApiContact[]}
-                  selectedId={counterpartyContactId}
-                  onChange={setCounterpartyContactId}
-                />
-              </div>
-
-              {/* Envelope (spend only) */}
-              {transaction?.direction === 'out' && (
-                <div>
-                  <FieldLabel>Envelope</FieldLabel>
-                  <EnvelopePicker
-                    envelopes={cycleEnvelopes}
-                    selectedId={envelopeId}
-                    onChange={setEnvelopeId}
-                  />
-                </div>
+        <div>
+          <FieldLabel>Status</FieldLabel>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setTxStatus('paid')}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
+                txStatus === 'paid'
+                  ? 'border-green-600 bg-green-600 text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-green-300 hover:text-green-700',
               )}
-
-              {/* Note (read-only) */}
-              {transaction?.note && (
-                <div>
-                  <FieldLabel>Note</FieldLabel>
-                  <p className="text-sm text-stone-600 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
-                    {transaction.note}
-                  </p>
-                </div>
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              Paid
+            </button>
+            <button
+              type="button"
+              onClick={() => setTxStatus('pending')}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
+                txStatus === 'pending'
+                  ? 'border-amber-500 bg-amber-500 text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-amber-300 hover:text-amber-700',
               )}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+              Pending
+            </button>
+            <button
+              type="button"
+              onClick={() => setTxStatus('voided')}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
+                txStatus === 'voided'
+                  ? 'border-stone-500 bg-stone-500 text-white'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-400 hover:text-stone-700',
+              )}
+            >
+              Void
+            </button>
+          </div>
+        </div>
 
-            </form>
+        <div>
+          <FieldLabel>Counterparty</FieldLabel>
+          <input
+            type="text"
+            value={counterparty}
+            onChange={e => setCounterparty(e.target.value)}
+            placeholder="Person, merchant, employer…"
+            className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+          />
+        </div>
 
-            {/* Footer */}
-            <div className="px-6 py-4 border-t border-stone-100 flex-shrink-0 flex items-center justify-between gap-3">
-              {error && <p className="text-xs text-red-500 flex-1">{error}</p>}
-              {!error && <div className="flex-1" />}
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm text-stone-500 hover:text-stone-800 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                onClick={handleSubmit}
-                disabled={mutation.isPending}
-                className="flex items-center gap-2 px-4 py-2 bg-[#EA580C] hover:bg-[#C2400A] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
-              >
-                {mutation.isPending ? 'Saving…' : 'Save changes'}
-                {!mutation.isPending && (
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <line x1="5" y1="12" x2="19" y2="12" /><polyline points="12 5 19 12 12 19" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        <div>
+          <FieldLabel>Counterparty contact</FieldLabel>
+          <ContactPicker
+            contacts={allContacts as ApiContact[]}
+            selectedId={counterpartyContactId}
+            onChange={setCounterpartyContactId}
+          />
+        </div>
+
+        {transaction?.direction === 'out' && (
+          <div>
+            <FieldLabel>Envelope</FieldLabel>
+            <EnvelopePicker
+              envelopes={cycleEnvelopes}
+              selectedId={envelopeId}
+              onChange={setEnvelopeId}
+            />
+          </div>
+        )}
+
+        {transaction?.note && (
+          <div>
+            <FieldLabel>Note</FieldLabel>
+            <p className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600">
+              {transaction.note}
+            </p>
+          </div>
+        )}
+      </form>
+    </ResponsiveOverlayPanel>
   );
 }

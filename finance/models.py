@@ -78,6 +78,7 @@ class DebtKind(models.TextChoices):
     REVOLVING = 'revolving', 'Revolving'
     MOBILE = 'mobile', 'Mobile Loan'
     FAMILY = 'family', 'Family'
+    FRIENDS = 'friends', 'Friends'
     BANK_TERM = 'bank_term', 'Bank Term Loan'
 
 
@@ -807,6 +808,13 @@ class FinancePinConfig(models.Model):
         blank=True,
         related_name='finance_defaults',
         help_text='Fallback job context for all finance captures when no explicit context is signalled.',
+    )
+    default_payment_method = models.CharField(
+        max_length=20,
+        choices=PaymentMethod.choices,
+        blank=True,
+        default='',
+        help_text='Pre-selected payment method in capture and manual transaction forms.',
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
