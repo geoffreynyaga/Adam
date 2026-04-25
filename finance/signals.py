@@ -53,9 +53,9 @@ def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
             },
         )
 
-    # Debt balance updates intentionally NOT done here. The service layer
-    # (finance/services/debt.py) is the single owner of debt arithmetic so
-    # imports, manual edits, and reversals all flow through one place.
+    if instance.debt_id and instance.direction == TransactionDirection.OUT:
+        from .services.debt import apply_repayment
+        apply_repayment(instance.debt, instance.amount_kes)
 
 
 @receiver(post_save, sender=PreSpentLedger)

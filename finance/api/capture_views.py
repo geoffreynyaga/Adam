@@ -12,6 +12,8 @@ from rest_framework.views import APIView
 from core.models import JobContext
 from finance.api.serializers import PreSpentLedgerSerializer, TransactionCreateSerializer, TransactionSerializer
 from finance.models import (
+    Debt,
+    DebtStatus,
     Envelope,
     FinanceCycle,
     FinancePinConfig,
@@ -147,6 +149,12 @@ def _build_finance_context(user, job_context: str, cycle) -> str:
     context_lines.append(
         'For system-level triggers like dual_pressure or telescoping_envelope, omit them unless the note itself explicitly says so.'
     )
+
+    active_debts = list(Debt.objects.filter(user=user, status=DebtStatus.ACTIVE).order_by('name'))
+    if active_debts:
+        context_lines.append('Active debts (set debt_id when the note is a repayment towards one of these):')
+        for debt in active_debts:
+            context_lines.append(f'- id={debt.pk}  {debt.name}  ({debt.kind})  balance: {debt.current_balance_kes} KES')
 
     context_lines.append('If the note contains multiple separate money events, do not guess. Return no tool call.')
     return '\n'.join(context_lines)
@@ -484,6 +492,13 @@ class TransactionCaptureView(APIView):
             payload['envelope'] = resolved_envelope.pk
         if resolved_contact:
             payload['counterparty_contact'] = str(resolved_contact.pk)
+
+        debt_id = claude_output.get('debt_id')
+        resolved_debt = None
+        if debt_id:
+            resolved_debt = Debt.objects.filter(pk=debt_id, user=request.user, status=DebtStatus.ACTIVE).first()
+        if resolved_debt:
+            payload['debt'] = resolved_debt.pk
 
         if is_prespent:
             return _create_prespent_from_capture(

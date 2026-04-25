@@ -275,6 +275,13 @@ CREATE_TRANSACTION_TOOL = {
                     "or an explicit cash-advance mention. Return an empty array or omit the field if none apply."
                 ),
             },
+            "debt_id": {
+                "type": "integer",
+                "description": (
+                    "Optional. Set to the id of the debt from the active debts list in context when this "
+                    "transaction is a repayment towards a named debt. Omit for all other transactions."
+                ),
+            },
         },
         "required": [
             "amount_kes",

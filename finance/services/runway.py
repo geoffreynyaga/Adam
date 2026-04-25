@@ -17,7 +17,7 @@ def compute_snapshot(cycle: FinanceCycle, snapshot_date: date) -> RunwaySnapshot
     today = snapshot_date
 
     days_elapsed = (today - cycle.cycle_start_date).days
-    days_remaining = (cycle.cycle_end_date - today).days
+    days_remaining = max(0, (cycle.cycle_end_date - today).days)
 
     total_spent = (
         Transaction.objects.filter(

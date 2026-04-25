@@ -16,6 +16,7 @@ from rest_framework.views import APIView
 from finance.models import (
     CommitmentStatus,
     CooldownState,
+    CycleStatus,
     Debt,
     Envelope,
     FinanceAnalysis,
@@ -166,10 +167,16 @@ class CloseCycleView(APIView):
         if not cycle:
             return Response({'detail': 'No open cycle.'}, status=status.HTTP_404_NOT_FOUND)
 
-        cycle.status = 'closed'
+        cycle.status = CycleStatus.CLOSED
         cycle.closed_at = timezone.now()
         cycle.save(update_fields=['status', 'closed_at'])
-        return Response({'closed': True, 'cycle_id': cycle.pk})
+
+        new_cycle = cycle_service.open_cycle(request.user)
+        return Response({
+            'closed': True,
+            'closed_cycle_id': cycle.pk,
+            'new_cycle': FinanceCycleSerializer(new_cycle).data,
+        })
 
 
 class EnvelopeListView(APIView):

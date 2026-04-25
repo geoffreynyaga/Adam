@@ -428,6 +428,29 @@ def _record_failure(user, context, kind: str, period_start: date, period_end: da
     )
 
 
+# ─── Cycle rollover ─────────────────────────────────────────────────────────
+
+@shared_task(name='finance.rollover_cycle')
+def rollover_cycle():
+    """Beat entry: 00:05 EAT on the 25th. Closes any cycles that ended yesterday and opens the next one."""
+    from datetime import timedelta
+    from finance.models import CycleStatus, FinanceCycle
+    from finance.services.cycle import open_cycle
+
+    yesterday = date.today() - timedelta(days=1)
+    expiring = FinanceCycle.objects.filter(
+        status=CycleStatus.OPEN,
+        cycle_end_date=yesterday,
+    ).select_related('user')
+
+    for cycle in expiring:
+        cycle.status = CycleStatus.CLOSED
+        cycle.closed_at = timezone.now()
+        cycle.save(update_fields=['status', 'closed_at'])
+        new_cycle = open_cycle(cycle.user)
+        logger.info('finance: rolled over cycle %d -> %d for user=%d', cycle.pk, new_cycle.pk, cycle.user_id)
+
+
 # ─── Manual retry (called from the retry API view) ──────────────────────────
 
 @shared_task(name='finance.retry_analysis')

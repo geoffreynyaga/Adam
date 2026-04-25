@@ -107,7 +107,12 @@ def seed_envelope_for_commitment(cycle: FinanceCycle, commitment: FinancialCommi
 def current_cycle(user: User) -> FinanceCycle | None:
     today = date.today()
     return (
-        FinanceCycle.objects.filter(user=user, status=CycleStatus.OPEN)
+        FinanceCycle.objects.filter(
+            user=user,
+            status=CycleStatus.OPEN,
+            cycle_start_date__lte=today,
+            cycle_end_date__gte=today,
+        )
         .order_by('-cycle_start_date')
         .first()
     )

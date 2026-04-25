@@ -270,4 +270,8 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'finance.dispatch_monthly_analyses',
         'schedule': crontab(hour=19, minute=0),  # 10pm EAT -- self-gates on cycle close date (24th)
     },
+    'finance-rollover-cycle': {
+        'task': 'finance.rollover_cycle',
+        'schedule': crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
+    },
 }
