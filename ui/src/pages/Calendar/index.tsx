@@ -4,9 +4,10 @@ import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calen
 import { addDays, endOfWeek, format, getDay, parse, startOfWeek, subDays } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import React, { useState } from 'react';
 
 import { CalendarSettingsDrawer } from './CalendarSettingsDrawer';
+import { CalendarToolbar } from '@/components/calendar/CalendarToolbar';
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
 import { StagedEventDetailPanel } from '@/components/calendar/StagedEventDetailPanel';
 import { Button } from '@/components/ui/Button';
@@ -20,6 +21,16 @@ const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales
 
 const DEFAULT_COLOR = '#78716c';
 const STAGED_COLOR = '#a8a29e';
+
+// A meeting is "meeting-ish" if it has attendees, a meet URL, or an organizer.
+// Non-meeting-ish events (solo blocks, reminders) render dimmed.
+function isMeetingIsh(resource: Meeting | StagedCalendarEvent): boolean {
+  const attendees = resource.attendees_json ?? [];
+  if (attendees.length > 0) return true;
+  if (resource.meeting_url) return true;
+  if (resource.organizer_email) return true;
+  return false;
+}
 
 // ─── Unified event shape for RBC ─────────────────────────────────────────────
 
@@ -128,25 +139,59 @@ export function Calendar() {
 
   const isLoading = meetingsLoading || stagedLoading;
 
+  const eventsForCurrentDay = rbcEvents.filter(ev => {
+    const d = ev.start;
+    return (
+      d.getFullYear() === date.getFullYear() &&
+      d.getMonth() === date.getMonth() &&
+      d.getDate() === date.getDate()
+    );
+  });
+  const noEventsToday = !isLoading && view === 'day' && eventsForCurrentDay.length === 0;
+
+  // Scroll to the first event of the day, or 10 AM if there are none.
+  const scrollToTime = React.useMemo(() => {
+    const todayEvents = rbcEvents.filter(ev => {
+      const d = ev.start;
+      return (
+        d.getFullYear() === date.getFullYear() &&
+        d.getMonth() === date.getMonth() &&
+        d.getDate() === date.getDate()
+      );
+    });
+    if (todayEvents.length > 0) {
+      const earliest = todayEvents.reduce((a, b) => (a.start < b.start ? a : b));
+      // Scroll to 30 min before the first event so it's visible at the top
+      const t = new Date(earliest.start);
+      t.setMinutes(t.getMinutes() - 30);
+      return t;
+    }
+    const fallback = new Date(date);
+    fallback.setHours(10, 0, 0, 0);
+    return fallback;
+  }, [rbcEvents, date]);
+
   function eventStyleGetter(ev: RBCEvent) {
     if (ev.kind === 'staged') {
+      const meetingIsh = isMeetingIsh(ev.resource);
       return {
         style: {
           backgroundColor: 'transparent',
           color: STAGED_COLOR,
           border: `2px dashed ${STAGED_COLOR}`,
           borderRadius: '4px',
-          opacity: 0.85,
+          opacity: meetingIsh ? 0.85 : 0.35,
         },
       };
     }
 
     const meeting = ev.resource as Meeting;
     const color = meeting.job_context?.color_hex ?? DEFAULT_COLOR;
+    const dim = !isMeetingIsh(meeting);
     return {
       style: {
-        backgroundColor: color,
-        color: '#fff',
+        backgroundColor: dim ? '#e7e5e4' : color,
+        color: dim ? '#a8a29e' : '#fff',
         border: 'none',
         borderRadius: '4px',
         opacity: meeting.is_cancelled ? 0.45 : 1,
@@ -168,6 +213,7 @@ export function Calendar() {
     <>
       <PageWrapper
         title="Calendar"
+        hideSubtitleOnMobile
         subtitle="Meetings synced from your device."
         action={
           <Button
@@ -190,6 +236,31 @@ export function Calendar() {
             <div className="flex items-center justify-center h-64 text-sm text-stone-400">
               Loading meetings...
             </div>
+          ) : noEventsToday ? (
+            <div className="flex flex-col">
+              {React.createElement(CalendarToolbar as React.ComponentType<any>, {
+                date,
+                view,
+                views: ['day', 'week'],
+                onNavigate: (action: string) => {
+                  if (action === 'PREV') setDate(subDays(date, 1));
+                  else if (action === 'NEXT') setDate(addDays(date, 1));
+                  else if (action === 'TODAY') setDate(new Date());
+                },
+                onView: setView,
+                label: format(date, 'EEE d MMM'),
+              })}
+              <div className="flex flex-col items-center justify-center py-20 text-stone-400">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mb-3 opacity-40">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+                  <line x1="16" y1="2" x2="16" y2="6" />
+                  <line x1="8" y1="2" x2="8" y2="6" />
+                  <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+                <p className="text-sm font-medium">Nothing on this day</p>
+                <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
+              </div>
+            </div>
           ) : (
             <div className="h-full rbc-wrapper">
               <BigCalendar
@@ -207,6 +278,8 @@ export function Calendar() {
                 titleAccessor="title"
                 startAccessor="start"
                 endAccessor="end"
+                scrollToTime={scrollToTime}
+                components={{ toolbar: CalendarToolbar as React.ComponentType<any> }}
               />
             </div>
           )}
