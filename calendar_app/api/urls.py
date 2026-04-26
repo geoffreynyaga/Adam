@@ -3,6 +3,9 @@ from django.urls import path
 from .views import (
     MeetingDetailView,
     MeetingListView,
+    MeetingSuggestionApproveView,
+    MeetingSuggestionDismissView,
+    MeetingSuggestionListView,
     StagedCalendarEventNotesView,
     StagedCalendarEventSyncView,
 )
@@ -10,6 +13,9 @@ from .views import (
 urlpatterns = [
     path('meetings/', MeetingListView.as_view(), name='calendar-meeting-list'),
     path('meetings/<int:pk>/', MeetingDetailView.as_view(), name='calendar-meeting-detail'),
+    path('meetings/suggestions/', MeetingSuggestionListView.as_view(), name='calendar-suggestion-list'),
+    path('meetings/suggestions/<int:pk>/approve/', MeetingSuggestionApproveView.as_view(), name='calendar-suggestion-approve'),
+    path('meetings/suggestions/<int:pk>/dismiss/', MeetingSuggestionDismissView.as_view(), name='calendar-suggestion-dismiss'),
     path('staged-events/sync/', StagedCalendarEventSyncView.as_view(), name='calendar-staged-event-sync'),
     path('staged-events/<int:pk>/notes/', StagedCalendarEventNotesView.as_view(), name='calendar-staged-event-notes'),
 ]

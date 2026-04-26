@@ -89,6 +89,12 @@ class Meeting(models.Model):
     notes_saved_at = models.DateTimeField(null=True, blank=True)
     notes_file_path = models.CharField(max_length=500, blank=True, default='')
 
+    counterparties = models.ManyToManyField(
+        'people.Contact',
+        blank=True,
+        related_name='meetings',
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -103,3 +109,62 @@ class Meeting(models.Model):
 
     def __str__(self) -> str:
         return f'{self.title} ({self.starts_at:%Y-%m-%d %H:%M})'
+
+
+class SuggestionStatus(models.TextChoices):
+    PENDING = 'pending', 'Pending'
+    APPROVED = 'approved', 'Approved'
+    DISMISSED = 'dismissed', 'Dismissed'
+
+
+class MeetingSuggestion(models.Model):
+    """
+    An AI-extracted action item from a meeting's pasted notes.
+
+    Created by the Haiku extraction Celery task after note-save.
+    Approving creates a Task and links it via resulting_task.
+    Dismissed rows are retained so the same suggestion is never re-extracted.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='meeting_suggestions',
+    )
+    meeting = models.ForeignKey(
+        Meeting,
+        on_delete=models.CASCADE,
+        related_name='suggestions',
+    )
+    title = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default='')
+    source_excerpt = models.TextField(blank=True, default='')
+
+    status = models.CharField(
+        max_length=20,
+        choices=SuggestionStatus.choices,
+        default=SuggestionStatus.PENDING,
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    dismissed_at = models.DateTimeField(null=True, blank=True)
+
+    resulting_task = models.ForeignKey(
+        'tasks.Task',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='meeting_suggestion',
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['meeting']),
+        ]
+
+    def __str__(self) -> str:
+        return f'[{self.status}] {self.title}'

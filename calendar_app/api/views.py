@@ -10,14 +10,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from calendar_app.models import Meeting, StagedCalendarEvent
-from core.notes import append_note, loose_meeting_path, one_on_one_path, project_prefix
+from calendar_app.models import Meeting, MeetingSuggestion, StagedCalendarEvent, SuggestionStatus
+from core.notes import loose_meeting_path, one_on_one_path, prepend_note, project_prefix
 from people.models import Contact
 
 from .serializers import (
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
+    MeetingSuggestionSerializer,
     MeetingSyncRequestSerializer,
     StagedCalendarEventSyncSerializer,
 )
@@ -164,7 +165,7 @@ class StagedCalendarEventNotesView(APIView):
             },
         )
         note_block = _format_note_block(meeting, notes_markdown)
-        append_note(resolved_path, note_block)
+        prepend_note(resolved_path, note_block)
 
         meeting.job_context = job_context
         meeting.project = project
@@ -181,6 +182,14 @@ class StagedCalendarEventNotesView(APIView):
                 'updated_at',
             ]
         )
+
+        matched_contacts = _match_attendees(request.user, meeting, job_context)
+        if matched_contacts:
+            meeting.counterparties.set(matched_contacts)
+            _create_interactions(request.user, meeting, matched_contacts, notes_markdown)
+
+        from calendar_app.tasks import extract_meeting_suggestions
+        extract_meeting_suggestions.delay(meeting.pk)
 
         return Response(MeetingDetailSerializer(meeting).data)
 
@@ -252,3 +261,138 @@ def _format_note_block(meeting: Meeting, notes_markdown: str) -> str:
     header = f'## {meeting_day} {meeting.title}\n'
     metadata = f'<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n'
     return f'\n{header}{metadata}{notes_markdown}\n'
+
+
+class MeetingSuggestionListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='List meeting suggestions',
+        parameters=[OpenApiParameter('status', str, description='Filter by status: pending | approved | dismissed')],
+        responses={200: MeetingSuggestionSerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        qs = MeetingSuggestion.objects.filter(user=request.user).select_related('meeting', 'resulting_task')
+        status_filter = request.query_params.get('status')
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+        return Response(MeetingSuggestionSerializer(qs, many=True).data)
+
+
+class MeetingSuggestionApproveView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Approve a suggestion and create a Task',
+        responses={200: MeetingSuggestionSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        suggestion = _get_suggestion_or_404(request, pk)
+
+        if suggestion.status != SuggestionStatus.PENDING:
+            return Response(
+                {'detail': f'Suggestion is already {suggestion.status}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from tasks.models import Task, TaskSource, TaskStatus
+
+        with transaction.atomic():
+            task = Task.objects.create(
+                title=suggestion.title,
+                ai_description=suggestion.description,
+                context=suggestion.meeting.job_context,
+                project=suggestion.meeting.project,
+                source=TaskSource.AI_MEETING_EXTRACT,
+                status=TaskStatus.ACTIVE,
+                ai_generated=True,
+                linked_meeting=suggestion.meeting,
+                created_by=request.user,
+            )
+            suggestion.status = SuggestionStatus.APPROVED
+            suggestion.approved_at = timezone.now()
+            suggestion.resulting_task = task
+            suggestion.save(update_fields=['status', 'approved_at', 'resulting_task', 'updated_at'])
+
+        return Response(MeetingSuggestionSerializer(suggestion).data)
+
+
+class MeetingSuggestionDismissView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Dismiss a suggestion',
+        responses={200: MeetingSuggestionSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        suggestion = _get_suggestion_or_404(request, pk)
+
+        if suggestion.status != SuggestionStatus.PENDING:
+            return Response(
+                {'detail': f'Suggestion is already {suggestion.status}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        suggestion.status = SuggestionStatus.DISMISSED
+        suggestion.dismissed_at = timezone.now()
+        suggestion.save(update_fields=['status', 'dismissed_at', 'updated_at'])
+        return Response(MeetingSuggestionSerializer(suggestion).data)
+
+
+def _get_suggestion_or_404(request: Request, pk: int) -> MeetingSuggestion:
+    from django.http import Http404
+
+    try:
+        return MeetingSuggestion.objects.select_related('meeting', 'resulting_task').get(pk=pk, user=request.user)
+    except MeetingSuggestion.DoesNotExist:
+        raise Http404
+
+
+def _match_attendees(user, meeting: Meeting, job_context) -> list:
+    """Match attendees_json entries against Contact rows. Returns matched Contact instances."""
+    from people.models import Contact
+
+    attendees = meeting.attendees_json or []
+    user_emails = {user.email.lower()}
+    matched = []
+
+    qs = Contact.objects.filter(created_by=user)
+    if job_context:
+        qs = qs.filter(context=job_context)
+
+    for attendee in attendees:
+        email = str(attendee.get('email', '')).strip().lower()
+        name = str(attendee.get('name', '')).strip()
+
+        if email in user_emails:
+            continue
+
+        contact = None
+        if email:
+            contact = qs.filter(aliases__icontains=email).first()
+        if not contact and name:
+            contact = qs.filter(full_name__iexact=name).first()
+
+        if contact and contact not in matched:
+            matched.append(contact)
+
+    return matched
+
+
+def _create_interactions(user, meeting: Meeting, contacts: list, notes_markdown: str) -> None:
+    """Log a neutral meeting Interaction for each matched contact."""
+    from people.models import Interaction, InteractionType, Sentiment
+
+    summary = notes_markdown[:280]
+    for contact in contacts:
+        Interaction.objects.create(
+            contact=contact,
+            interaction_type=InteractionType.MEETING,
+            sentiment=Sentiment.NEUTRAL,
+            summary=summary,
+            occurred_at=meeting.starts_at,
+            created_by=user,
+        )

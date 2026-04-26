@@ -106,6 +106,31 @@ def append_note(relative_path: str, block: str) -> str:
     return write_note(relative_path, f'{existing}{joiner}{block}', overwrite=True)
 
 
+def prepend_note(relative_path: str, block: str) -> str:
+    """
+    Insert block before the first ## meeting entry in the file so the newest
+    note appears at the top. Preserves frontmatter and any header lines above
+    the first ## section.
+
+    If no ## entry exists yet (first save), the block is appended after the
+    existing header content.
+    """
+    existing = read_note(relative_path) or ''
+    import re
+    # Find the position of the first ## date entry (## YYYY-MM-DD ...)
+    match = re.search(r'\n(## \d{4}-\d{2}-\d{2})', existing)
+    if match:
+        split_at = match.start() + 1  # keep the \n before ## in the header section
+        header = existing[:split_at]
+        rest = existing[split_at:]
+        return write_note(relative_path, f'{header}{block.strip()}\n\n{rest}', overwrite=True)
+    # No existing meeting entries -- first save
+    joiner = '\n\n' if existing and not existing.endswith('\n\n') else (
+        '\n' if existing and not existing.endswith('\n') else ''
+    )
+    return write_note(relative_path, f'{existing}{joiner}{block.strip()}\n', overwrite=True)
+
+
 def load_skill(name: str) -> str:
     """
     Load a skill file by name (without the .md extension).

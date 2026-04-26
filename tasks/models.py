@@ -19,6 +19,7 @@ class TaskSource(models.TextChoices):
     MEET = 'meet', 'Google Meet'
     CALENDAR = 'calendar', 'Calendar'
     MANUAL = 'manual', 'Manual'
+    AI_MEETING_EXTRACT = 'ai_meeting_extract', 'AI Meeting Extract'
 
 
 class TaskStatus(models.TextChoices):
@@ -150,6 +151,13 @@ class Task(models.Model):
         default=TaskStatus.ACTIVE,
     )
 
+    linked_meeting = models.ForeignKey(
+        'calendar_app.Meeting',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='suggested_tasks',
+    )
     pair_id = models.UUIDField(
         null=True,
         blank=True,

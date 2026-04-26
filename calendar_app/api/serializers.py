@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from calendar_app.models import Meeting, StagedCalendarEvent
+from calendar_app.models import Meeting, MeetingSuggestion, StagedCalendarEvent
 from core.models import JobContext
 from tasks.models import Project
 
@@ -120,3 +120,27 @@ class MeetingNotesSerializer(serializers.Serializer):
         allow_null=True,
     )
     is_one_on_one = serializers.BooleanField(required=False, default=False)
+
+
+class MeetingSuggestionSerializer(serializers.ModelSerializer):
+    meeting_title = serializers.CharField(source='meeting.title', read_only=True)
+    meeting_date = serializers.DateField(source='meeting.starts_on_date', read_only=True)
+    resulting_task_id = serializers.IntegerField(source='resulting_task.id', read_only=True, allow_null=True)
+
+    class Meta:
+        model = MeetingSuggestion
+        fields = [
+            'id',
+            'meeting',
+            'meeting_title',
+            'meeting_date',
+            'title',
+            'description',
+            'source_excerpt',
+            'status',
+            'approved_at',
+            'dismissed_at',
+            'resulting_task_id',
+            'created_at',
+        ]
+        read_only_fields = fields
