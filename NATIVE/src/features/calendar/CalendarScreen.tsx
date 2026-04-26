@@ -24,14 +24,11 @@ import { CalendarPickerSheet } from './components/CalendarPickerSheet';
 import { EventCard } from './components/EventCard';
 import { EventDetailSheet } from './components/EventDetailSheet';
 import { MeetingNotesSheet } from './components/MeetingNotesSheet';
-import { MiniCalendar } from './components/MiniCalendar';
-import { TimelineSlot } from './components/TimelineSlot';
 import { styles } from './styles';
 import type { CalendarView, DeviceCalendarSummary, DeviceEvent, JobContext, ProjectOption } from './types';
 import {
   DAYS_SHORT,
   MONTH_LABELS,
-  buildTimelineHours,
   buildWeekDates,
   buildDefaultWorkweekRange,
   calendarColor,
@@ -40,7 +37,6 @@ import {
   extractMeetingUrl,
   extractOrganizerEmail,
   formatTime,
-  getDates,
 } from './utils';
 
 const DEFAULT_PERMISSION_MESSAGE =
@@ -53,8 +49,6 @@ export function CalendarScreen() {
   const today = useMemo(() => new Date(), []);
   const [view, setView] = useState<CalendarView>('agenda');
   const [selectedDate, setSelectedDate] = useState(dateStr(today));
-  const [calYear, setCalYear] = useState(today.getFullYear());
-  const [calMonth, setCalMonth] = useState(today.getMonth());
   const [detailEvent, setDetailEvent] = useState<DeviceEvent | null>(null);
   const [notesEvent, setNotesEvent] = useState<DeviceEvent | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<string>('undetermined');
@@ -289,7 +283,6 @@ export function CalendarScreen() {
     [events, selectedDate]
   );
 
-  const dates = getDates(calYear, calMonth);
   const eventsByDate = useMemo(
     () =>
       events.reduce<Record<string, DeviceEvent[]>>((accumulator, event) => {
@@ -301,7 +294,6 @@ export function CalendarScreen() {
   );
   const agendaDates = useMemo(() => [...new Set(events.map((event) => event.date))].sort(), [events]);
   const weekDates = useMemo(() => buildWeekDates(selectedDate), [selectedDate]);
-  const timelineHours = useMemo(() => buildTimelineHours(), []);
   const todayLabel = dateStr(new Date());
   const hasSelection = selectedCalendarIds.length > 0;
 
@@ -470,7 +462,7 @@ export function CalendarScreen() {
             <View>
               <Text style={styles.screenTitle}>Calendar</Text>
               <Text style={styles.screenSub}>
-                {MONTH_LABELS[calMonth]} {calYear}
+                {MONTH_LABELS[today.getMonth()]} {today.getFullYear()}
               </Text>
             </View>
             <TouchableOpacity
@@ -491,7 +483,6 @@ export function CalendarScreen() {
           <SegmentedControl
             segments={[
               { key: 'agenda', label: 'Agenda' },
-              { key: 'day', label: 'Day' },
               { key: 'week', label: 'Week' },
             ]}
             selectedKey={view}
@@ -499,35 +490,6 @@ export function CalendarScreen() {
             style={styles.viewToggle}
           />
         </AnimatedEntrance>
-
-        {(view === 'agenda' || view === 'week') && (
-          <AnimatedEntrance delay={100}>
-            <MiniCalendar
-              year={calYear}
-              month={calMonth}
-              dates={dates}
-              selectedDate={selectedDate}
-              eventsByDate={eventsByDate}
-              onSelectDate={setSelectedDate}
-              onPreviousMonth={() => {
-                if (calMonth === 0) {
-                  setCalMonth(11);
-                  setCalYear((year) => year - 1);
-                } else {
-                  setCalMonth((month) => month - 1);
-                }
-              }}
-              onNextMonth={() => {
-                if (calMonth === 11) {
-                  setCalMonth(0);
-                  setCalYear((year) => year + 1);
-                } else {
-                  setCalMonth((month) => month + 1);
-                }
-              }}
-            />
-          </AnimatedEntrance>
-        )}
 
         <ScrollView
           style={styles.scroll}
@@ -591,51 +553,6 @@ export function CalendarScreen() {
                       </AnimatedEntrance>
                     );
                   })}
-                </>
-              )}
-
-              {view === 'day' && (
-                <>
-                  <View style={styles.dayNav}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        const prev = new Date(`${selectedDate}T00:00:00`);
-                        prev.setDate(prev.getDate() - 1);
-                        setSelectedDate(dateStr(prev));
-                      }}
-                    >
-                      <Ionicons name="chevron-back" color={Colors.textSecondary} size={18} />
-                    </TouchableOpacity>
-                    <Text style={styles.dayNavLabel}>
-                      {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-US', {
-                        weekday: 'long',
-                        month: 'long',
-                        day: 'numeric',
-                      })}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => {
-                        const next = new Date(`${selectedDate}T00:00:00`);
-                        next.setDate(next.getDate() + 1);
-                        setSelectedDate(dateStr(next));
-                      }}
-                    >
-                      <Ionicons name="chevron-forward" color={Colors.textSecondary} size={18} />
-                    </TouchableOpacity>
-                  </View>
-                  {selectedEvents.length ? (
-                    timelineHours.map((hour) => {
-                      const slotEvents = selectedEvents.filter(
-                        (event) => new Date(event.startsAt).getHours() === hour
-                      );
-                      return <TimelineSlot key={hour} hour={hour} events={slotEvents} />;
-                    })
-                  ) : (
-                    <View style={styles.emptyDay}>
-                      <Text style={styles.emptyDayText}>No events on this day</Text>
-                      <Text style={styles.emptyDaySub}>Your selected calendars are quiet here.</Text>
-                    </View>
-                  )}
                 </>
               )}
 

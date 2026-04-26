@@ -46,4 +46,4 @@ export type ProjectOption = {
   contextSlug: string | null;
 };
 
-export type CalendarView = 'agenda' | 'day' | 'week';
+export type CalendarView = 'agenda' | 'week';

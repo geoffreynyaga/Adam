@@ -183,8 +183,16 @@ export const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     ...Shadows.sm,
   },
+  eventCardNoted: {
+    backgroundColor: Colors.successLight,
+    borderColor: '#BBF7D0',
+  },
   eventBody: {
     padding: Spacing.lg,
+  },
+  eventBodyNoted: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
   },
   eventHeaderRow: {
     flexDirection: 'row',
@@ -207,6 +215,9 @@ export const styles = StyleSheet.create({
     color: Colors.textPrimary,
     flex: 1,
   },
+  eventTitleNoted: {
+    color: Colors.textSecondary,
+  },
   eventTypeBadge: {
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.sm,
@@ -216,10 +227,28 @@ export const styles = StyleSheet.create({
     ...Typography.labelSmall,
     textTransform: 'capitalize',
   },
+  eventNotedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 3,
+    backgroundColor: '#DCFCE7',
+  },
+  eventNotedBadgeText: {
+    ...Typography.labelSmall,
+    color: Colors.success,
+  },
   eventTime: {
     ...Typography.bodySmall,
     color: Colors.textSecondary,
     marginTop: Spacing.sm,
+  },
+  eventTimeNoted: {
+    ...Typography.labelSmall,
+    color: Colors.textTertiary,
+    marginTop: 2,
   },
   eventLocation: {
     ...Typography.bodySmall,
