@@ -1,4 +1,4 @@
-import { post } from './utils';
+import { get, post } from './utils';
 
 export interface SyncMeetingPayload {
   device_event_id: string;
@@ -52,8 +52,32 @@ export interface SaveMeetingNotesPayload {
   is_one_on_one?: boolean;
 }
 
+export interface MeetingSuggestion {
+  id: number;
+  meeting: number;
+  meeting_title: string;
+  meeting_date: string;
+  title: string;
+  description: string;
+  source_excerpt: string;
+  status: 'pending' | 'approved' | 'dismissed';
+  approved_at: string | null;
+  dismissed_at: string | null;
+  resulting_task_id: number | null;
+  created_at: string;
+}
+
 export const SyncMeetingsAPI = (meetings: SyncMeetingPayload[]) =>
   post<MeetingRecord[]>('/api/calendar/staged-events/sync/', { meetings });
 
 export const SaveMeetingNotesAPI = (id: number, payload: SaveMeetingNotesPayload) =>
   post<ConfirmedMeetingRecord>(`/api/calendar/staged-events/${id}/notes/`, payload);
+
+export const GetMeetingSuggestionsAPI = (meetingId: number) =>
+  get<MeetingSuggestion[]>(`/api/calendar/meetings/suggestions/?meeting=${meetingId}`);
+
+export const ApproveSuggestionAPI = (pk: number) =>
+  post<MeetingSuggestion>(`/api/calendar/meetings/suggestions/${pk}/approve/`, {});
+
+export const DismissSuggestionAPI = (pk: number) =>
+  post<MeetingSuggestion>(`/api/calendar/meetings/suggestions/${pk}/dismiss/`, {});

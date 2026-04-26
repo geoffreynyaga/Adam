@@ -526,9 +526,10 @@ This file gets:
   toggle, project picker, save button.
 - ✓ POST notes to a backend endpoint.
   Implemented as `POST /api/calendar/staged-events/<pk>/notes/` after staged sync.
-- Show, on the event sheet, any AI-extracted suggestions or summary the backend
+- ✓ Show, on the event sheet, any AI-extracted suggestions or summary the backend
   has produced (poll once after save, or just say "summary will appear in War
-  Room" -- decide in 4.x).
+  Room" -- decide in 4.x). Implemented: after note-save the detail sheet re-opens
+  and polls for suggestions every 6s for up to 30s. Approve/dismiss inline.
 
 This file does **not** get:
 
@@ -858,9 +859,9 @@ Still open, please answer:
     attendee picker (Q1), most "unknown attendees" will be ones you actively
     added, so the prompt to save as contact should happen inline in the
     picker, not asynchronously.
-13. **Google Doc deep link in the meeting sheet (option 2 from 1.7)** -- add
-    in v1 alongside the paste box, or wait until you ask for it? It's ~10
-    lines, so I'd add it now.
+13. ✓ **Google Doc deep link in the meeting sheet (option 2 from 1.7)** -- added.
+    EventDetailSheet parses event.note for a docs.google.com URL and shows
+    an "Open meeting notes in Google Docs" button.
 14. **`MeetingSuggestion` UI scope:** is the suggestions section inside the
     meeting detail sheet enough for v1, or do you also want the global
     "Pending suggestions" tab/screen on day one? Building both is fine; just

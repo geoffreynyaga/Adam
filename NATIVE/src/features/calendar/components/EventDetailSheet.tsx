@@ -1,26 +1,116 @@
-import React from 'react';
-import { Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Text, TouchableOpacity, View } from 'react-native';
 
+import {
+  ApproveSuggestionAPI,
+  DismissSuggestionAPI,
+  GetMeetingSuggestionsAPI,
+  type MeetingSuggestion,
+} from '@/api/calendar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { Spacing } from '@/constants/theme';
+import { Colors, Spacing, Typography, Radius } from '@/constants/theme';
 
 import { styles } from '../styles';
 import type { DeviceEvent } from '../types';
 
+const POLL_INTERVAL_MS = 6000;
+const POLL_MAX_ATTEMPTS = 5;
+
+function extractGoogleDocUrl(text: string): string | null {
+  const match = text.match(/https:\/\/docs\.google\.com\/\S+/);
+  return match ? match[0].replace(/[)>\].,;]+$/, '') : null;
+}
+
 /**
- * Read-only event detail sheet with a hand-off into note capture.
+ * Read-only event detail sheet with Google Doc link, note hand-off,
+ * and a live suggestions section that polls after notes are saved.
  */
 export function EventDetailSheet({
   event,
   onClose,
   onOpenNotes,
+  onSuggestionActioned,
 }: {
   event: DeviceEvent | null;
   onClose: () => void;
   onOpenNotes: (event: DeviceEvent) => void;
+  onSuggestionActioned?: () => void;
 }) {
+  const [suggestions, setSuggestions] = useState<MeetingSuggestion[]>([]);
+  const [suggestionsLoading, setSuggestionsLoading] = useState(false);
+  const [suggestionsChecked, setSuggestionsChecked] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const attemptsRef = useRef(0);
+
+  const backendMeetingId = event?.backendMeetingId ?? null;
+
+  useEffect(() => {
+    if (!backendMeetingId) {
+      setSuggestions([]);
+      setSuggestionsChecked(false);
+      return;
+    }
+
+    setSuggestionsLoading(true);
+    setSuggestionsChecked(false);
+    attemptsRef.current = 0;
+
+    const poll = async () => {
+      attemptsRef.current += 1;
+      try {
+        const results = await GetMeetingSuggestionsAPI(backendMeetingId);
+        setSuggestions(results);
+        if (results.length > 0 || attemptsRef.current >= POLL_MAX_ATTEMPTS) {
+          setSuggestionsLoading(false);
+          setSuggestionsChecked(true);
+          return;
+        }
+      } catch {
+        setSuggestionsLoading(false);
+        setSuggestionsChecked(true);
+        return;
+      }
+      if (attemptsRef.current < POLL_MAX_ATTEMPTS) {
+        pollRef.current = setTimeout(poll, POLL_INTERVAL_MS);
+      } else {
+        setSuggestionsLoading(false);
+        setSuggestionsChecked(true);
+      }
+    };
+
+    poll();
+
+    return () => {
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
+  }, [backendMeetingId]);
+
+  const handleApprove = async (suggestion: MeetingSuggestion) => {
+    try {
+      const updated = await ApproveSuggestionAPI(suggestion.id);
+      setSuggestions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+      onSuggestionActioned?.();
+    } catch {
+      // leave as-is; user can retry
+    }
+  };
+
+  const handleDismiss = async (suggestion: MeetingSuggestion) => {
+    try {
+      const updated = await DismissSuggestionAPI(suggestion.id);
+      setSuggestions((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+    } catch {
+      // leave as-is
+    }
+  };
+
   if (!event) return null;
+
+  const docUrl = event.note ? extractGoogleDocUrl(event.note) : null;
+  const pendingSuggestions = suggestions.filter((s) => s.status === 'pending');
+  const approvedSuggestions = suggestions.filter((s) => s.status === 'approved');
 
   return (
     <BottomSheet visible={!!event} onClose={onClose} title="Event">
@@ -32,21 +122,87 @@ export function EventDetailSheet({
         </Text>
         {event.location ? <Text style={styles.detailLocation}>{event.location}</Text> : null}
         {event.note ? <Text style={styles.detailNote}>{event.note}</Text> : null}
+
+        {docUrl ? (
+          <TouchableOpacity
+            style={detailStyles.docLink}
+            onPress={() => Linking.openURL(docUrl)}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="document-text-outline" size={16} color={Colors.accent} />
+            <Text style={detailStyles.docLinkText}>Open meeting notes in Google Docs</Text>
+            <Ionicons name="open-outline" size={14} color={Colors.textTertiary} />
+          </TouchableOpacity>
+        ) : null}
+
         {event.attendeeNames.length ? (
           <View style={styles.attendeeBlock}>
             <Text style={styles.attendeeLabel}>Attendees</Text>
             <Text style={styles.attendeeText}>{event.attendeeNames.join(', ')}</Text>
           </View>
         ) : null}
+
         {event.notesSavedAt ? (
           <View style={styles.attendeeBlock}>
-            <Text style={styles.attendeeLabel}>Saved notes</Text>
+            <Text style={styles.attendeeLabel}>Notes saved</Text>
             <Text style={styles.attendeeText}>{new Date(event.notesSavedAt).toLocaleString()}</Text>
             {event.notesFilePath ? <Text style={styles.detailPath}>{event.notesFilePath}</Text> : null}
           </View>
         ) : null}
+
+        {backendMeetingId ? (
+          <View style={detailStyles.suggestionsBlock}>
+            <Text style={detailStyles.suggestionsLabel}>Action items</Text>
+
+            {suggestionsLoading && !suggestionsChecked ? (
+              <View style={detailStyles.suggestionsLoading}>
+                <ActivityIndicator size="small" color={Colors.accent} />
+                <Text style={detailStyles.suggestionsLoadingText}>Extracting action items...</Text>
+              </View>
+            ) : null}
+
+            {suggestionsChecked && suggestions.length === 0 ? (
+              <Text style={detailStyles.suggestionsEmpty}>No action items extracted.</Text>
+            ) : null}
+
+            {pendingSuggestions.map((s) => (
+              <View key={s.id} style={detailStyles.suggestionCard}>
+                <Text style={detailStyles.suggestionTitle}>{s.title}</Text>
+                {s.description ? (
+                  <Text style={detailStyles.suggestionDesc}>{s.description}</Text>
+                ) : null}
+                <View style={detailStyles.suggestionActions}>
+                  <TouchableOpacity
+                    style={[detailStyles.actionBtn, detailStyles.approveBtn]}
+                    onPress={() => handleApprove(s)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="checkmark" size={14} color={Colors.success} />
+                    <Text style={[detailStyles.actionBtnText, { color: Colors.success }]}>Add task</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[detailStyles.actionBtn, detailStyles.dismissBtn]}
+                    onPress={() => handleDismiss(s)}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons name="close" size={14} color={Colors.textTertiary} />
+                    <Text style={[detailStyles.actionBtnText, { color: Colors.textTertiary }]}>Dismiss</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+
+            {approvedSuggestions.map((s) => (
+              <View key={s.id} style={[detailStyles.suggestionCard, detailStyles.suggestionApproved]}>
+                <Ionicons name="checkmark-circle" size={14} color={Colors.success} style={{ marginBottom: 2 }} />
+                <Text style={[detailStyles.suggestionTitle, { color: Colors.textSecondary }]}>{s.title}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
         <Button
-          label="Add notes"
+          label={event.notesSavedAt ? 'Edit notes' : 'Add notes'}
           onPress={() => onOpenNotes(event)}
           fullWidth
           style={{ marginTop: Spacing.xl }}
@@ -56,9 +212,104 @@ export function EventDetailSheet({
           variant="secondary"
           onPress={onClose}
           fullWidth
-          style={{ marginTop: Spacing.xxl }}
+          style={{ marginTop: Spacing.md }}
         />
       </View>
     </BottomSheet>
   );
 }
+
+import { StyleSheet } from 'react-native';
+
+const detailStyles = StyleSheet.create({
+  docLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.accentLight,
+    backgroundColor: Colors.accentMuted,
+    alignSelf: 'flex-start',
+  },
+  docLinkText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.accent,
+    flex: 1,
+  },
+  suggestionsBlock: {
+    marginTop: Spacing.xl,
+  },
+  suggestionsLabel: {
+    ...Typography.label,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  suggestionsLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+  },
+  suggestionsLoadingText: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+  },
+  suggestionsEmpty: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    fontStyle: 'italic',
+  },
+  suggestionCard: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+  },
+  suggestionApproved: {
+    backgroundColor: Colors.successLight,
+    borderColor: '#BBF7D0',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  suggestionTitle: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textPrimary,
+    marginBottom: 4,
+  },
+  suggestionDesc: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.sm,
+  },
+  suggestionActions: {
+    flexDirection: 'row',
+    gap: Spacing.sm,
+  },
+  actionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+  },
+  approveBtn: {
+    borderColor: Colors.success,
+    backgroundColor: Colors.successLight,
+  },
+  dismissBtn: {
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+  },
+  actionBtnText: {
+    ...Typography.labelSmall,
+  },
+});

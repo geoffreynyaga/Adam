@@ -275,8 +275,11 @@ class MeetingSuggestionListView(APIView):
     def get(self, request: Request) -> Response:
         qs = MeetingSuggestion.objects.filter(user=request.user).select_related('meeting', 'resulting_task')
         status_filter = request.query_params.get('status')
+        meeting_id = request.query_params.get('meeting')
         if status_filter:
             qs = qs.filter(status=status_filter)
+        if meeting_id:
+            qs = qs.filter(meeting_id=meeting_id)
         return Response(MeetingSuggestionSerializer(qs, many=True).data)
 
 

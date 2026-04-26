@@ -395,9 +395,16 @@ export function CalendarScreen() {
             }
           : current
       );
+      const updatedEvent: typeof notesEvent = {
+        ...notesEvent,
+        backendMeetingId: saved.id,
+        notesSavedAt: saved.notes_saved_at ?? undefined,
+        notesFilePath: saved.notes_file_path || undefined,
+      };
       setIsNotesOpen(false);
       setNotesEvent(null);
       setNotesMarkdown('');
+      setDetailEvent(updatedEvent);
     } catch (error) {
       setNotesError(error instanceof Error ? error.message : 'Could not save notes.');
     } finally {
@@ -632,6 +639,7 @@ export function CalendarScreen() {
         event={detailEvent}
         onClose={() => setDetailEvent(null)}
         onOpenNotes={openNotesSheet}
+        onSuggestionActioned={() => bootstrapCalendarState(false)}
       />
 
       <MeetingNotesSheet
