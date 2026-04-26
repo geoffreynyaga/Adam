@@ -1,7 +1,8 @@
-from rest_framework import serializers
-
 from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent
 from core.models import JobContext
+from people.matching import match_attendees
+from people.models import Contact
+from rest_framework import serializers
 from tasks.models import Project
 
 
@@ -148,9 +149,38 @@ class MeetingListSerializer(serializers.ModelSerializer):
 
 class MeetingDetailSerializer(MeetingListSerializer):
     source_event_id = serializers.IntegerField(read_only=True)
+    counterparties = serializers.SerializerMethodField()
+
+    def get_counterparties(self, obj):
+        attendees = obj.attendees_json or []
+        if not attendees:
+            return []
+
+        # Scope to contacts owned by the meeting's user. When the meeting has
+        # a job context, restrict further; otherwise fall back to all active
+        # contacts in the user's pool so the UI can still surface known people
+        # before notes are saved.
+        contacts_qs = Contact.objects.filter(is_active=True, created_by=obj.user_id)
+        if obj.job_context_id:
+            contacts_qs = contacts_qs.filter(context_id=obj.job_context_id)
+
+        skip = {obj.user.email.lower()} if obj.user.email else set()
+        matches = match_attendees(attendees, contacts_qs, skip_emails=skip)
+
+        return [
+            {
+                'id': str(m.contact.id),
+                'full_name': m.contact.full_name,
+                'handle': m.contact.handle,
+                'email': m.contact.email,
+                'matched_email': m.matched_email,
+                'is_fuzzy': m.is_fuzzy,
+            }
+            for m in matches
+        ]
 
     class Meta(MeetingListSerializer.Meta):
-        fields = MeetingListSerializer.Meta.fields + ['source_event_id', 'created_at', 'updated_at']
+        fields = MeetingListSerializer.Meta.fields + ['counterparties', 'source_event_id', 'created_at', 'updated_at']
 
 
 class MeetingNotesSerializer(serializers.Serializer):

@@ -1,9 +1,12 @@
 import {
   Meeting,
   MeetingSuggestion,
+  SavedContact,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
   getMeetingSuggestions,
+  saveContact,
+  updateContactEmail,
 } from '@/api/calendar.api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -100,13 +103,153 @@ function SuggestionItem({ suggestion, meetingId }: { suggestion: MeetingSuggesti
 
 // ─── Attendee chip ────────────────────────────────────────────────────────────
 
-function AttendeeChip({ name, email }: { name?: string; email?: string }) {
+type AttendeeStatus = 'confirmed' | 'tentative' | 'declined';
+
+function classifyStatus(raw?: string): AttendeeStatus {
+  if (!raw) return 'tentative';
+  const s = raw.toLowerCase();
+  if (s === 'accepted' || s === 'confirmed') return 'confirmed';
+  if (s === 'declined' || s === 'rejected') return 'declined';
+  return 'tentative';
+}
+
+function AttendeeChip({
+  name,
+  email,
+  status,
+  contact,
+  contextSlug,
+}: {
+  name?: string;
+  email?: string;
+  status?: string;
+  contact?: Meeting['counterparties'][number] | null;
+  contextSlug?: string;
+}) {
   const display = name || email || 'Unknown';
+  const classified = classifyStatus(status);
+  const [acting, setActing] = useState(false);
+  const [done, setDone] = useState<'saved' | 'updated' | null>(null);
+  const [existingName, setExistingName] = useState<string | null>(null);
+
+  // The address we'd hand to the backend, falling back to the name field for
+  // calendar clients that stuff the address there.
+  const offerableEmail = email || (display.includes('@') ? display : '');
+  const hasEmailToOffer = offerableEmail.length > 0;
+
+  async function handleSave() {
+    if (acting) return;
+    setActing(true);
+    try {
+      const result = await saveContact({ full_name: display, email: offerableEmail, context_slug: contextSlug });
+      if (result.already_exists) {
+        setExistingName(result.full_name);
+      }
+      setDone('saved');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleUpdate() {
+    if (!contact || acting || !hasEmailToOffer) return;
+    setActing(true);
+    try {
+      await updateContactEmail(contact.id, offerableEmail);
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
   return (
-    <div className="flex items-center gap-2 py-1.5 border-b border-stone-50 last:border-0">
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-stone-700 truncate">{display}</p>
+    <div
+      className={cn(
+        'flex items-start justify-between gap-2 py-1.5 border-b border-stone-50 last:border-0',
+        classified === 'declined' && 'opacity-40',
+      )}
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <p
+            className={cn(
+              'text-xs font-medium truncate',
+              classified === 'tentative' ? 'text-stone-500' : 'text-stone-700',
+            )}
+          >
+            {display}
+          </p>
+          {classified === 'declined' && (
+            <span className="flex-shrink-0 text-[9px] font-semibold text-stone-400 uppercase tracking-wide">
+              declined
+            </span>
+          )}
+          {classified === 'tentative' && (
+            <span className="flex-shrink-0 text-[9px] font-semibold text-stone-400 uppercase tracking-wide">
+              ?
+            </span>
+          )}
+        </div>
         {name && email && <p className="text-[10px] text-stone-400 truncate">{email}</p>}
+
+        {/* Exact match — already linked. Offer to set primary email if missing. */}
+        {contact && !contact.is_fuzzy && !done && (
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <p className="text-[10px] text-blue-500">
+              Contact: {contact.full_name}
+              {contact.handle ? ` (@${contact.handle})` : ''}
+            </p>
+            {!contact.email && hasEmailToOffer && (
+              <>
+                <span className="text-[10px] text-stone-300">·</span>
+                <button
+                  onClick={handleUpdate}
+                  disabled={acting}
+                  className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+                >
+                  {acting ? 'Saving...' : '+ Set email'}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Fuzzy match — offer to merge email into the contact */}
+        {contact && contact.is_fuzzy && !done && (
+          <div className="flex items-center gap-1.5 mt-0.5">
+            <p className="text-[10px] text-stone-500">{contact.full_name}</p>
+            {hasEmailToOffer && (
+              <>
+                <span className="text-[10px] text-stone-300">·</span>
+                <button
+                  onClick={handleUpdate}
+                  disabled={acting}
+                  className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+                >
+                  {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* No match — save as new contact */}
+        {!contact && !done && (
+          <button
+            onClick={handleSave}
+            disabled={acting}
+            className="text-[10px] text-stone-400 hover:text-stone-600 mt-0.5 disabled:opacity-50"
+          >
+            {acting ? 'Saving...' : '+ Save as contact'}
+          </button>
+        )}
+
+        {done === 'saved' && (
+          <p className="text-[10px] text-green-600 mt-0.5">
+            {existingName ? `Already saved as ${existingName}` : 'Saved'}
+          </p>
+        )}
+        {done === 'updated' && <p className="text-[10px] text-green-600 mt-0.5">Updated</p>}
       </div>
     </div>
   );
@@ -250,9 +393,26 @@ export function EventDetailPanel({
                   </span>
                 </div>
               )}
-              {event.attendees_json.map((a, i) => (
-                <AttendeeChip key={i} name={a.name} email={a.email} />
-              ))}
+              {event.attendees_json.map((a, i) => {
+                const aEmail = a.email?.toLowerCase() ?? '';
+                const aName = a.name?.toLowerCase() ?? '';
+                const contact = (event.counterparties ?? []).find((c) => {
+                  if (c.matched_email) {
+                    return c.matched_email === aEmail || c.matched_email === aName;
+                  }
+                  return aName !== '' && c.full_name.toLowerCase() === aName;
+                }) ?? null;
+                return (
+                  <AttendeeChip
+                    key={i}
+                    name={a.name}
+                    email={a.email}
+                    status={a.status}
+                    contact={contact}
+                    contextSlug={event.job_context?.slug}
+                  />
+                );
+              })}
             </div>
           )}
 

@@ -328,7 +328,9 @@ def _match_single_contact(user, meeting: Meeting, job_context):
             return matched
 
     if email:
-        matched = qs.filter(aliases__icontains=email).first()
+        matched = qs.filter(email__iexact=email).first()
+        if not matched:
+            matched = qs.filter(aliases__icontains=email).first()
         if matched:
             return matched
 
@@ -438,34 +440,30 @@ def _get_suggestion_or_404(request: Request, pk: int) -> MeetingSuggestion:
 
 
 def _match_attendees(user, meeting: Meeting, job_context) -> list:
-    """Match attendees_json entries against Contact rows. Returns matched Contact instances."""
-    from people.models import Contact
+    """Match attendees_json entries to Contact rows for the meeting's user.
+
+    Uses people.matching.match_attendees so the read path (serializer) and
+    the write path (this function) agree on what counts as a match. Exact
+    matches back-fill contact.email when the row has none; fuzzy matches do
+    not — the user must confirm via the UI's "Merge into …" action.
+    """
+    from people.matching import match_attendees
 
     attendees = meeting.attendees_json or []
-    user_emails = {user.email.lower()}
-    matched = []
-
     qs = Contact.objects.filter(created_by=user)
     if job_context:
         qs = qs.filter(context=job_context)
 
-    for attendee in attendees:
-        email = str(attendee.get('email', '')).strip().lower()
-        name = str(attendee.get('name', '')).strip()
+    skip = {user.email.lower()} if user.email else set()
+    matches = match_attendees(attendees, qs, skip_emails=skip)
 
-        if email in user_emails:
-            continue
-
-        contact = None
-        if email:
-            contact = qs.filter(aliases__icontains=email).first()
-        if not contact and name:
-            contact = qs.filter(full_name__iexact=name).first()
-
-        if contact and contact not in matched:
-            matched.append(contact)
-
-    return matched
+    contacts: list = []
+    for m in matches:
+        if not m.is_fuzzy and m.matched_email and not m.contact.email:
+            m.contact.email = m.matched_email
+            m.contact.save(update_fields=['email'])
+        contacts.append(m.contact)
+    return contacts
 
 
 def _create_interactions(user, meeting: Meeting, contacts: list, notes_markdown: str) -> None:

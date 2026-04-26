@@ -371,6 +371,7 @@ export function CalendarScreen() {
         is_one_on_one: notesOneOnOne,
       });
 
+      const savedContextSlug = saved.job_context?.slug ?? undefined;
       setEvents((current) =>
         current.map((event) =>
           event.id === notesEvent.id
@@ -380,6 +381,8 @@ export function CalendarScreen() {
                 backendMeetingId: saved.id,
                 notesSavedAt: saved.notes_saved_at ?? undefined,
                 notesFilePath: saved.notes_file_path || undefined,
+                jobContextSlug: savedContextSlug,
+                counterparties: saved.counterparties ?? [],
               }
             : event
         )
@@ -392,6 +395,8 @@ export function CalendarScreen() {
               backendMeetingId: saved.id,
               notesSavedAt: saved.notes_saved_at ?? undefined,
               notesFilePath: saved.notes_file_path || undefined,
+              jobContextSlug: savedContextSlug,
+              counterparties: saved.counterparties ?? [],
             }
           : current
       );
@@ -400,6 +405,8 @@ export function CalendarScreen() {
         backendMeetingId: saved.id,
         notesSavedAt: saved.notes_saved_at ?? undefined,
         notesFilePath: saved.notes_file_path || undefined,
+        jobContextSlug: savedContextSlug,
+        counterparties: saved.counterparties ?? [],
       };
       setIsNotesOpen(false);
       setNotesEvent(null);
@@ -640,6 +647,7 @@ export function CalendarScreen() {
         onClose={() => setDetailEvent(null)}
         onOpenNotes={openNotesSheet}
         onSuggestionActioned={() => bootstrapCalendarState(false)}
+        defaultContextSlug={selectedContextSlug ?? undefined}
       />
 
       <MeetingNotesSheet

@@ -30,6 +30,15 @@ export type DeviceEvent = {
   recurrenceSeriesId?: string;
   notesSavedAt?: string;
   notesFilePath?: string;
+  jobContextSlug?: string;
+  counterparties?: {
+    id: string;
+    full_name: string;
+    handle: string | null;
+    email: string;
+    matched_email: string;
+    is_fuzzy: boolean;
+  }[];
 };
 
 export type JobContext = {

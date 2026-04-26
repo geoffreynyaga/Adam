@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import CalendarSettings, Meeting, StagedCalendarEvent
+from .models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent
 
 
 @admin.register(CalendarSettings)
@@ -36,3 +36,12 @@ class MeetingAdmin(admin.ModelAdmin):
     list_filter = ['is_one_on_one', 'is_cancelled', 'job_context']
     search_fields = ['title', 'device_event_id', 'organizer_email', 'notes_file_path']
     raw_id_fields = ['source_event', 'project', 'linked_task']
+
+
+@admin.register(MeetingSuggestion)
+class MeetingSuggestionAdmin(admin.ModelAdmin):
+    list_display = ['title', 'user', 'meeting', 'status', 'created_at']
+    list_filter = ['status']
+    search_fields = ['title', 'description', 'meeting__title']
+    raw_id_fields = ['meeting', 'resulting_task']
+    readonly_fields = ['approved_at', 'dismissed_at', 'created_at', 'updated_at']

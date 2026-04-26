@@ -1,4 +1,4 @@
-import { get, post } from './utils';
+import { get, patch, post } from './utils';
 
 export interface SyncMeetingPayload {
   device_event_id: string;
@@ -42,7 +42,29 @@ export interface ConfirmedMeetingRecord {
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;
+  counterparties: {
+    id: string;
+    full_name: string;
+    handle: string | null;
+    email: string;
+    matched_email: string;
+    is_fuzzy: boolean;
+  }[];
   source_event_id: number | null;
+}
+
+export interface SavedContact {
+  id: string;
+  full_name: string;
+  handle: string | null;
+  email: string;
+  already_exists?: boolean;
+}
+
+export interface SaveContactPayload {
+  full_name: string;
+  email: string;
+  context_slug?: string;
 }
 
 export interface SaveMeetingNotesPayload {
@@ -81,3 +103,9 @@ export const ApproveSuggestionAPI = (pk: number) =>
 
 export const DismissSuggestionAPI = (pk: number) =>
   post<MeetingSuggestion>(`/api/calendar/meetings/suggestions/${pk}/dismiss/`, {});
+
+export const SaveContactAPI = (payload: SaveContactPayload) =>
+  post<SavedContact>('/api/people/contacts/', payload);
+
+export const UpdateContactEmailAPI = (contactId: string, email: string) =>
+  patch<SavedContact>(`/api/people/contacts/${contactId}/`, { email });

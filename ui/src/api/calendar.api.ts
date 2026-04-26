@@ -20,6 +20,14 @@ export interface Meeting {
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;
+  counterparties: {
+    id: string;
+    full_name: string;
+    handle: string | null;
+    email: string;
+    matched_email: string;
+    is_fuzzy: boolean;
+  }[];
   source_event_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -138,3 +146,26 @@ export async function dismissMeetingSuggestion(id: number): Promise<MeetingSugge
   return post(`/api/calendar/meetings/suggestions/${id}/dismiss/`, {});
 }
 
+// ─── People / contacts ────────────────────────────────────────────────────────
+
+export interface ContactSavePayload {
+  full_name: string;
+  email: string;
+  context_slug?: string;
+}
+
+export interface SavedContact {
+  id: string;
+  full_name: string;
+  handle: string | null;
+  email: string;
+  already_exists?: boolean;
+}
+
+export async function saveContact(payload: ContactSavePayload): Promise<SavedContact> {
+  return post('/api/people/contacts/', payload);
+}
+
+export async function updateContactEmail(contactId: string, email: string): Promise<SavedContact> {
+  return patch(`/api/people/contacts/${contactId}/`, { email });
+}

@@ -173,6 +173,9 @@ class MeetingSuggestion(models.Model):
 class CalendarSettings(models.Model):
     """Per-user calendar preferences."""
 
+    class Meta:
+        verbose_name_plural = 'Calendar Settings'
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

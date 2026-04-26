@@ -6,7 +6,10 @@ import {
   ApproveSuggestionAPI,
   DismissSuggestionAPI,
   GetMeetingSuggestionsAPI,
+  SaveContactAPI,
+  UpdateContactEmailAPI,
   type MeetingSuggestion,
+  type SavedContact,
 } from '@/api/calendar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +26,175 @@ function extractGoogleDocUrl(text: string): string | null {
   return match ? match[0].replace(/[)>\].,;]+$/, '') : null;
 }
 
+// ─── Attendee list ────────────────────────────────────────────────────────────
+
+type AttendeeStatus = 'confirmed' | 'tentative' | 'declined';
+
+function classifyStatus(raw?: string): AttendeeStatus {
+  if (!raw) return 'tentative';
+  const s = raw.toLowerCase();
+  if (s === 'accepted' || s === 'confirmed') return 'confirmed';
+  if (s === 'declined' || s === 'rejected') return 'declined';
+  return 'tentative';
+}
+
+function AttendeeRow({
+  name,
+  email,
+  status,
+  contact,
+  contextSlug,
+}: {
+  name?: string;
+  email?: string;
+  status?: string;
+  contact?: { id: string; full_name: string; handle: string | null; email: string; matched_email: string; is_fuzzy: boolean } | null;
+  contextSlug?: string;
+}) {
+  const display = name || email || 'Unknown';
+  const classified = classifyStatus(status);
+  const [acting, setActing] = useState(false);
+  const [done, setDone] = useState<'saved' | 'updated' | null>(null);
+  const [existingName, setExistingName] = useState<string | null>(null);
+
+  const offerableEmail = email || (display.includes('@') ? display : '');
+  const hasEmailToOffer = offerableEmail.length > 0;
+
+  async function handleSave() {
+    if (acting) return;
+    setActing(true);
+    try {
+      const result = await SaveContactAPI({ full_name: display, email: offerableEmail, context_slug: contextSlug });
+      if (result.already_exists) {
+        setExistingName(result.full_name);
+      }
+      setDone('saved');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleUpdate() {
+    if (!contact || acting || !hasEmailToOffer) return;
+    setActing(true);
+    try {
+      await UpdateContactEmailAPI(contact.id, offerableEmail);
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  const isDeclined = classified === 'declined';
+  const isTentative = classified === 'tentative';
+  const showSetEmail = !!contact && !contact.is_fuzzy && !contact.email && hasEmailToOffer;
+
+  return (
+    <View style={[attendeeStyles.row, isDeclined && attendeeStyles.rowDeclined]}>
+      <View style={attendeeStyles.info}>
+        <View style={attendeeStyles.nameRow}>
+          <Text style={[attendeeStyles.name, isTentative && !isDeclined && attendeeStyles.nameTentative]} numberOfLines={1}>
+            {display}
+          </Text>
+          {isDeclined ? (
+            <Text style={attendeeStyles.statusBadge}>declined</Text>
+          ) : isTentative ? (
+            <Text style={attendeeStyles.statusBadge}>?</Text>
+          ) : null}
+        </View>
+        {name && email ? <Text style={attendeeStyles.email} numberOfLines={1}>{email}</Text> : null}
+
+        {/* Exact match — already linked. Offer to set primary email if missing. */}
+        {contact && !contact.is_fuzzy && !done ? (
+          <View style={attendeeStyles.fuzzyRow}>
+            <Text style={attendeeStyles.contactLink}>
+              Contact: {contact.full_name}{contact.handle ? ` (@${contact.handle})` : ''}
+            </Text>
+            {showSetEmail ? (
+              <>
+                <Text style={attendeeStyles.fuzzyDot}>·</Text>
+                <TouchableOpacity onPress={handleUpdate} disabled={acting} activeOpacity={0.7}>
+                  <Text style={attendeeStyles.mergeBtn}>{acting ? 'Saving...' : '+ Set email'}</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* Fuzzy match — offer to merge email */}
+        {contact && contact.is_fuzzy && !done ? (
+          <View style={attendeeStyles.fuzzyRow}>
+            <Text style={attendeeStyles.fuzzyLabel}>{contact.full_name}</Text>
+            {hasEmailToOffer ? (
+              <>
+                <Text style={attendeeStyles.fuzzyDot}>·</Text>
+                <TouchableOpacity onPress={handleUpdate} disabled={acting} activeOpacity={0.7}>
+                  <Text style={attendeeStyles.mergeBtn}>
+                    {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
+                  </Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/* No match */}
+        {!contact && !done ? (
+          <TouchableOpacity onPress={handleSave} disabled={acting} activeOpacity={0.7}>
+            <Text style={attendeeStyles.saveBtn}>{acting ? 'Saving...' : '+ Save as contact'}</Text>
+          </TouchableOpacity>
+        ) : null}
+
+        {done === 'saved' ? (
+          <Text style={attendeeStyles.doneText}>
+            {existingName ? `Already saved as ${existingName}` : 'Saved'}
+          </Text>
+        ) : null}
+        {done === 'updated' ? <Text style={attendeeStyles.doneText}>Updated</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+function AttendeeList({
+  attendees,
+  counterparties,
+  contextSlug,
+}: {
+  attendees: { email?: string; name?: string; status?: string }[];
+  counterparties: NonNullable<DeviceEvent['counterparties']>;
+  contextSlug?: string;
+}) {
+  return (
+    <>
+      {attendees.map((a, i) => {
+        const aEmail = a.email?.toLowerCase() ?? '';
+        const aName = a.name?.toLowerCase() ?? '';
+        // Pair by matched_email if the backend provided one, otherwise fall
+        // back to name when the attendee was matched purely by name (Tier 3).
+        const contact = counterparties.find((c) => {
+          if (c.matched_email) {
+            return c.matched_email === aEmail || c.matched_email === aName;
+          }
+          return aName !== '' && c.full_name.toLowerCase() === aName;
+        }) ?? null;
+        return (
+          <AttendeeRow
+            key={i}
+            name={a.name}
+            email={a.email}
+            status={a.status}
+            contact={contact}
+            contextSlug={contextSlug}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+// ─── EventDetailSheet ─────────────────────────────────────────────────────────
+
 /**
  * Read-only event detail sheet with Google Doc link, note hand-off,
  * and a live suggestions section that polls after notes are saved.
@@ -32,11 +204,13 @@ export function EventDetailSheet({
   onClose,
   onOpenNotes,
   onSuggestionActioned,
+  defaultContextSlug,
 }: {
   event: DeviceEvent | null;
   onClose: () => void;
   onOpenNotes: (event: DeviceEvent) => void;
   onSuggestionActioned?: () => void;
+  defaultContextSlug?: string;
 }) {
   const [suggestions, setSuggestions] = useState<MeetingSuggestion[]>([]);
   const [suggestionsLoading, setSuggestionsLoading] = useState(false);
@@ -144,10 +318,14 @@ export function EventDetailSheet({
           </TouchableOpacity>
         ) : null}
 
-        {event.attendeeNames.length ? (
+        {event.attendeesJson?.length ? (
           <View style={styles.attendeeBlock}>
             <Text style={styles.attendeeLabel}>Attendees</Text>
-            <Text style={styles.attendeeText}>{event.attendeeNames.join(', ')}</Text>
+            <AttendeeList
+              attendees={event.attendeesJson}
+              counterparties={event.counterparties ?? []}
+              contextSlug={event.jobContextSlug ?? defaultContextSlug}
+            />
           </View>
         ) : null}
 
@@ -320,5 +498,77 @@ const detailStyles = StyleSheet.create({
   },
   actionBtnText: {
     ...Typography.labelSmall,
+  },
+});
+
+const attendeeStyles = StyleSheet.create({
+  row: {
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  rowDeclined: {
+    opacity: 0.4,
+  },
+  info: {
+    flex: 1,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  name: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textPrimary,
+    flexShrink: 1,
+  },
+  nameTentative: {
+    color: Colors.textSecondary,
+  },
+  statusBadge: {
+    ...Typography.labelSmall,
+    color: Colors.textTertiary,
+    textTransform: 'uppercase',
+  },
+  email: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 1,
+  },
+  contactLink: {
+    ...Typography.bodySmall,
+    color: Colors.accent,
+    marginTop: 2,
+  },
+  saveBtn: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 2,
+  },
+  fuzzyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 4,
+    marginTop: 2,
+  },
+  fuzzyLabel: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+  },
+  fuzzyDot: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+  },
+  mergeBtn: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    textDecorationLine: 'underline',
+  },
+  doneText: {
+    ...Typography.bodySmall,
+    color: Colors.success,
+    marginTop: 2,
   },
 });

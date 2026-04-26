@@ -65,6 +65,11 @@ class Contact(models.Model):
         default='',
         help_text='Other names, nicknames, or handles this person goes by. Space or comma separated, e.g. "gnyaga geoffreynyaga mama". Used for @mention lookup and passed to Claude.',
     )
+    email = models.EmailField(
+        blank=True,
+        default='',
+        help_text='Primary email address. Used for fast attendee matching against calendar invites.',
+    )
     context = models.ForeignKey(
         JobContext,
         on_delete=models.SET_NULL,
@@ -104,9 +109,14 @@ class Contact(models.Model):
         import re
         return [t.lower() for t in re.split(r'[\s,]+', self.aliases) if t]
 
+    @staticmethod
+    def compute_handle(full_name: str) -> str | None:
+        """Mirror the auto-handle rule used by Contact.save()."""
+        return slugify(full_name)[:20] or None
+
     def save(self, *args, **kwargs) -> None:
         if not self.handle:
-            self.handle = slugify(self.full_name)[:20] or None
+            self.handle = self.compute_handle(self.full_name)
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
