@@ -912,6 +912,6 @@ redesign the input layer before writing the backend.
 
 **Phase 3 (out of this plan):**
 
-- Web rework to read `Meeting` instead of `CalendarEvent`.
+- ✓ Web rework to read `Meeting` instead of `CalendarEvent`.
 - Suggested-tasks tab in mobile + web.
 - Pending-contact suggestions modal.

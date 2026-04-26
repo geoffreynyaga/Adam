@@ -109,6 +109,9 @@ export function EventDetailSheet({
   if (!event) return null;
 
   const docUrl = event.note ? extractGoogleDocUrl(event.note) : null;
+  const descriptionText = event.note
+    ? event.note.replace(/https:\/\/docs\.google\.com\/\S+/g, '').trim()
+    : null;
   const pendingSuggestions = suggestions.filter((s) => s.status === 'pending');
   const approvedSuggestions = suggestions.filter((s) => s.status === 'approved');
 
@@ -121,7 +124,13 @@ export function EventDetailSheet({
           {event.startTime} - {event.endTime}
         </Text>
         {event.location ? <Text style={styles.detailLocation}>{event.location}</Text> : null}
-        {event.note ? <Text style={styles.detailNote}>{event.note}</Text> : null}
+
+        {descriptionText ? (
+          <View style={styles.attendeeBlock}>
+            <Text style={styles.attendeeLabel}>Description</Text>
+            <Text style={styles.attendeeText}>{descriptionText}</Text>
+          </View>
+        ) : null}
 
         {docUrl ? (
           <TouchableOpacity
