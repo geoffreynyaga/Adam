@@ -1,4 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
+import { GetJobContextsAPI } from '@/api/contexts';
+import { GetProjectsAPI } from '@/api/tasks';
+import { SaveMeetingNotesAPI, SyncMeetingsAPI } from '@/api/calendar';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import * as Calendar from 'expo-calendar';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -15,6 +18,7 @@ import {
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { getFromSecureStore, saveToSecureStore } from '@/api/utils';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -35,15 +39,39 @@ type DeviceCalendarSummary = {
 type DeviceEvent = {
   id: string;
   calendarId: string;
+  stagedEventId?: number;
+  backendMeetingId?: number;
   title: string;
   date: string;
   startTime: string;
   endTime: string;
+  startsAt: string;
+  endsAt: string;
   type: 'meeting' | 'personal' | 'deadline' | 'reminder' | 'block';
   color: string;
   location?: string;
   note?: string;
   attendeeNames: string[];
+  attendeesJson: { email?: string; name?: string; status?: string }[];
+  organizerEmail?: string;
+  meetingUrl?: string;
+  recurrenceSeriesId?: string;
+  notesSavedAt?: string;
+  notesFilePath?: string;
+};
+
+type JobContext = {
+  id: number;
+  name: string;
+  slug: string;
+  colorHex: string;
+};
+
+type ProjectOption = {
+  id: number;
+  title: string;
+  slug: string;
+  contextSlug: string | null;
 };
 
 const DEFAULT_PERMISSION_MESSAGE =
@@ -88,6 +116,20 @@ function calendarColor(raw: string | undefined | null) {
   if (!raw) return Colors.accent;
   if (raw.startsWith('#')) return raw;
   return `#${raw}`;
+}
+
+function extractMeetingUrl(event: Calendar.Event) {
+  if (event.url) return event.url;
+  const text = `${event.notes ?? ''}`;
+  const match = text.match(/https:\/\/[^\s]+/);
+  return match?.[0] ?? '';
+}
+
+function extractOrganizerEmail(event: Calendar.Event) {
+  if (event.organizer?.url?.startsWith('mailto:')) {
+    return event.organizer.url.replace('mailto:', '');
+  }
+  return event.organizerEmail ?? '';
 }
 
 function EventCard({ event }: { event: DeviceEvent }) {
@@ -143,16 +185,26 @@ export default function CalendarScreen() {
   const [calYear, setCalYear] = useState(today.getFullYear());
   const [calMonth, setCalMonth] = useState(today.getMonth());
   const [detailEvent, setDetailEvent] = useState<DeviceEvent | null>(null);
+  const [notesEvent, setNotesEvent] = useState<DeviceEvent | null>(null);
   const [permissionStatus, setPermissionStatus] = useState<string>('undetermined');
   const [permissionMessage, setPermissionMessage] = useState(DEFAULT_PERMISSION_MESSAGE);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isSavingPicker, setIsSavingPicker] = useState(false);
+  const [isNotesOpen, setIsNotesOpen] = useState(false);
+  const [isSavingNotes, setIsSavingNotes] = useState(false);
   const [availableCalendars, setAvailableCalendars] = useState<DeviceCalendarSummary[]>([]);
   const [selectedCalendarIds, setSelectedCalendarIds] = useState<string[]>([]);
   const [draftCalendarIds, setDraftCalendarIds] = useState<string[]>([]);
   const [events, setEvents] = useState<DeviceEvent[]>([]);
+  const [jobContexts, setJobContexts] = useState<JobContext[]>([]);
+  const [projects, setProjects] = useState<ProjectOption[]>([]);
+  const [notesMarkdown, setNotesMarkdown] = useState('');
+  const [selectedContextSlug, setSelectedContextSlug] = useState('');
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+  const [notesOneOnOne, setNotesOneOnOne] = useState(false);
+  const [notesError, setNotesError] = useState('');
 
   const loadEventsForSelection = async (
     calendarIds: string[],
@@ -182,7 +234,12 @@ export default function CalendarScreen() {
         const startDate = event.startDate instanceof Date ? event.startDate : new Date(event.startDate);
         const endDate = event.endDate instanceof Date ? event.endDate : new Date(event.endDate);
         const matchedCalendar = calendars.find((calendar) => calendar.id === event.calendarId);
-        const attendeeNames = attendees.map((attendee) => attendee.name || attendee.email || 'Unknown attendee');
+        const attendeesJson = attendees.map((attendee) => ({
+          email: attendee.email ?? undefined,
+          name: attendee.name || undefined,
+          status: attendee.status ? String(attendee.status) : undefined,
+        }));
+        const attendeeNames = attendeesJson.map((attendee) => attendee.name || attendee.email || 'Unknown attendee');
 
         return {
           id: event.id,
@@ -191,11 +248,17 @@ export default function CalendarScreen() {
           date: dateStr(startDate),
           startTime: formatTime(startDate),
           endTime: formatTime(endDate),
+          startsAt: startDate.toISOString(),
+          endsAt: endDate.toISOString(),
           type: eventTypeFor(event, attendeeNames.length),
           color: matchedCalendar?.color || Colors.accent,
           location: event.location || undefined,
           note: event.notes || undefined,
           attendeeNames,
+          attendeesJson,
+          organizerEmail: extractOrganizerEmail(event) || undefined,
+          meetingUrl: extractMeetingUrl(event) || undefined,
+          recurrenceSeriesId: '',
         } satisfies DeviceEvent;
       })
     );
@@ -205,7 +268,41 @@ export default function CalendarScreen() {
       if (dateCompare !== 0) return dateCompare;
       return a.startTime.localeCompare(b.startTime);
     });
-    setEvents(normalizedEvents);
+
+    try {
+      const syncedMeetings = await SyncMeetingsAPI(
+        normalizedEvents.map((event) => ({
+          device_event_id: event.id,
+          device_calendar_id: event.calendarId,
+          title: event.title,
+          starts_at: event.startsAt,
+          ends_at: event.endsAt,
+          location: event.location,
+          organizer_email: event.organizerEmail,
+          attendees_json: event.attendeesJson,
+          meeting_url: event.meetingUrl,
+          recurrence_series_id: event.recurrenceSeriesId,
+          is_cancelled: false,
+        }))
+      );
+      const byDeviceId = new Map(syncedMeetings.map((meeting) => [meeting.device_event_id, meeting]));
+      setEvents(
+        normalizedEvents.map((event) => {
+          const synced = byDeviceId.get(event.id);
+          if (!synced) return event;
+          return {
+            ...event,
+            stagedEventId: synced.id,
+            backendMeetingId: synced.confirmed_meeting_id ?? undefined,
+            notesSavedAt: synced.notes_saved_at ?? undefined,
+            notesFilePath: synced.notes_file_path || undefined,
+          };
+        })
+      );
+    } catch (error) {
+      console.log('Calendar meeting sync failed', error);
+      setEvents(normalizedEvents);
+    }
   };
 
   const bootstrapCalendarState = async (requestPermission = false) => {
@@ -272,6 +369,24 @@ export default function CalendarScreen() {
   }, []);
 
   useEffect(() => {
+    Promise.all([GetJobContextsAPI(), GetProjectsAPI()])
+      .then(([contexts, apiProjects]) => {
+        setJobContexts(contexts);
+        setProjects(
+          apiProjects.map((project) => ({
+            id: project.id,
+            title: project.title,
+            slug: project.slug,
+            contextSlug: project.context?.slug ?? null,
+          }))
+        );
+      })
+      .catch((error) => {
+        console.log('Calendar supporting data failed', error);
+      });
+  }, []);
+
+  useEffect(() => {
     if (!selectedCalendarIds.length || permissionStatus !== 'granted') return;
     loadEventsForSelection(selectedCalendarIds, calYear, calMonth).catch((error) => {
       console.log('Calendar month refresh failed', error);
@@ -320,6 +435,19 @@ export default function CalendarScreen() {
     await bootstrapCalendarState(true);
   };
 
+  const openNotesSheet = (event: DeviceEvent) => {
+    setNotesEvent(event);
+    setSelectedContextSlug(
+      jobContexts.length === 1 ? jobContexts[0].slug : selectedContextSlug
+    );
+    setSelectedProjectId(null);
+    setNotesOneOnOne(event.attendeeNames.length === 1);
+    setNotesMarkdown('');
+    setNotesError('');
+    setDetailEvent(null);
+    setIsNotesOpen(true);
+  };
+
   const toggleDraftCalendar = (calendarId: string) => {
     setDraftCalendarIds((current) =>
       current.includes(calendarId)
@@ -343,6 +471,68 @@ export default function CalendarScreen() {
       await loadEventsForSelection(draftCalendarIds, calYear, calMonth);
     } finally {
       setIsSavingPicker(false);
+    }
+  };
+
+  const visibleProjects = projects.filter(
+    (project) => !selectedContextSlug || !project.contextSlug || project.contextSlug === selectedContextSlug
+  );
+
+  const saveMeetingNotes = async () => {
+    if (!notesEvent?.stagedEventId) {
+      setNotesError('This event has not synced to the backend yet. Pull to refresh and try again.');
+      return;
+    }
+    if (!selectedContextSlug) {
+      setNotesError('Choose a context before saving notes.');
+      return;
+    }
+    if (!notesMarkdown.trim()) {
+      setNotesError('Paste the meeting notes first.');
+      return;
+    }
+
+    setIsSavingNotes(true);
+    setNotesError('');
+    try {
+      const saved = await SaveMeetingNotesAPI(notesEvent.stagedEventId, {
+        notes_markdown: notesMarkdown,
+        job_context_slug: selectedContextSlug,
+        project_id: selectedProjectId,
+        is_one_on_one: notesOneOnOne,
+      });
+
+      setEvents((current) =>
+        current.map((event) =>
+          event.id === notesEvent.id
+            ? {
+                ...event,
+                stagedEventId: notesEvent.stagedEventId,
+                backendMeetingId: saved.id,
+                notesSavedAt: saved.notes_saved_at ?? undefined,
+                notesFilePath: saved.notes_file_path || undefined,
+              }
+            : event
+        )
+      );
+      setNotesEvent((current) =>
+        current
+          ? {
+              ...current,
+              stagedEventId: notesEvent.stagedEventId,
+              backendMeetingId: saved.id,
+              notesSavedAt: saved.notes_saved_at ?? undefined,
+              notesFilePath: saved.notes_file_path || undefined,
+            }
+          : current
+      );
+      setIsNotesOpen(false);
+      setNotesEvent(null);
+      setNotesMarkdown('');
+    } catch (error) {
+      setNotesError(error instanceof Error ? error.message : 'Could not save notes.');
+    } finally {
+      setIsSavingNotes(false);
     }
   };
 
@@ -622,7 +812,7 @@ export default function CalendarScreen() {
                   {selectedEvents.length ? (
                     timelineHours.map((hour) => {
                       const slotEvents = selectedEvents.filter((event) => {
-                        const eventHour = new Date(`2000-01-01T${event.startTime}`).getHours();
+                        const eventHour = new Date(event.startsAt).getHours();
                         return eventHour === hour;
                       });
                       return <TimelineSlot key={hour} hour={hour} events={slotEvents} />;
@@ -767,6 +957,23 @@ export default function CalendarScreen() {
                 <Text style={styles.attendeeText}>{detailEvent.attendeeNames.join(', ')}</Text>
               </View>
             ) : null}
+            {detailEvent.notesSavedAt ? (
+              <View style={styles.attendeeBlock}>
+                <Text style={styles.attendeeLabel}>Saved notes</Text>
+                <Text style={styles.attendeeText}>
+                  {new Date(detailEvent.notesSavedAt).toLocaleString()}
+                </Text>
+                {detailEvent.notesFilePath ? (
+                  <Text style={styles.detailPath}>{detailEvent.notesFilePath}</Text>
+                ) : null}
+              </View>
+            ) : null}
+            <Button
+              label="Add notes"
+              onPress={() => openNotesSheet(detailEvent)}
+              fullWidth
+              style={{ marginTop: Spacing.xl }}
+            />
             <Button
               label="Close"
               variant="secondary"
@@ -777,6 +984,109 @@ export default function CalendarScreen() {
           </View>
         </BottomSheet>
       ) : null}
+
+      <BottomSheet
+        visible={isNotesOpen}
+        onClose={() => {
+          setIsNotesOpen(false);
+          setNotesEvent(null);
+        }}
+        title="Meeting notes"
+      >
+        <View style={styles.sheetContent}>
+          <Text style={styles.sheetDescription}>
+            Paste the meeting summary, choose where it belongs, then save it to your notes vault.
+          </Text>
+          <Input
+            label="Summary"
+            multiline
+            numberOfLines={8}
+            textAlignVertical="top"
+            placeholder="Paste the Gemini meeting summary here"
+            value={notesMarkdown}
+            onChangeText={setNotesMarkdown}
+            style={styles.notesInput}
+          />
+
+          <Text style={styles.optionLabel}>Context</Text>
+          <View style={styles.optionGroup}>
+            {jobContexts.map((context) => {
+              const active = selectedContextSlug === context.slug;
+              return (
+                <TouchableOpacity
+                  key={context.id}
+                  style={[styles.optionChip, active && styles.optionChipActive]}
+                  onPress={() => {
+                    setSelectedContextSlug(context.slug);
+                    setSelectedProjectId(null);
+                  }}
+                  activeOpacity={0.85}
+                >
+                  <Text style={[styles.optionChipText, active && styles.optionChipTextActive]}>
+                    {context.name}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.optionLabel}>Project</Text>
+          <View style={styles.optionGroup}>
+            <TouchableOpacity
+              style={[styles.optionChip, selectedProjectId === null && styles.optionChipActive]}
+              onPress={() => setSelectedProjectId(null)}
+              activeOpacity={0.85}
+            >
+              <Text style={[styles.optionChipText, selectedProjectId === null && styles.optionChipTextActive]}>
+                None
+              </Text>
+            </TouchableOpacity>
+            {visibleProjects.slice(0, 8).map((project) => {
+              const active = selectedProjectId === project.id;
+              return (
+                <TouchableOpacity
+                  key={project.id}
+                  style={[styles.optionChip, active && styles.optionChipActive]}
+                  onPress={() => setSelectedProjectId(project.id)}
+                  activeOpacity={0.85}
+                >
+                  <Text style={[styles.optionChipText, active && styles.optionChipTextActive]}>
+                    {project.title}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <TouchableOpacity
+            style={styles.toggleRow}
+            onPress={() => setNotesOneOnOne((current) => !current)}
+            activeOpacity={0.85}
+          >
+            <View>
+              <Text style={styles.toggleTitle}>1-on-1</Text>
+              <Text style={styles.toggleHint}>
+                Save to the contact meeting log when there is a single matched attendee.
+              </Text>
+            </View>
+            <Ionicons
+              name={notesOneOnOne ? 'checkmark-circle' : 'ellipse-outline'}
+              color={notesOneOnOne ? Colors.accent : Colors.textTertiary}
+              size={22}
+            />
+          </TouchableOpacity>
+
+          {notesError ? <Text style={styles.notesError}>{notesError}</Text> : null}
+
+          <Button
+            label="Save notes"
+            onPress={saveMeetingNotes}
+            loading={isSavingNotes}
+            fullWidth
+            style={styles.saveButton}
+          />
+        </View>
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -1052,6 +1362,39 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: Spacing.lg,
   },
+  notesInput: {
+    minHeight: 160,
+  },
+  optionLabel: {
+    ...Typography.label,
+    color: Colors.textSecondary,
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  optionGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+  },
+  optionChip: {
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  optionChipActive: {
+    borderColor: Colors.accentLight,
+    backgroundColor: Colors.accentMuted,
+  },
+  optionChipText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textSecondary,
+  },
+  optionChipTextActive: {
+    color: Colors.accent,
+  },
   calendarRow: {
     borderRadius: Radius.lg,
     borderWidth: 1,
@@ -1094,6 +1437,33 @@ const styles = StyleSheet.create({
   saveButton: {
     marginTop: Spacing.md,
   },
+  toggleRow: {
+    marginTop: Spacing.xl,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    padding: Spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  toggleTitle: {
+    ...Typography.bodyMedium,
+    color: Colors.textPrimary,
+  },
+  toggleHint: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 4,
+    maxWidth: 240,
+  },
+  notesError: {
+    ...Typography.bodySmall,
+    color: Colors.error,
+    marginTop: Spacing.md,
+  },
 
   detailColorBar: {
     height: 4,
@@ -1105,6 +1475,11 @@ const styles = StyleSheet.create({
   detailTime: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.sm },
   detailLocation: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.sm },
   detailNote: { ...Typography.body, color: Colors.textTertiary, fontStyle: 'italic' },
+  detailPath: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 4,
+  },
   attendeeBlock: {
     marginTop: Spacing.lg,
   },

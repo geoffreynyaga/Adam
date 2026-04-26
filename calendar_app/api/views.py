@@ -1,183 +1,254 @@
-import hashlib
+from datetime import date as date_cls
 
+from django.db import transaction
+from django.utils import timezone
+from django.utils.text import slugify
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, status
-from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from calendar_app.models import CalendarEvent, CalendarFeed, CalendarImportBatch
-from calendar_app.services import process_ics_upload
+from calendar_app.models import Meeting, StagedCalendarEvent
+from core.notes import append_note, loose_meeting_path, one_on_one_path, project_prefix
+from people.models import Contact
 
 from .serializers import (
-    CalendarEventDetailSerializer,
-    CalendarEventListSerializer,
-    CalendarFeedSerializer,
-    CalendarImportBatchSerializer,
+    MeetingDetailSerializer,
+    MeetingListSerializer,
+    MeetingNotesSerializer,
+    MeetingSyncRequestSerializer,
+    StagedCalendarEventSyncSerializer,
 )
 
 
-# ─── Feeds ────────────────────────────────────────────────────────────────────
-
-class FeedListView(APIView):
+class StagedCalendarEventSyncView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
         tags=['Calendar'],
-        summary='List calendar feeds',
-        responses={200: CalendarFeedSerializer(many=True)},
-    )
-    def get(self, request: Request) -> Response:
-        qs = CalendarFeed.objects.filter(user=request.user).order_by('name')
-        return Response(CalendarFeedSerializer(qs, many=True).data)
-
-
-class FeedCreateView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    @extend_schema(
-        tags=['Calendar'],
-        summary='Create a calendar feed',
-        request=CalendarFeedSerializer,
-        responses={201: CalendarFeedSerializer},
+        summary='Bulk upsert device meetings',
+        request=MeetingSyncRequestSerializer,
+        responses={200: StagedCalendarEventSyncSerializer(many=True)},
     )
     def post(self, request: Request) -> Response:
-        serializer = CalendarFeedSerializer(data=request.data)
+        serializer = MeetingSyncRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(user=request.user)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
+        synced = []
+        with transaction.atomic():
+            for item in serializer.validated_data['meetings']:
+                staged_event, _created = StagedCalendarEvent.objects.update_or_create(
+                    user=request.user,
+                    device_event_id=item['device_event_id'],
+                    defaults={
+                        'device_calendar_id': item.get('device_calendar_id', ''),
+                        'title': item['title'],
+                        'starts_at': item['starts_at'],
+                        'ends_at': item['ends_at'],
+                        'starts_on_date': item['starts_at'].date(),
+                        'location': item.get('location', ''),
+                        'organizer_email': item.get('organizer_email', ''),
+                        'attendees_json': item.get('attendees_json', []),
+                        'meeting_url': item.get('meeting_url', ''),
+                        'recurrence_series_id': item.get('recurrence_series_id', ''),
+                        'is_cancelled': item.get('is_cancelled', False),
+                    },
+                )
+                synced.append(staged_event)
 
-@extend_schema(tags=['Calendar'])
-class FeedDetailView(generics.RetrieveUpdateAPIView):
-    serializer_class = CalendarFeedSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_queryset(self):
-        return CalendarFeed.objects.filter(user=self.request.user)
-
-
-# ─── ICS Import ───────────────────────────────────────────────────────────────
-
-class ImportView(APIView):
-    permission_classes = [IsAuthenticated]
-    parser_classes = [MultiPartParser]
-
-    @extend_schema(
-        tags=['Calendar'],
-        summary='Import an ICS file into a feed',
-        description=(
-            'Upload a `.ics` file. Events are upserted by '
-            '`feed + ical_uid + recurrence_id`. Returns the import batch record.'
-        ),
-        responses={201: CalendarImportBatchSerializer},
-    )
-    def post(self, request: Request, pk: int) -> Response:
-        feed = _get_feed_or_404(request, pk)
-
-        ics_file = request.data.get('file')
-        if not ics_file:
-            return Response({'detail': 'No file uploaded. Send as multipart field "file".'}, status=status.HTTP_400_BAD_REQUEST)
-
-        raw = ics_file.read()
-        sha256 = hashlib.sha256(raw).hexdigest()
-        ics_file.seek(0)
-
-        batch = CalendarImportBatch.objects.create(
-            feed=feed,
-            uploaded_file=ics_file,
-            uploaded_file_name=ics_file.name,
-            uploaded_file_size_bytes=len(raw),
-            uploaded_file_sha256=sha256,
+        synced_ids = [event.id for event in synced]
+        synced_qs = StagedCalendarEvent.objects.filter(pk__in=synced_ids).select_related('confirmed_meeting')
+        return Response(
+            StagedCalendarEventSyncSerializer(
+                synced_qs,
+                many=True,
+                context={'request': request},
+            ).data
         )
 
-        process_ics_upload(batch)
-        batch.refresh_from_db()
 
-        return Response(CalendarImportBatchSerializer(batch).data, status=status.HTTP_201_CREATED)
-
-
-class BatchListView(APIView):
+class MeetingListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
         tags=['Calendar'],
-        summary='List import batches for a feed',
-        responses={200: CalendarImportBatchSerializer(many=True)},
-    )
-    def get(self, request: Request, pk: int) -> Response:
-        feed = _get_feed_or_404(request, pk)
-        qs = CalendarImportBatch.objects.filter(feed=feed).order_by('-started_at')[:50]
-        return Response(CalendarImportBatchSerializer(qs, many=True).data)
-
-
-# ─── Events ───────────────────────────────────────────────────────────────────
-
-class EventListView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    @extend_schema(
-        tags=['Calendar'],
-        summary='List calendar events',
+        summary='List synced meetings',
         parameters=[
-            OpenApiParameter('start', str, description='ISO date — inclusive lower bound on starts_at'),
-            OpenApiParameter('end', str, description='ISO date — exclusive upper bound on starts_at'),
-            OpenApiParameter('feed', int, description='Filter by feed id'),
-            OpenApiParameter('include_cancelled', bool, description='Include cancelled events (default false)'),
+            OpenApiParameter('start', str, description='ISO date/datetime inclusive lower bound'),
+            OpenApiParameter('end', str, description='ISO date/datetime exclusive upper bound'),
+            OpenApiParameter('include_cancelled', bool, description='Include cancelled meetings (default false)'),
         ],
-        responses={200: CalendarEventListSerializer(many=True)},
+        responses={200: MeetingListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = CalendarEvent.objects.filter(user=request.user).select_related('job_context')
+        qs = Meeting.objects.filter(user=request.user).select_related('job_context', 'project', 'linked_task')
 
         start = request.query_params.get('start')
         end = request.query_params.get('end')
-        feed_id = request.query_params.get('feed')
         include_cancelled = request.query_params.get('include_cancelled', 'false').lower() == 'true'
 
         if start:
             qs = qs.filter(starts_at__gte=start)
         if end:
             qs = qs.filter(starts_at__lt=end)
-        if feed_id:
-            qs = qs.filter(feed_id=feed_id)
         if not include_cancelled:
             qs = qs.filter(is_cancelled=False)
 
-        return Response(CalendarEventListSerializer(qs, many=True).data)
+        return Response(MeetingListSerializer(qs, many=True).data)
 
 
 @extend_schema(tags=['Calendar'])
-class EventDetailView(generics.RetrieveUpdateAPIView):
-    """
-    GET: full event detail.
-    PATCH: update linked_task or job_context.
-    """
-
+class MeetingDetailView(generics.RetrieveAPIView):
+    serializer_class = MeetingDetailSerializer
     permission_classes = [IsAuthenticated]
 
-    def get_serializer_class(self):
-        if self.request.method in ('PUT', 'PATCH'):
-            return CalendarEventDetailSerializer
-        return CalendarEventDetailSerializer
-
     def get_queryset(self):
-        return CalendarEvent.objects.filter(user=self.request.user).select_related(
-            'job_context', 'linked_task', 'feed'
+        return Meeting.objects.filter(user=self.request.user).select_related(
+            'job_context', 'project', 'linked_task'
         )
 
-    def partial_update(self, request, *args, **kwargs):
-        kwargs['partial'] = True
-        return self.update(request, *args, **kwargs)
+
+class StagedCalendarEventNotesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Save pasted meeting notes to the resolved notes file',
+        request=MeetingNotesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        staged_event = _get_staged_event_or_404(request, pk)
+        serializer = MeetingNotesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        job_context = serializer.validated_data['job_context']
+        project = serializer.validated_data.get('project')
+        is_one_on_one = serializer.validated_data.get('is_one_on_one', False)
+        notes_markdown = serializer.validated_data['notes_markdown'].strip()
+
+        if not notes_markdown:
+            return Response({'detail': 'notes_markdown cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            resolved_path = _resolve_notes_path(
+                request.user,
+                staged_event,
+                job_context=job_context,
+                project=project,
+                is_one_on_one=is_one_on_one,
+            )
+        except ValueError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        meeting, _created = Meeting.objects.update_or_create(
+            source_event=staged_event,
+            defaults={
+                'user': request.user,
+                'device_event_id': staged_event.device_event_id,
+                'device_calendar_id': staged_event.device_calendar_id,
+                'title': staged_event.title,
+                'starts_at': staged_event.starts_at,
+                'ends_at': staged_event.ends_at,
+                'starts_on_date': staged_event.starts_on_date,
+                'location': staged_event.location,
+                'organizer_email': staged_event.organizer_email,
+                'attendees_json': staged_event.attendees_json,
+                'meeting_url': staged_event.meeting_url,
+                'recurrence_series_id': staged_event.recurrence_series_id,
+                'job_context': job_context,
+                'project': project,
+                'is_one_on_one': is_one_on_one,
+                'is_cancelled': staged_event.is_cancelled,
+            },
+        )
+        note_block = _format_note_block(meeting, notes_markdown)
+        append_note(resolved_path, note_block)
+
+        meeting.job_context = job_context
+        meeting.project = project
+        meeting.is_one_on_one = is_one_on_one
+        meeting.notes_file_path = resolved_path
+        meeting.notes_saved_at = timezone.now()
+        meeting.save(
+            update_fields=[
+                'job_context',
+                'project',
+                'is_one_on_one',
+                'notes_file_path',
+                'notes_saved_at',
+                'updated_at',
+            ]
+        )
+
+        return Response(MeetingDetailSerializer(meeting).data)
 
 
-# ─── Helpers ──────────────────────────────────────────────────────────────────
-
-def _get_feed_or_404(request: Request, pk: int) -> CalendarFeed:
+def _get_staged_event_or_404(request: Request, pk: int) -> StagedCalendarEvent:
     from django.http import Http404
+
     try:
-        return CalendarFeed.objects.get(pk=pk, user=request.user)
-    except CalendarFeed.DoesNotExist:
+        return StagedCalendarEvent.objects.get(pk=pk, user=request.user)
+    except StagedCalendarEvent.DoesNotExist:
         raise Http404
+
+
+def _resolve_notes_path(user, meeting: Meeting, job_context, project, is_one_on_one: bool) -> str:
+    if meeting.recurrence_series_id:
+        recurring = (
+            Meeting.objects.filter(
+                user=user,
+                recurrence_series_id=meeting.recurrence_series_id,
+            )
+            .exclude(pk=meeting.pk)
+            .exclude(notes_file_path='')
+            .order_by('-notes_saved_at')
+            .first()
+        )
+        if recurring:
+            return recurring.notes_file_path
+
+    if project:
+        return f'{project_prefix(user, project)}/meetings.md'
+
+    if is_one_on_one:
+        contact = _match_single_contact(user, meeting, job_context)
+        if contact:
+            return one_on_one_path(user, contact)
+
+    return loose_meeting_path(user, job_context, meeting.starts_on_date, meeting.title)
+
+
+def _match_single_contact(user, meeting: Meeting, job_context):
+    attendees = meeting.attendees_json or []
+    if len(attendees) != 1:
+        return None
+
+    attendee = attendees[0]
+    email = str(attendee.get('email', '')).strip().lower()
+    name = str(attendee.get('name', '')).strip()
+    qs = Contact.objects.filter(created_by=user, context=job_context)
+
+    if name:
+        matched = qs.filter(full_name__iexact=name).first()
+        if matched:
+            return matched
+
+    if email:
+        matched = qs.filter(aliases__icontains=email).first()
+        if matched:
+            return matched
+
+        fallback_name = email.split('@')[0].replace('.', ' ').replace('_', ' ')
+        return qs.filter(full_name__iexact=fallback_name).first()
+
+    return None
+
+
+def _format_note_block(meeting: Meeting, notes_markdown: str) -> str:
+    meeting_day = meeting.starts_on_date.isoformat() if isinstance(meeting.starts_on_date, date_cls) else str(meeting.starts_on_date)
+    title_slug = slugify(meeting.title) or 'meeting'
+    header = f'## {meeting_day} {meeting.title}\n'
+    metadata = f'<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n'
+    return f'\n{header}{metadata}{notes_markdown}\n'

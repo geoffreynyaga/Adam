@@ -1,21 +1,15 @@
 from django.urls import path
 
 from .views import (
-    BatchListView,
-    EventDetailView,
-    EventListView,
-    FeedCreateView,
-    FeedDetailView,
-    FeedListView,
-    ImportView,
+    MeetingDetailView,
+    MeetingListView,
+    StagedCalendarEventNotesView,
+    StagedCalendarEventSyncView,
 )
 
 urlpatterns = [
-    path('feeds/', FeedListView.as_view(), name='calendar-feed-list'),
-    path('feeds/create/', FeedCreateView.as_view(), name='calendar-feed-create'),
-    path('feeds/<int:pk>/', FeedDetailView.as_view(), name='calendar-feed-detail'),
-    path('feeds/<int:pk>/import/', ImportView.as_view(), name='calendar-feed-import'),
-    path('feeds/<int:pk>/batches/', BatchListView.as_view(), name='calendar-feed-batches'),
-    path('events/', EventListView.as_view(), name='calendar-event-list'),
-    path('events/<int:pk>/', EventDetailView.as_view(), name='calendar-event-detail'),
+    path('meetings/', MeetingListView.as_view(), name='calendar-meeting-list'),
+    path('meetings/<int:pk>/', MeetingDetailView.as_view(), name='calendar-meeting-detail'),
+    path('staged-events/sync/', StagedCalendarEventSyncView.as_view(), name='calendar-staged-event-sync'),
+    path('staged-events/<int:pk>/notes/', StagedCalendarEventNotesView.as_view(), name='calendar-staged-event-notes'),
 ]
