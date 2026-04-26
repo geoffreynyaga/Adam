@@ -1,8 +1,10 @@
-import { CALENDAR_EVENTS, CalendarEvent } from '@/data/mock';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
-import React, { useState } from 'react';
+import * as Calendar from 'expo-calendar';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,9 +15,8 @@ import {
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { getFromSecureStore, saveToSecureStore } from '@/api/utils';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 
 const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -23,6 +24,30 @@ const MONTH_LABELS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+
+type DeviceCalendarSummary = {
+  id: string;
+  title: string;
+  color: string;
+  source: string;
+};
+
+type DeviceEvent = {
+  id: string;
+  calendarId: string;
+  title: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  type: 'meeting' | 'personal' | 'deadline' | 'reminder' | 'block';
+  color: string;
+  location?: string;
+  note?: string;
+  attendeeNames: string[];
+};
+
+const DEFAULT_PERMISSION_MESSAGE =
+  'ADAM needs calendar access before it can show your agenda.';
 
 function getDates(year: number, month: number): Date[] {
   const firstDay = new Date(year, month, 1).getDay();
@@ -41,7 +66,31 @@ function dateStr(d: Date) {
   return `${y}-${m}-${day}`;
 }
 
-function EventCard({ event }: { event: CalendarEvent }) {
+function formatTime(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  return date.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
+function eventTypeFor(event: Calendar.Event, attendeeCount: number): DeviceEvent['type'] {
+  if (event.allDay) return 'deadline';
+  if (attendeeCount > 0) return 'meeting';
+  const text = `${event.title ?? ''} ${event.location ?? ''} ${event.notes ?? ''}`.toLowerCase();
+  if (text.includes('meet.google.com') || text.includes('zoom') || text.includes('teams')) {
+    return 'meeting';
+  }
+  return 'personal';
+}
+
+function calendarColor(raw: string | undefined | null) {
+  if (!raw) return Colors.accent;
+  if (raw.startsWith('#')) return raw;
+  return `#${raw}`;
+}
+
+function EventCard({ event }: { event: DeviceEvent }) {
   const isDeadline = event.type === 'deadline';
   return (
     <View style={styles.eventCard}>
@@ -58,20 +107,16 @@ function EventCard({ event }: { event: CalendarEvent }) {
           </View>
         </View>
         <Text style={styles.eventTime}>
-          {isDeadline ? `Due ${event.startTime}` : `${event.startTime} – ${event.endTime}`}
+          {isDeadline ? `Due ${event.startTime}` : `${event.startTime} - ${event.endTime}`}
         </Text>
-        {event.location && (
-          <Text style={styles.eventLocation}>{event.location}</Text>
-        )}
-        {event.note && (
-          <Text style={styles.eventNote}>{event.note}</Text>
-        )}
+        {event.location ? <Text style={styles.eventLocation}>{event.location}</Text> : null}
+        {event.note ? <Text style={styles.eventNote}>{event.note}</Text> : null}
       </View>
     </View>
   );
 }
 
-function TimelineSlot({ hour, events }: { hour: number; events: CalendarEvent[] }) {
+function TimelineSlot({ hour, events }: { hour: number; events: DeviceEvent[] }) {
   const label = hour === 0 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`;
   return (
     <View style={styles.timeSlot}>
@@ -82,7 +127,7 @@ function TimelineSlot({ hour, events }: { hour: number; events: CalendarEvent[] 
           <View key={ev.id} style={[styles.timeBlock, { backgroundColor: `${ev.color}20` }]}>
             <Text style={[styles.timeBlockTitle, { color: ev.color }]}>{ev.title}</Text>
             <Text style={[styles.timeBlockTime, { color: ev.color }]}>
-              {ev.startTime} – {ev.endTime}
+              {ev.startTime} - {ev.endTime}
             </Text>
           </View>
         ))}
@@ -92,30 +137,170 @@ function TimelineSlot({ hour, events }: { hour: number; events: CalendarEvent[] 
 }
 
 export default function CalendarScreen() {
-  const insets = useSafeAreaInsets();
+  const today = useMemo(() => new Date(), []);
   const [view, setView] = useState('agenda');
-  const [selectedDate, setSelectedDate] = useState('2026-04-23');
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(3); // April
-  const [addSheet, setAddSheet] = useState(false);
-  const [detailEvent, setDetailEvent] = useState<CalendarEvent | null>(null);
+  const [selectedDate, setSelectedDate] = useState(dateStr(today));
+  const [calYear, setCalYear] = useState(today.getFullYear());
+  const [calMonth, setCalMonth] = useState(today.getMonth());
+  const [detailEvent, setDetailEvent] = useState<DeviceEvent | null>(null);
+  const [permissionStatus, setPermissionStatus] = useState<string>('undetermined');
+  const [permissionMessage, setPermissionMessage] = useState(DEFAULT_PERMISSION_MESSAGE);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [isSavingPicker, setIsSavingPicker] = useState(false);
+  const [availableCalendars, setAvailableCalendars] = useState<DeviceCalendarSummary[]>([]);
+  const [selectedCalendarIds, setSelectedCalendarIds] = useState<string[]>([]);
+  const [draftCalendarIds, setDraftCalendarIds] = useState<string[]>([]);
+  const [events, setEvents] = useState<DeviceEvent[]>([]);
 
-  const selectedEvents = CALENDAR_EVENTS.filter((e) => e.date === selectedDate);
-  const dates = getDates(calYear, calMonth);
+  const loadEventsForSelection = async (
+    calendarIds: string[],
+    year: number,
+    month: number,
+    calendars = availableCalendars
+  ) => {
+    if (!calendarIds.length) {
+      setEvents([]);
+      return;
+    }
 
-  const eventsByDate = CALENDAR_EVENTS.reduce<Record<string, CalendarEvent[]>>(
-    (acc, ev) => {
-      if (!acc[ev.date]) acc[ev.date] = [];
-      acc[ev.date].push(ev);
-      return acc;
-    },
-    {}
+    const rangeStart = new Date(year, month, 1, 0, 0, 0, 0);
+    const rangeEnd = new Date(year, month + 1, 0, 23, 59, 59, 999);
+
+    const rawEvents = await Calendar.getEventsAsync(calendarIds, rangeStart, rangeEnd);
+    const normalizedEvents = await Promise.all(
+      rawEvents.map(async (event) => {
+        let attendees: Calendar.Attendee[] = [];
+
+        try {
+          attendees = await Calendar.getAttendeesForEventAsync(event.id);
+        } catch {
+          attendees = [];
+        }
+
+        const startDate = event.startDate instanceof Date ? event.startDate : new Date(event.startDate);
+        const endDate = event.endDate instanceof Date ? event.endDate : new Date(event.endDate);
+        const matchedCalendar = calendars.find((calendar) => calendar.id === event.calendarId);
+        const attendeeNames = attendees.map((attendee) => attendee.name || attendee.email || 'Unknown attendee');
+
+        return {
+          id: event.id,
+          calendarId: event.calendarId,
+          title: event.title || '(untitled event)',
+          date: dateStr(startDate),
+          startTime: formatTime(startDate),
+          endTime: formatTime(endDate),
+          type: eventTypeFor(event, attendeeNames.length),
+          color: matchedCalendar?.color || Colors.accent,
+          location: event.location || undefined,
+          note: event.notes || undefined,
+          attendeeNames,
+        } satisfies DeviceEvent;
+      })
+    );
+
+    normalizedEvents.sort((a, b) => {
+      const dateCompare = a.date.localeCompare(b.date);
+      if (dateCompare !== 0) return dateCompare;
+      return a.startTime.localeCompare(b.startTime);
+    });
+    setEvents(normalizedEvents);
+  };
+
+  const bootstrapCalendarState = async (requestPermission = false) => {
+    setIsRefreshing(true);
+    try {
+      const permission = requestPermission
+        ? await Calendar.requestCalendarPermissionsAsync()
+        : await Calendar.getCalendarPermissionsAsync();
+      setPermissionStatus(permission.status);
+
+      if (!permission.granted) {
+        setAvailableCalendars([]);
+        setSelectedCalendarIds([]);
+        setDraftCalendarIds([]);
+        setEvents([]);
+        setPermissionMessage(
+          permission.status === 'denied'
+            ? 'Calendar access is off. Turn it back on to load your agenda.'
+            : DEFAULT_PERMISSION_MESSAGE
+        );
+        return;
+      }
+
+      const deviceCalendars = await Calendar.getCalendarsAsync(Calendar.EntityTypes.EVENT);
+      const normalizedCalendars = deviceCalendars
+        .map((calendar) => ({
+          id: calendar.id,
+          title: calendar.title,
+          color: calendarColor(calendar.color),
+          source: calendar.source?.name || 'Device calendar',
+        }))
+        .sort((a, b) => a.title.localeCompare(b.title));
+
+      setAvailableCalendars(normalizedCalendars);
+
+      const storedIdsRaw = await getFromSecureStore('calendarIds');
+      const storedIds = storedIdsRaw ? (JSON.parse(storedIdsRaw) as string[]) : [];
+      const validIds = storedIds.filter((id) => normalizedCalendars.some((calendar) => calendar.id === id));
+
+      setSelectedCalendarIds(validIds);
+      setDraftCalendarIds(validIds);
+
+      if (!validIds.length) {
+        setEvents([]);
+        setIsPickerOpen(true);
+        setPermissionMessage('Pick which calendars ADAM should read.');
+        return;
+      }
+
+      setPermissionMessage(`Showing ${validIds.length} selected calendar${validIds.length === 1 ? '' : 's'}.`);
+      await loadEventsForSelection(validIds, calYear, calMonth, normalizedCalendars);
+    } catch (error) {
+      setEvents([]);
+      setPermissionMessage('Calendar sync failed. Try again.');
+      console.log('Calendar bootstrap failed', error);
+    } finally {
+      setIsRefreshing(false);
+      setIsBootstrapping(false);
+    }
+  };
+
+  useEffect(() => {
+    bootstrapCalendarState(false);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCalendarIds.length || permissionStatus !== 'granted') return;
+    loadEventsForSelection(selectedCalendarIds, calYear, calMonth).catch((error) => {
+      console.log('Calendar month refresh failed', error);
+    });
+  }, [selectedCalendarIds, calYear, calMonth, permissionStatus, availableCalendars]);
+
+  const selectedEvents = useMemo(
+    () => events.filter((event) => event.date === selectedDate),
+    [events, selectedDate]
   );
 
-  const agendaDates = [...new Set(CALENDAR_EVENTS.map((e) => e.date))].sort();
+  const dates = getDates(calYear, calMonth);
 
-  // Week view: get Mon–Sun for selected date
-  const selDateObj = new Date(selectedDate + 'T00:00:00');
+  const eventsByDate = useMemo(
+    () =>
+      events.reduce<Record<string, DeviceEvent[]>>((acc, event) => {
+        if (!acc[event.date]) acc[event.date] = [];
+        acc[event.date].push(event);
+        return acc;
+      }, {}),
+    [events]
+  );
+
+  const agendaDates = useMemo(
+    () => [...new Set(events.map((event) => event.date))].sort(),
+    [events]
+  );
+
+  const selDateObj = new Date(`${selectedDate}T00:00:00`);
   const dayOfWeek = selDateObj.getDay();
   const weekStart = new Date(selDateObj);
   weekStart.setDate(selDateObj.getDate() - dayOfWeek);
@@ -126,13 +311,103 @@ export default function CalendarScreen() {
     weekDates.push(dateStr(d));
   }
 
-  // Timeline slots 8–20
   const timelineHours = Array.from({ length: 13 }, (_, i) => i + 8);
+
+  const todayLabel = dateStr(new Date());
+  const hasSelection = selectedCalendarIds.length > 0;
+
+  const requestPermission = async () => {
+    await bootstrapCalendarState(true);
+  };
+
+  const toggleDraftCalendar = (calendarId: string) => {
+    setDraftCalendarIds((current) =>
+      current.includes(calendarId)
+        ? current.filter((id) => id !== calendarId)
+        : [...current, calendarId]
+    );
+  };
+
+  const saveCalendarSelection = async () => {
+    if (!draftCalendarIds.length) return;
+
+    setIsSavingPicker(true);
+    try {
+      await saveToSecureStore('calendarIds', JSON.stringify(draftCalendarIds));
+      await saveToSecureStore('calendarPicked', 'true');
+      setSelectedCalendarIds(draftCalendarIds);
+      setPermissionMessage(
+        `Showing ${draftCalendarIds.length} selected calendar${draftCalendarIds.length === 1 ? '' : 's'}.`
+      );
+      setIsPickerOpen(false);
+      await loadEventsForSelection(draftCalendarIds, calYear, calMonth);
+    } finally {
+      setIsSavingPicker(false);
+    }
+  };
+
+  const renderAgendaContent = () => {
+    if (isBootstrapping) {
+      return (
+        <View style={styles.emptyStateCard}>
+          <ActivityIndicator color={Colors.accent} size="small" />
+          <Text style={styles.emptyStateTitle}>Loading your calendar</Text>
+          <Text style={styles.emptyStateText}>Checking permissions, calendars, and saved selection.</Text>
+        </View>
+      );
+    }
+
+    if (permissionStatus !== 'granted') {
+      return (
+        <View style={styles.emptyStateCard}>
+          <Text style={styles.emptyStateTitle}>Calendar permission required</Text>
+          <Text style={styles.emptyStateText}>{permissionMessage}</Text>
+          <Button
+            label="Allow calendar access"
+            onPress={requestPermission}
+            fullWidth
+            style={styles.emptyStateButton}
+          />
+        </View>
+      );
+    }
+
+    if (!hasSelection) {
+      return (
+        <View style={styles.emptyStateCard}>
+          <Text style={styles.emptyStateTitle}>Pick your calendars</Text>
+          <Text style={styles.emptyStateText}>
+            Choose which device calendars ADAM should read. You can adjust this later.
+          </Text>
+          <Button
+            label="Choose calendars"
+            onPress={() => setIsPickerOpen(true)}
+            fullWidth
+            style={styles.emptyStateButton}
+          />
+        </View>
+      );
+    }
+
+    if (!events.length) {
+      return (
+        <View style={styles.emptyStateCard}>
+          <Text style={styles.emptyStateTitle}>No events in this month</Text>
+          <Text style={styles.emptyStateText}>
+            Your selected calendars are connected, but there are no events in the visible month.
+          </Text>
+        </View>
+      );
+    }
+
+    return null;
+  };
+
+  const blockingEmptyState = renderAgendaContent();
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.container}>
-        {/* Header */}
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View>
@@ -141,10 +416,20 @@ export default function CalendarScreen() {
                 {MONTH_LABELS[calMonth]} {calYear}
               </Text>
             </View>
+            <TouchableOpacity
+              style={styles.calendarButton}
+              onPress={() => {
+                setDraftCalendarIds(selectedCalendarIds);
+                setIsPickerOpen(true);
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="calendar-outline" color={Colors.accent} size={18} />
+              <Text style={styles.calendarButtonText}>Calendars</Text>
+            </TouchableOpacity>
           </View>
         </AnimatedEntrance>
 
-        {/* View Toggle */}
         <AnimatedEntrance delay={60}>
           <SegmentedControl
             segments={[
@@ -158,15 +443,18 @@ export default function CalendarScreen() {
           />
         </AnimatedEntrance>
 
-        {/* Mini calendar (agenda + week view) */}
         {(view === 'agenda' || view === 'week') && (
           <AnimatedEntrance delay={100}>
             <View style={styles.miniCalendar}>
               <View style={styles.calNav}>
                 <TouchableOpacity
                   onPress={() => {
-                    if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
-                    else setCalMonth(m => m - 1);
+                    if (calMonth === 0) {
+                      setCalMonth(11);
+                      setCalYear((year) => year - 1);
+                    } else {
+                      setCalMonth((month) => month - 1);
+                    }
                   }}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
@@ -177,8 +465,12 @@ export default function CalendarScreen() {
                 </Text>
                 <TouchableOpacity
                   onPress={() => {
-                    if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); }
-                    else setCalMonth(m => m + 1);
+                    if (calMonth === 11) {
+                      setCalMonth(0);
+                      setCalYear((year) => year + 1);
+                    } else {
+                      setCalMonth((month) => month + 1);
+                    }
                   }}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
@@ -187,26 +479,23 @@ export default function CalendarScreen() {
               </View>
 
               <View style={styles.calGrid}>
-                {DAYS_SHORT.map((d) => (
-                  <Text key={d} style={styles.calDayLabel}>{d}</Text>
+                {DAYS_SHORT.map((day) => (
+                  <Text key={day} style={styles.calDayLabel}>{day}</Text>
                 ))}
-                {dates.map((d, i) => {
-                  const ds = dateStr(d);
+                {dates.map((date, index) => {
+                  const ds = dateStr(date);
                   const isSelected = ds === selectedDate;
-                  const hasEvents = ds && eventsByDate[ds]?.length > 0;
-                  const isEmpty = !d.getFullYear();
+                  const hasEventsOnDate = ds && eventsByDate[ds]?.length > 0;
+                  const isEmpty = !date.getFullYear();
                   return (
                     <TouchableOpacity
-                      key={i}
-                      style={[
-                        styles.calCell,
-                        isSelected && styles.calCellSelected,
-                      ]}
+                      key={index}
+                      style={[styles.calCell, isSelected && styles.calCellSelected]}
                       onPress={() => !isEmpty && setSelectedDate(ds)}
                       disabled={isEmpty}
                       activeOpacity={0.7}
                     >
-                      {!isEmpty && (
+                      {!isEmpty ? (
                         <>
                           <Text
                             style={[
@@ -214,18 +503,13 @@ export default function CalendarScreen() {
                               isSelected && styles.calCellTextSelected,
                             ]}
                           >
-                            {d.getDate()}
+                            {date.getDate()}
                           </Text>
-                          {hasEvents && (
-                            <View
-                              style={[
-                                styles.calDot,
-                                isSelected && styles.calDotSelected,
-                              ]}
-                            />
-                          )}
+                          {hasEventsOnDate ? (
+                            <View style={[styles.calDot, isSelected && styles.calDotSelected]} />
+                          ) : null}
                         </>
-                      )}
+                      ) : null}
                     </TouchableOpacity>
                   );
                 })}
@@ -234,177 +518,232 @@ export default function CalendarScreen() {
           </AnimatedEntrance>
         )}
 
-        {/* Content */}
         <ScrollView
           style={styles.scroll}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => bootstrapCalendarState(false)}
+              tintColor={Colors.accent}
+            />
+          }
         >
-          {view === 'agenda' && (
-            <>
-              {agendaDates.map((date, di) => {
-                const evs = eventsByDate[date] || [];
-                const dateObj = new Date(date + 'T00:00:00');
-                const isToday = date === '2026-04-23';
-                return (
-                  <AnimatedEntrance key={date} delay={di * 60}>
-                    <View style={styles.agendaDateGroup}>
-                      <View style={styles.agendaDateHeader}>
-                        <Text style={[styles.agendaDateNum, isToday && styles.agendaDateNumToday]}>
-                          {dateObj.getDate()}
-                        </Text>
-                        <View>
-                          <Text style={[styles.agendaWeekday, isToday && { color: Colors.accent }]}>
-                            {DAYS_SHORT[dateObj.getDay()]}
-                            {isToday && ' · Today'}
-                          </Text>
-                          <Text style={styles.agendaMonthYear}>
-                            {MONTH_LABELS[dateObj.getMonth()]}
-                          </Text>
-                        </View>
-                      </View>
-                      <View style={styles.agendaEventList}>
-                        {evs.map((ev) => (
-                          <TouchableOpacity
-                            key={ev.id}
-                            onPress={() => setDetailEvent(ev)}
-                            activeOpacity={0.85}
-                          >
-                            <EventCard event={ev} />
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </View>
-                  </AnimatedEntrance>
-                );
-              })}
-            </>
-          )}
-
-          {view === 'day' && (
-            <>
-              {/* Day nav */}
-              <View style={styles.dayNav}>
-                <TouchableOpacity>
-                  <Ionicons name="chevron-back" color={Colors.textSecondary} size={18} />
-                </TouchableOpacity>
-                <Text style={styles.dayNavLabel}>
-                  {new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', {
-                    weekday: 'long',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
+          <AnimatedEntrance delay={120}>
+            <View style={styles.statusBar}>
+              <Text style={styles.statusLabel}>
+                {permissionStatus === 'granted'
+                  ? permissionMessage
+                  : 'Calendar access is not enabled'}
+              </Text>
+              {permissionStatus === 'granted' && hasSelection ? (
+                <Text style={styles.statusValue}>
+                  {selectedCalendarIds.length} selected
                 </Text>
-                <TouchableOpacity>
-                  <Ionicons name="chevron-forward" color={Colors.textSecondary} size={18} />
-                </TouchableOpacity>
-              </View>
-              {timelineHours.map((h) => {
-                const slotEvents = selectedEvents.filter((ev) => {
-                  const evH = parseInt(ev.startTime.split(':')[0]);
-                  return evH === h;
-                });
-                return (
-                  <TimelineSlot key={h} hour={h} events={slotEvents} />
-                );
-              })}
-            </>
-          )}
+              ) : null}
+            </View>
+          </AnimatedEntrance>
 
-          {view === 'week' && (
+          {blockingEmptyState ? (
+            blockingEmptyState
+          ) : (
             <>
-              {/* Week strip */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.weekStrip}
-                contentContainerStyle={styles.weekStripContent}
-              >
-                {weekDates.map((wd) => {
-                  const d = new Date(wd + 'T00:00:00');
-                  const isSelected = wd === selectedDate;
-                  const hasEv = eventsByDate[wd]?.length > 0;
-                  return (
-                    <TouchableOpacity
-                      key={wd}
-                      style={[styles.weekCell, isSelected && styles.weekCellSelected]}
-                      onPress={() => setSelectedDate(wd)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.weekCellDay, isSelected && styles.weekCellDaySelected]}>
-                        {DAYS_SHORT[d.getDay()]}
-                      </Text>
-                      <Text style={[styles.weekCellNum, isSelected && styles.weekCellNumSelected]}>
-                        {d.getDate()}
-                      </Text>
-                      {hasEv && (
-                        <View style={[styles.calDot, isSelected && styles.calDotSelected]} />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
+              {view === 'agenda' && (
+                <>
+                  {agendaDates.map((date, index) => {
+                    const dateEvents = eventsByDate[date] || [];
+                    const dateObj = new Date(`${date}T00:00:00`);
+                    const isToday = date === todayLabel;
+                    return (
+                      <AnimatedEntrance key={date} delay={index * 60}>
+                        <View style={styles.agendaDateGroup}>
+                          <View style={styles.agendaDateHeader}>
+                            <Text style={[styles.agendaDateNum, isToday && styles.agendaDateNumToday]}>
+                              {dateObj.getDate()}
+                            </Text>
+                            <View>
+                              <Text style={[styles.agendaWeekday, isToday && { color: Colors.accent }]}>
+                                {DAYS_SHORT[dateObj.getDay()]}
+                                {isToday ? ' · Today' : ''}
+                              </Text>
+                              <Text style={styles.agendaMonthYear}>
+                                {MONTH_LABELS[dateObj.getMonth()]}
+                              </Text>
+                            </View>
+                          </View>
+                          <View style={styles.agendaEventList}>
+                            {dateEvents.map((event) => (
+                              <TouchableOpacity
+                                key={event.id}
+                                onPress={() => setDetailEvent(event)}
+                                activeOpacity={0.85}
+                              >
+                                <EventCard event={event} />
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </View>
+                      </AnimatedEntrance>
+                    );
+                  })}
+                </>
+              )}
 
-              {selectedEvents.length === 0 ? (
-                <View style={styles.emptyDay}>
-                  <Text style={styles.emptyDayText}>No events on this day</Text>
-                  <Text style={styles.emptyDaySub}>A clear day. Rare and precious.</Text>
-                </View>
-              ) : (
-                selectedEvents.map((ev) => (
-                  <TouchableOpacity
-                    key={ev.id}
-                    onPress={() => setDetailEvent(ev)}
-                    activeOpacity={0.85}
+              {view === 'day' && (
+                <>
+                  <View style={styles.dayNav}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        const prev = new Date(`${selectedDate}T00:00:00`);
+                        prev.setDate(prev.getDate() - 1);
+                        setSelectedDate(dateStr(prev));
+                      }}
+                    >
+                      <Ionicons name="chevron-back" color={Colors.textSecondary} size={18} />
+                    </TouchableOpacity>
+                    <Text style={styles.dayNavLabel}>
+                      {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('en-US', {
+                        weekday: 'long',
+                        month: 'long',
+                        day: 'numeric',
+                      })}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => {
+                        const next = new Date(`${selectedDate}T00:00:00`);
+                        next.setDate(next.getDate() + 1);
+                        setSelectedDate(dateStr(next));
+                      }}
+                    >
+                      <Ionicons name="chevron-forward" color={Colors.textSecondary} size={18} />
+                    </TouchableOpacity>
+                  </View>
+                  {selectedEvents.length ? (
+                    timelineHours.map((hour) => {
+                      const slotEvents = selectedEvents.filter((event) => {
+                        const eventHour = new Date(`2000-01-01T${event.startTime}`).getHours();
+                        return eventHour === hour;
+                      });
+                      return <TimelineSlot key={hour} hour={hour} events={slotEvents} />;
+                    })
+                  ) : (
+                    <View style={styles.emptyDay}>
+                      <Text style={styles.emptyDayText}>No events on this day</Text>
+                      <Text style={styles.emptyDaySub}>Your selected calendars are quiet here.</Text>
+                    </View>
+                  )}
+                </>
+              )}
+
+              {view === 'week' && (
+                <>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={styles.weekStrip}
+                    contentContainerStyle={styles.weekStripContent}
                   >
-                    <EventCard event={ev} />
-                  </TouchableOpacity>
-                ))
+                    {weekDates.map((weekDate) => {
+                      const dateObj = new Date(`${weekDate}T00:00:00`);
+                      const isSelected = weekDate === selectedDate;
+                      const hasEventsOnDate = eventsByDate[weekDate]?.length > 0;
+                      return (
+                        <TouchableOpacity
+                          key={weekDate}
+                          style={[styles.weekCell, isSelected && styles.weekCellSelected]}
+                          onPress={() => setSelectedDate(weekDate)}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.weekCellDay, isSelected && styles.weekCellDaySelected]}>
+                            {DAYS_SHORT[dateObj.getDay()]}
+                          </Text>
+                          <Text style={[styles.weekCellNum, isSelected && styles.weekCellNumSelected]}>
+                            {dateObj.getDate()}
+                          </Text>
+                          {hasEventsOnDate ? (
+                            <View style={[styles.calDot, isSelected && styles.calDotSelected]} />
+                          ) : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  {selectedEvents.length ? (
+                    selectedEvents.map((event) => (
+                      <TouchableOpacity
+                        key={event.id}
+                        onPress={() => setDetailEvent(event)}
+                        activeOpacity={0.85}
+                      >
+                        <EventCard event={event} />
+                      </TouchableOpacity>
+                    ))
+                  ) : (
+                    <View style={styles.emptyDay}>
+                      <Text style={styles.emptyDayText}>No events on this day</Text>
+                      <Text style={styles.emptyDaySub}>Your selected calendars are quiet here.</Text>
+                    </View>
+                  )}
+                </>
               )}
             </>
           )}
 
-          {/* Integration Placeholder */}
-          <AnimatedEntrance delay={200}>
-            <View style={styles.integrationPlaceholder}>
-              <Text style={styles.integrationLabel}>CONNECT CALENDARS</Text>
-              <Text style={styles.integrationSub}>
-                Google Calendar, Apple Calendar, and Outlook sync coming soon.
-              </Text>
-              <TouchableOpacity style={styles.integrationBtn}>
-                <Text style={styles.integrationBtnText}>Configure integrations</Text>
-              </TouchableOpacity>
-            </View>
-          </AnimatedEntrance>
-
           <View style={{ height: 100 }} />
         </ScrollView>
-
-        <TouchableOpacity
-          style={[styles.floatingAddBtn, { bottom: insets.bottom + Spacing.xl }]}
-          onPress={() => setAddSheet(true)}
-          activeOpacity={0.9}
-        >
-          <Ionicons name="add" color={Colors.white} size={24} />
-        </TouchableOpacity>
       </View>
 
-      {/* Add Event Sheet */}
-      <BottomSheet visible={addSheet} onClose={() => setAddSheet(false)} title="Add Event">
+      <BottomSheet
+        visible={isPickerOpen}
+        onClose={() => {
+          if (hasSelection) {
+            setDraftCalendarIds(selectedCalendarIds);
+            setIsPickerOpen(false);
+          }
+        }}
+        title="Choose calendars"
+      >
         <View style={styles.sheetContent}>
-          <Input label="Event title" placeholder="Name this event" />
-          <Input label="Date" placeholder="April 23, 2026" containerStyle={{ marginTop: Spacing.lg }} />
-          <View style={styles.timeRow}>
-            <Input label="Start" placeholder="09:00" containerStyle={{ flex: 1 }} />
-            <Input label="End" placeholder="10:00" containerStyle={{ flex: 1 }} />
-          </View>
-          <Input label="Location" placeholder="Where? (optional)" containerStyle={{ marginTop: Spacing.lg }} />
-          <Button label="Add Event" onPress={() => setAddSheet(false)} fullWidth style={{ marginTop: Spacing.xl }} />
+          <Text style={styles.sheetDescription}>
+            ADAM reads only the calendars you select here.
+          </Text>
+          {availableCalendars.map((calendar) => {
+            const isSelected = draftCalendarIds.includes(calendar.id);
+            return (
+              <TouchableOpacity
+                key={calendar.id}
+                style={[styles.calendarRow, isSelected && styles.calendarRowSelected]}
+                onPress={() => toggleDraftCalendar(calendar.id)}
+                activeOpacity={0.85}
+              >
+                <View style={styles.calendarRowMain}>
+                  <View style={[styles.calendarSwatch, { backgroundColor: calendar.color }]} />
+                  <View style={styles.calendarRowText}>
+                    <Text style={styles.calendarRowTitle}>{calendar.title}</Text>
+                    <Text style={styles.calendarRowMeta}>{calendar.source}</Text>
+                  </View>
+                </View>
+                <Ionicons
+                  name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
+                  color={isSelected ? Colors.accent : Colors.textTertiary}
+                  size={22}
+                />
+              </TouchableOpacity>
+            );
+          })}
+          <Button
+            label="Save selection"
+            onPress={saveCalendarSelection}
+            disabled={!draftCalendarIds.length}
+            loading={isSavingPicker}
+            fullWidth
+            style={styles.saveButton}
+          />
         </View>
       </BottomSheet>
 
-      {/* Event Detail Sheet */}
-      {detailEvent && (
+      {detailEvent ? (
         <BottomSheet
           visible={!!detailEvent}
           onClose={() => setDetailEvent(null)}
@@ -414,16 +753,22 @@ export default function CalendarScreen() {
             <View style={[styles.detailColorBar, { backgroundColor: detailEvent.color }]} />
             <Text style={styles.detailTitle}>{detailEvent.title}</Text>
             <Text style={styles.detailTime}>
-              {detailEvent.startTime} – {detailEvent.endTime}
+              {detailEvent.startTime} - {detailEvent.endTime}
             </Text>
-            {detailEvent.location && (
+            {detailEvent.location ? (
               <Text style={styles.detailLocation}>{detailEvent.location}</Text>
-            )}
-            {detailEvent.note && (
+            ) : null}
+            {detailEvent.note ? (
               <Text style={styles.detailNote}>{detailEvent.note}</Text>
-            )}
+            ) : null}
+            {detailEvent.attendeeNames.length ? (
+              <View style={styles.attendeeBlock}>
+                <Text style={styles.attendeeLabel}>Attendees</Text>
+                <Text style={styles.attendeeText}>{detailEvent.attendeeNames.join(', ')}</Text>
+              </View>
+            ) : null}
             <Button
-              label="Edit Event"
+              label="Close"
               variant="secondary"
               onPress={() => setDetailEvent(null)}
               fullWidth
@@ -431,7 +776,7 @@ export default function CalendarScreen() {
             />
           </View>
         </BottomSheet>
-      )}
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -445,19 +790,34 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.lg,
     marginBottom: Spacing.lg,
+    gap: Spacing.md,
   },
   screenTitle: { ...Typography.h1, color: Colors.textPrimary },
   screenSub: { ...Typography.body, color: Colors.textTertiary, marginTop: 4 },
+  calendarButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.accentLight,
+    backgroundColor: Colors.accentMuted,
+  },
+  calendarButtonText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.accent,
+  },
   viewToggle: {
     marginHorizontal: Spacing.screen,
     marginBottom: Spacing.lg,
   },
 
-  // Mini Calendar
   miniCalendar: {
     marginHorizontal: Spacing.screen,
     backgroundColor: Colors.white,
@@ -506,14 +866,62 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter-SemiBold',
   },
   calDot: {
-    width: 4, height: 4, borderRadius: 2,
+    width: 4,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: Colors.accent,
   },
   calDotSelected: {
     backgroundColor: Colors.white,
   },
 
-  // Agenda
+  statusBar: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    marginBottom: Spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  statusLabel: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    flex: 1,
+  },
+  statusValue: {
+    ...Typography.labelCaps,
+    color: Colors.accent,
+  },
+
+  emptyStateCard: {
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.white,
+    padding: Spacing.xl,
+    alignItems: 'center',
+    gap: Spacing.md,
+    ...Shadows.sm,
+  },
+  emptyStateTitle: {
+    ...Typography.h3,
+    color: Colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptyStateText: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  emptyStateButton: {
+    marginTop: Spacing.sm,
+  },
+
   agendaDateGroup: { marginBottom: Spacing.xxl },
   agendaDateHeader: {
     flexDirection: 'row',
@@ -534,7 +942,6 @@ const styles = StyleSheet.create({
   agendaMonthYear: { ...Typography.bodySmall, color: Colors.textTertiary },
   agendaEventList: { gap: Spacing.sm },
 
-  // Event Card
   eventCard: {
     backgroundColor: Colors.white,
     borderRadius: Radius.lg,
@@ -577,7 +984,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
   },
 
-  // Day view
   dayNav: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -585,7 +991,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   dayNavLabel: { ...Typography.h4, color: Colors.textPrimary },
-
   timeSlot: {
     flexDirection: 'row',
     minHeight: 56,
@@ -619,7 +1024,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 
-  // Week view
   weekStrip: { marginBottom: Spacing.lg },
   weekStripContent: { gap: Spacing.sm, paddingHorizontal: 2 },
   weekCell: {
@@ -642,28 +1046,55 @@ const styles = StyleSheet.create({
   emptyDayText: { ...Typography.h4, color: Colors.textPrimary, marginBottom: Spacing.sm },
   emptyDaySub: { ...Typography.body, color: Colors.textTertiary },
 
-  // Integration
-  integrationPlaceholder: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    borderStyle: 'dashed',
-    padding: Spacing.xl,
-    marginTop: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  integrationLabel: { ...Typography.labelCaps, color: Colors.textTertiary },
-  integrationSub: { ...Typography.body, color: Colors.textSecondary },
-  integrationBtn: { marginTop: Spacing.sm },
-  integrationBtnText: { ...Typography.bodyMedium, color: Colors.accent },
-
   sheetContent: { paddingHorizontal: Spacing.xl },
-  timeRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    marginTop: Spacing.lg,
+  sheetDescription: {
+    ...Typography.body,
+    color: Colors.textSecondary,
+    marginBottom: Spacing.lg,
   },
+  calendarRow: {
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    padding: Spacing.lg,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  calendarRowSelected: {
+    borderColor: Colors.accentLight,
+    backgroundColor: Colors.accentMuted,
+  },
+  calendarRowMain: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    flex: 1,
+  },
+  calendarSwatch: {
+    width: 12,
+    height: 12,
+    borderRadius: 999,
+  },
+  calendarRowText: {
+    flex: 1,
+  },
+  calendarRowTitle: {
+    ...Typography.bodyMedium,
+    color: Colors.textPrimary,
+  },
+  calendarRowMeta: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    marginTop: 2,
+  },
+  saveButton: {
+    marginTop: Spacing.md,
+  },
+
   detailColorBar: {
     height: 4,
     borderRadius: 2,
@@ -674,15 +1105,16 @@ const styles = StyleSheet.create({
   detailTime: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.sm },
   detailLocation: { ...Typography.body, color: Colors.textSecondary, marginBottom: Spacing.sm },
   detailNote: { ...Typography.body, color: Colors.textTertiary, fontStyle: 'italic' },
-  floatingAddBtn: {
-    position: 'absolute',
-    right: Spacing.xl,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadows.accent,
+  attendeeBlock: {
+    marginTop: Spacing.lg,
+  },
+  attendeeLabel: {
+    ...Typography.labelCaps,
+    color: Colors.textTertiary,
+    marginBottom: Spacing.xs,
+  },
+  attendeeText: {
+    ...Typography.body,
+    color: Colors.textPrimary,
   },
 });

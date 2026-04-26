@@ -30,6 +30,12 @@
       "expo-font",
       "expo-secure-store",
       [
+        "expo-calendar",
+        {
+          "calendarPermission": "Adam reads your calendar so you can capture meeting notes inline. It never adds or modifies events."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
@@ -38,7 +44,8 @@
             "imageWidth": 76
           }
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,
