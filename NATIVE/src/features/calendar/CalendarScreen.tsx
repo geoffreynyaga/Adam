@@ -589,11 +589,13 @@ export function CalendarScreen() {
                   </ScrollView>
 
                   {selectedEvents.length ? (
-                    selectedEvents.map((event) => (
-                      <TouchableOpacity key={event.id} onPress={() => setDetailEvent(event)} activeOpacity={0.85}>
-                        <EventCard event={event} />
-                      </TouchableOpacity>
-                    ))
+                    <View style={styles.agendaEventList}>
+                      {selectedEvents.map((event) => (
+                        <TouchableOpacity key={event.id} onPress={() => setDetailEvent(event)} activeOpacity={0.85}>
+                          <EventCard event={event} />
+                        </TouchableOpacity>
+                      ))}
+                    </View>
                   ) : (
                     <View style={styles.emptyDay}>
                       <Text style={styles.emptyDayText}>No events on this day</Text>
