@@ -30,7 +30,7 @@ def _load_file(path: Path) -> str:
 def _build_context_snapshot(user) -> dict:
     """Collect all context data for one user. Returns a plain dict."""
     from tasks.models import Task
-    from calendar_app.models import CalendarEvent
+    from calendar_app.models import Meeting
     from integrations.models import GitHubPR, GitHubIssue
     from core.models import JobContext
 
@@ -61,14 +61,15 @@ def _build_context_snapshot(user) -> dict:
             t['completed_at'] = t['completed_at'].isoformat()
 
     calendar_events = list(
-        CalendarEvent.objects.filter(user=user, starts_at__date=today)
-        .values('title', 'starts_at', 'ends_at', 'attendee_count')[:10]
+        Meeting.objects.filter(user=user, starts_at__date=today)
+        .values('title', 'starts_at', 'ends_at', 'attendees_json')[:10]
     )
     for e in calendar_events:
         if e['starts_at']:
             e['starts_at'] = e['starts_at'].isoformat()
         if e['ends_at']:
             e['ends_at'] = e['ends_at'].isoformat()
+        e['attendee_count'] = len(e.pop('attendees_json', []) or [])
 
     github_prs = list(
         GitHubPR.objects.filter(repo__user=user, last_activity_at__gte=week_ago)

@@ -47,7 +47,7 @@ User = get_user_model()
 
 # ─── Prompts ────────────────────────────────────────────────────────────────
 
-DAILY_SYSTEM_PROMPT = """You are Nyaga-OS's finance coach for one user with severe ADHD.
+DAILY_SYSTEM_PROMPT = """You are ADAM's finance coach for one user with severe ADHD.
 
 You receive a JSON snapshot of ONE day's money activity within ONE job context (canonical, precision_drones, or personal).
 
@@ -68,7 +68,7 @@ Rules:
 - Keep the whole thing under 180 words.
 """
 
-WEEKLY_SYSTEM_PROMPT = """You are Nyaga-OS's finance coach for one user with severe ADHD.
+WEEKLY_SYSTEM_PROMPT = """You are ADAM's finance coach for one user with severe ADHD.
 
 You receive a JSON snapshot of ONE week's money activity within ONE job context (canonical, precision_drones, or personal), plus the last few daily summaries for extra colour.
 
@@ -91,7 +91,7 @@ Rules:
 - Keep the whole thing under 350 words.
 """
 
-MONTHLY_SYSTEM_PROMPT = """You are Nyaga-OS's finance coach for one user with severe ADHD.
+MONTHLY_SYSTEM_PROMPT = """You are ADAM's finance coach for one user with severe ADHD.
 
 You receive a JSON snapshot of a full paycheck cycle (25th-to-24th) for ONE job context, plus the last three monthly summaries.
 

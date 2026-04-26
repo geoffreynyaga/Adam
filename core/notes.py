@@ -8,6 +8,7 @@ correctly to S3 in production and the local filesystem in dev.
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.utils.text import slugify
 
 
 def notes_user_root(user) -> str:
@@ -42,6 +43,29 @@ def project_prefix(user, project) -> str:
     return f'{context_prefix(user, ctx)}/{project.slug}'
 
 
+def contact_prefix(user, contact) -> str:
+    ctx = contact.context
+    if not ctx or not ctx.notes_folder:
+        raise ValueError(
+            f'Contact "{contact.pk}" has no context with notes_folder set.'
+        )
+    if not contact.handle:
+        raise ValueError(
+            f'Contact "{contact.pk}" has no handle/slug for note storage.'
+        )
+    return f'{context_prefix(user, ctx)}/People/{contact.handle}'
+
+
+def one_on_one_path(user, contact) -> str:
+    return f'{contact_prefix(user, contact)}/meetings.md'
+
+
+def loose_meeting_path(user, context, date_value, title: str) -> str:
+    iso_date = date_value.isoformat()
+    title_slug = slugify(title) or 'meeting'
+    return f'{context_prefix(user, context)}/meetings/{iso_date}--{title_slug}.md'
+
+
 def write_note(relative_path: str, content: str, overwrite: bool = False) -> str:
     """
     Write markdown content to storage.
@@ -74,6 +98,12 @@ def read_note(relative_path: str) -> str | None:
         return None
     with default_storage.open(relative_path) as f:
         return f.read().decode('utf-8')
+
+
+def append_note(relative_path: str, block: str) -> str:
+    existing = read_note(relative_path) or ''
+    joiner = '' if not existing or existing.endswith('\n') else '\n'
+    return write_note(relative_path, f'{existing}{joiner}{block}', overwrite=True)
 
 
 def load_skill(name: str) -> str:
