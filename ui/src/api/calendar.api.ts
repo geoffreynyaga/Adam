@@ -1,119 +1,171 @@
 import { get, patch, post } from './utils';
 
-export interface CalendarFeed {
+export interface Meeting {
   id: number;
-  name: string;
-  slug: string;
-  source_type: string;
-  default_job_context: { id: number; name: string; slug: string; color_hex: string } | null;
-  color: string;
-  timezone: string;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface ImportBatch {
-  id: number;
-  feed: number;
-  uploaded_file_name: string;
-  uploaded_file_size_bytes: number;
-  status: 'running' | 'success' | 'partial' | 'failed';
-  events_seen_count: number;
-  events_created_count: number;
-  events_updated_count: number;
-  events_unchanged_count: number;
-  events_missing_count: number;
-  error_text: string;
-  started_at: string;
-  finished_at: string | null;
-}
-
-export interface CalendarEvent {
-  id: number;
-  feed: number;
+  device_event_id: string;
+  device_calendar_id: string;
   title: string;
-  description?: string;
-  location?: string;
   starts_at: string;
   ends_at: string;
   starts_on_date: string;
-  is_all_day: boolean;
-  is_recurring: boolean;
-  status: string;
-  busy_status?: string;
-  organizer_email?: string;
-  attendee_count?: number;
-  attendees_json?: Array<{ email: string; cn: string; role: string; status: string }>;
-  meeting_url?: string;
+  location: string;
+  organizer_email: string;
+  attendees_json: { email?: string; name?: string; status?: string }[];
+  meeting_url: string;
+  recurrence_series_id: string;
   job_context: { id: number; name: string; slug: string; color_hex: string } | null;
-  context_source?: string;
-  is_cancelled: boolean;
-  is_missing_from_latest_import: boolean;
+  project: { id: number; title: string; slug: string } | null;
   linked_task_id: number | null;
-  linked_task?: { id: number; title: string } | null;
+  is_one_on_one: boolean;
+  is_cancelled: boolean;
+  notes_saved_at: string | null;
+  notes_file_path: string;
+  counterparties: {
+    id: string;
+    full_name: string;
+    handle: string | null;
+    email: string;
+    matched_email: string;
+    is_fuzzy: boolean;
+  }[];
+  source_event_id?: number | null;
   created_at?: string;
   updated_at?: string;
 }
 
-export interface EventListParams {
+export interface StagedCalendarEvent {
+  id: number;
+  device_event_id: string;
+  device_calendar_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  starts_on_date: string;
+  location: string;
+  organizer_email: string;
+  attendees_json: { email?: string; name?: string; status?: string }[];
+  meeting_url: string;
+  recurrence_series_id: string;
+  is_cancelled: boolean;
+  is_confirmed: boolean;
+  confirmed_meeting_id: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CalendarRangeParams {
   start?: string;
   end?: string;
-  feed?: number;
   include_cancelled?: boolean;
 }
 
-export async function getFeeds(): Promise<CalendarFeed[]> {
-  return get('/api/calendar/feeds/');
-}
+export type MeetingListParams = CalendarRangeParams;
 
-export async function createFeed(payload: { name: string; default_job_context_slug?: string; timezone?: string }): Promise<CalendarFeed> {
-  return post('/api/calendar/feeds/create/', payload);
-}
-
-export async function updateFeed(id: number, payload: Partial<CalendarFeed>): Promise<CalendarFeed> {
-  return patch(`/api/calendar/feeds/${id}/`, payload);
-}
-
-export async function getEvents(params: EventListParams = {}): Promise<CalendarEvent[]> {
+export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
   const query = new URLSearchParams();
   if (params.start) query.set('start', params.start);
   if (params.end) query.set('end', params.end);
-  if (params.feed) query.set('feed', String(params.feed));
   if (params.include_cancelled) query.set('include_cancelled', 'true');
   const qs = query.toString();
-  return get(`/api/calendar/events/${qs ? '?' + qs : ''}`);
+  return get(`/api/calendar/meetings/${qs ? '?' + qs : ''}`);
 }
 
-export async function getEventDetail(id: number): Promise<CalendarEvent> {
-  return get(`/api/calendar/events/${id}/`);
+export async function getMeetingDetail(id: number): Promise<Meeting> {
+  return get(`/api/calendar/meetings/${id}/`);
 }
 
-export async function patchEvent(id: number, payload: { linked_task_id?: number | null; job_context_slug?: string | null }): Promise<CalendarEvent> {
-  return patch(`/api/calendar/events/${id}/`, payload);
+export async function getStagedEvents(params: CalendarRangeParams = {}): Promise<StagedCalendarEvent[]> {
+  const query = new URLSearchParams();
+  if (params.start) query.set('start', params.start);
+  if (params.end) query.set('end', params.end);
+  if (params.include_cancelled) query.set('include_cancelled', 'true');
+  const qs = query.toString();
+  return get(`/api/calendar/staged-events/${qs ? '?' + qs : ''}`);
 }
 
-export async function importIcs(feedId: number, file: File): Promise<ImportBatch> {
-  const form = new FormData();
-  form.append('file', file);
-
-  const match = document.cookie.match(/csrftoken=([^;]+)/);
-  const csrf = match ? match[1] : '';
-
-  const resp = await fetch(`/api/calendar/feeds/${feedId}/import/`, {
-    method: 'POST',
-    headers: { 'X-CSRFToken': csrf },
-    credentials: 'include',
-    body: form,
-  });
-
-  if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`Import failed (${resp.status}): ${text}`);
-  }
-  return resp.json();
+export interface SaveNotesPayload {
+  notes_markdown: string;
+  job_context_slug: string;
+  project_id?: number | null;
+  is_one_on_one?: boolean;
 }
 
-export async function getBatches(feedId: number): Promise<ImportBatch[]> {
-  return get(`/api/calendar/feeds/${feedId}/batches/`);
+export async function saveStagedEventNotes(id: number, payload: SaveNotesPayload): Promise<Meeting> {
+  return post(`/api/calendar/staged-events/${id}/notes/`, payload);
+}
+
+export async function patchStagedEventAttendees(
+  id: number,
+  attendees: StagedCalendarEvent['attendees_json'],
+): Promise<StagedCalendarEvent> {
+  return patch(`/api/calendar/staged-events/${id}/attendees/`, { attendees_json: attendees });
+}
+
+export interface CalendarSettings {
+  default_job_context_id: number | null;
+  default_job_context_slug: string | null;
+  default_job_context_name: string | null;
+}
+
+export async function getCalendarSettings(): Promise<CalendarSettings> {
+  return get('/api/calendar/settings/');
+}
+
+export async function updateCalendarSettings(payload: { default_job_context?: number | null }): Promise<CalendarSettings> {
+  return patch('/api/calendar/settings/', payload);
+}
+
+export interface MeetingSuggestion {
+  id: number;
+  meeting: number;
+  meeting_title: string;
+  meeting_date: string;
+  title: string;
+  description: string;
+  source_excerpt: string;
+  status: 'pending' | 'approved' | 'dismissed';
+  approved_at: string | null;
+  dismissed_at: string | null;
+  resulting_task_id: number | null;
+  created_at: string;
+}
+
+export async function getMeetingSuggestions(params: { status?: string; meeting?: number } = {}): Promise<MeetingSuggestion[]> {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.meeting != null) query.set('meeting', String(params.meeting));
+  const qs = query.toString();
+  return get(`/api/calendar/meetings/suggestions/${qs ? '?' + qs : ''}`);
+}
+
+export async function approveMeetingSuggestion(id: number): Promise<MeetingSuggestion> {
+  return post(`/api/calendar/meetings/suggestions/${id}/approve/`, {});
+}
+
+export async function dismissMeetingSuggestion(id: number): Promise<MeetingSuggestion> {
+  return post(`/api/calendar/meetings/suggestions/${id}/dismiss/`, {});
+}
+
+// ─── People / contacts ────────────────────────────────────────────────────────
+
+export interface ContactSavePayload {
+  full_name: string;
+  email: string;
+  context_slug?: string;
+}
+
+export interface SavedContact {
+  id: string;
+  full_name: string;
+  handle: string | null;
+  email: string;
+  already_exists?: boolean;
+}
+
+export async function saveContact(payload: ContactSavePayload): Promise<SavedContact> {
+  return post('/api/people/contacts/', payload);
+}
+
+export async function updateContactEmail(contactId: string, email: string): Promise<SavedContact> {
+  return patch(`/api/people/contacts/${contactId}/`, { email });
 }

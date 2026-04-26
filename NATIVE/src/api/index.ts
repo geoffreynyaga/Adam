@@ -1,4 +1,5 @@
 export * from './accounts';
+export * from './calendar';
 export * from './contexts';
 export * from './finance';
 export * from './intelligence';

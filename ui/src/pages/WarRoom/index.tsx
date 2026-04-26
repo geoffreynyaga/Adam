@@ -1,5 +1,5 @@
-import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
+import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { CalendarPreview } from './CalendarPreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
@@ -11,9 +11,10 @@ import type { Task } from '@/types';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
 import { daysFromNow } from '@/lib/utils';
 import { getMe } from '@/api/accounts.api';
+import { getMeetingSuggestions } from '@/api/calendar.api';
 import { getTasks } from '@/api/tasks.api';
-import { getWeeklyStats } from '@/api/tasks.api';
 import { getTodayBriefing } from '@/api/intelligence.api';
+import { getWeeklyStats } from '@/api/tasks.api';
 import { motion } from 'framer-motion';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -71,6 +72,43 @@ function RightSideLabel({ children }: { children: string }) {
     >
       {children}
     </p>
+  );
+}
+
+// ─── Pending suggestions card ─────────────────────────────────────────────────
+
+function PendingSuggestionsCard() {
+  const navigate = useNavigate();
+  const { data: suggestions = [] } = useQuery({
+    queryKey: ['meeting-suggestions', 'pending'],
+    queryFn: () => getMeetingSuggestions({ status: 'pending' }),
+  });
+
+  if (!suggestions.length) return null;
+
+  return (
+    <div
+      className="rounded-xl bg-white border border-stone-200 px-4 py-3 cursor-pointer hover:border-stone-300 transition-colors"
+      onClick={() => navigate('/ui/suggestions/')}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold flex-shrink-0">
+            {suggestions.length}
+          </span>
+          <p className="text-xs font-medium text-stone-700 truncate">
+            {suggestions.length === 1 ? 'Pending action item' : 'Pending action items'} from meetings
+          </p>
+        </div>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-stone-400 flex-shrink-0">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </div>
+      <p className="text-[11px] text-stone-400 mt-1 ml-7 truncate">
+        {suggestions[0].meeting_title}
+        {suggestions.length > 1 ? ` +${suggestions.length - 1} more` : ''}
+      </p>
+    </div>
   );
 }
 
@@ -276,6 +314,7 @@ export function WarRoom() {
           <MoodCheckInCard />
           <PeopleToPing />
           <CalendarPreview />
+          <PendingSuggestionsCard />
 
           <div>
             <RightSideLabel>This week</RightSideLabel>

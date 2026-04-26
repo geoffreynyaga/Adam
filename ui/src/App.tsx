@@ -19,7 +19,9 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={isAuthenticated}>
-        <RoutesApp />
+        <div className="min-h-screen w-full max-w-full overflow-x-clip">
+          <RoutesApp />
+        </div>
       </AuthContext.Provider>
     </QueryClientProvider>
   );

@@ -1,3 +1,6 @@
+import * as Device from 'expo-device';
+
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -7,47 +10,19 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import React, { useEffect, useState } from 'react';
 import { LoginAPI, RegisterPushTokenAPI } from '@/api/accounts';
+import React, { useEffect, useState } from 'react';
 import { getFromSecureStore, saveToSecureStore } from '@/api/utils';
-import { router } from 'expo-router';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Input } from '@/components/ui/Input';
+
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Ionicons } from '@expo/vector-icons';
-import * as Device from 'expo-device';
-import * as Notifications from 'expo-notifications';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function registerForPushNotifications(): Promise<string | null> {
-  if (!Device.isDevice) return null;
-  if (Platform.OS === 'ios') return null;
 
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-    });
-  }
-
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  let finalStatus = existing;
-  if (existing !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== 'granted') return null;
-
-  try {
-    const token = (await Notifications.getExpoPushTokenAsync()).data;
-    return token;
-  } catch {
-    return null;
-  }
-}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -63,11 +38,7 @@ export default function LoginScreen() {
 
   const canSubmit = EMAIL_REGEX.test(email) && password.length > 0 && !isSending;
 
-  useEffect(() => {
-    registerForPushNotifications().then(async (token) => {
-      if (token) await saveToSecureStore('expoPushToken', token);
-    });
-  }, []);
+
 
   async function handleLogin() {
     if (!canSubmit) return;

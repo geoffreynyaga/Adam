@@ -1,0 +1,532 @@
+import {
+  SaveNotesPayload,
+  StagedCalendarEvent,
+  patchStagedEventAttendees,
+  saveStagedEventNotes,
+} from '@/api/calendar.api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { format } from 'date-fns';
+import { getJobContexts } from '@/api/contexts.api';
+import { getProjects } from '@/api/tasks.api';
+import { useState } from 'react';
+
+// ─── Sub-components ────────────────────────────────────────────────────────────
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
+      {children}
+    </p>
+  );
+}
+
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors"
+      aria-label="Close"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+        <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+      </svg>
+    </button>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors flex items-center gap-1 text-xs"
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="15 18 9 12 15 6" />
+      </svg>
+      Back
+    </button>
+  );
+}
+
+// ─── Attendee editor ───────────────────────────────────────────────────────────
+
+type Attendee = { email?: string; name?: string; status?: string };
+
+function AttendeeEditor({
+  eventId,
+  attendees,
+  onAttendeesChange,
+}: {
+  eventId: number;
+  attendees: Attendee[];
+  onAttendeesChange: (updated: Attendee[]) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [addError, setAddError] = useState('');
+
+  const patchMutation = useMutation({
+    mutationFn: (updated: Attendee[]) => patchStagedEventAttendees(eventId, updated),
+    onSuccess: (updated) => {
+      onAttendeesChange(updated.attendees_json);
+      queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
+    },
+  });
+
+  function handleAdd() {
+    const name = newName.trim();
+    const email = newEmail.trim().toLowerCase();
+
+    if (!name && !email) {
+      setAddError('Enter a name or email.');
+      return;
+    }
+
+    const duplicate = attendees.some(
+      (a) => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
+    );
+    if (duplicate) {
+      setAddError('Already in the list.');
+      return;
+    }
+
+    setAddError('');
+    const updated = [...attendees, { name: name || undefined, email: email || undefined }];
+    patchMutation.mutate(updated);
+    setNewName('');
+    setNewEmail('');
+  }
+
+  function handleRemove(index: number) {
+    const updated = attendees.filter((_, i) => i !== index);
+    patchMutation.mutate(updated);
+  }
+
+  return (
+    <div>
+      <SectionLabel>
+        Attendees{attendees.length > 0 ? ` · ${attendees.length}` : ''}
+      </SectionLabel>
+
+      {attendees.length === 0 && (
+        <p className="text-xs text-stone-400 mb-2">No attendees synced.</p>
+      )}
+
+      {attendees.map((a, i) => (
+        <div key={i} className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50 last:border-0">
+          <div className="min-w-0">
+            {a.name && <p className="text-xs font-medium text-stone-700 truncate">{a.name}</p>}
+            {a.email && <p className="text-[10px] text-stone-400 truncate">{a.email}</p>}
+            {!a.name && !a.email && <p className="text-xs text-stone-400">Unknown</p>}
+          </div>
+          <button
+            onClick={() => handleRemove(i)}
+            className="flex-shrink-0 text-stone-300 hover:text-red-400 transition-colors p-0.5"
+            aria-label="Remove attendee"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      ))}
+
+      <div className="mt-2 space-y-1">
+        <input
+          type="text"
+          placeholder="Name"
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+          className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
+        />
+        <input
+          type="email"
+          placeholder="Email"
+          value={newEmail}
+          onChange={(e) => setNewEmail(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+          className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
+        />
+        {addError && <p className="text-[10px] text-red-500">{addError}</p>}
+        <button
+          onClick={handleAdd}
+          disabled={patchMutation.isPending}
+          className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 text-stone-600 hover:bg-stone-50 transition-colors disabled:opacity-50"
+        >
+          {patchMutation.isPending ? 'Saving...' : '+ Add attendee'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ─── Notes form ───────────────────────────────────────────────────────────────
+
+function NotesForm({
+  event,
+  onSaved,
+  onBack,
+  defaultContextSlug,
+}: {
+  event: StagedCalendarEvent;
+  onSaved: () => void;
+  onBack: () => void;
+  defaultContextSlug?: string;
+}) {
+  const queryClient = useQueryClient();
+
+  const { data: contexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+  });
+
+  const { data: allProjects = [] } = useQuery({
+    queryKey: ['projects'],
+    queryFn: getProjects,
+  });
+
+  const [contextSlug, setContextSlug] = useState(defaultContextSlug ?? '');
+  const [projectId, setProjectId] = useState<number | null>(null);
+  const [isOneOnOne, setIsOneOnOne] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [projectQuery, setProjectQuery] = useState('');
+  const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
+
+  const visibleProjects = allProjects.filter(
+    (p) =>
+      (!contextSlug || !p.context || p.context.slug === contextSlug) &&
+      (!projectQuery || p.title.toLowerCase().includes(projectQuery.toLowerCase())),
+  );
+
+  const selectedProject = allProjects.find((p) => p.id === projectId) ?? null;
+
+  const saveNotesMutation = useMutation({
+    mutationFn: (payload: SaveNotesPayload) => saveStagedEventNotes(event.id, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      onSaved();
+    },
+  });
+
+  function handleSave() {
+    if (!contextSlug) return;
+    saveNotesMutation.mutate({
+      notes_markdown: notes,
+      job_context_slug: contextSlug,
+      project_id: projectId ?? null,
+      is_one_on_one: isOneOnOne,
+    });
+  }
+
+  const saveError = saveNotesMutation.isError
+    ? (saveNotesMutation.error as Error).message
+    : '';
+
+  return (
+    <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+      <p className="text-xs text-stone-500">
+        Paste the Gemini summary, choose where it belongs, then save it to your notes vault.
+      </p>
+
+      {/* Notes textarea */}
+      <div>
+        <SectionLabel>Summary</SectionLabel>
+        <textarea
+          rows={8}
+          placeholder="Paste the Gemini meeting summary here..."
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className="w-full text-xs border border-stone-200 rounded px-3 py-2 focus:outline-none focus:border-stone-400 resize-none"
+        />
+      </div>
+
+      {/* Context chips */}
+      <div>
+        <SectionLabel>Context</SectionLabel>
+        <div className="flex flex-wrap gap-1.5">
+          {contexts.map((ctx) => (
+            <button
+              key={ctx.id}
+              onClick={() => {
+                setContextSlug(ctx.slug);
+                setProjectId(null);
+              }}
+              className={[
+                'px-2.5 py-1 rounded text-xs font-medium border transition-colors',
+                contextSlug === ctx.slug
+                  ? 'text-white border-transparent'
+                  : 'text-stone-600 border-stone-200 hover:border-stone-300',
+              ].join(' ')}
+              style={
+                contextSlug === ctx.slug
+                  ? { backgroundColor: ctx.colorHex, borderColor: ctx.colorHex }
+                  : {}
+              }
+            >
+              {ctx.name}
+            </button>
+          ))}
+        </div>
+        {!contextSlug && saveNotesMutation.isError && (
+          <p className="text-[10px] text-red-500 mt-1">Select a context before saving.</p>
+        )}
+      </div>
+
+      {/* Project dropdown */}
+      <div>
+        <SectionLabel>Project</SectionLabel>
+        <button
+          onClick={() => setProjectDropdownOpen((v) => !v)}
+          className="w-full flex items-center justify-between text-xs border border-stone-200 rounded px-3 py-2 hover:border-stone-300 transition-colors"
+        >
+          <span className={selectedProject ? 'text-stone-700' : 'text-stone-400'}>
+            {selectedProject ? selectedProject.title : 'None'}
+          </span>
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            className={`transition-transform ${projectDropdownOpen ? 'rotate-180' : ''}`}
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+
+        {projectDropdownOpen && (
+          <div className="border border-t-0 border-stone-200 rounded-b overflow-hidden">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-stone-100">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-stone-400 flex-shrink-0">
+                <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search projects..."
+                value={projectQuery}
+                onChange={(e) => setProjectQuery(e.target.value)}
+                autoFocus
+                className="flex-1 text-xs focus:outline-none"
+              />
+            </div>
+            <button
+              onClick={() => { setProjectId(null); setProjectDropdownOpen(false); }}
+              className={`w-full text-left text-xs px-3 py-2 hover:bg-stone-50 flex items-center justify-between ${projectId === null ? 'text-stone-900 font-medium' : 'text-stone-500'}`}
+            >
+              None
+              {projectId === null && (
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12" /></svg>
+              )}
+            </button>
+            {visibleProjects.map((p) => (
+              <button
+                key={p.id}
+                onClick={() => { setProjectId(p.id); setProjectDropdownOpen(false); setProjectQuery(''); }}
+                className={`w-full text-left text-xs px-3 py-2 hover:bg-stone-50 flex items-center justify-between ${projectId === p.id ? 'text-stone-900 font-medium' : 'text-stone-600'}`}
+              >
+                <span className="truncate">{p.title}</span>
+                {projectId === p.id && (
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" className="flex-shrink-0"><polyline points="20 6 9 17 4 12" /></svg>
+                )}
+              </button>
+            ))}
+            {visibleProjects.length === 0 && projectQuery && (
+              <p className="text-[10px] text-stone-400 px-3 py-2">No projects match "{projectQuery}"</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* 1-on-1 toggle */}
+      <button
+        onClick={() => setIsOneOnOne((v) => !v)}
+        className="w-full flex items-center justify-between py-2 border-t border-stone-100"
+      >
+        <div className="text-left">
+          <p className="text-xs font-medium text-stone-700">1-on-1</p>
+          <p className="text-[10px] text-stone-400 mt-0.5">
+            Saves to the contact meeting log when there is a single matched attendee.
+          </p>
+        </div>
+        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isOneOnOne ? 'bg-[#EA580C]' : 'bg-stone-200'}`}>
+          <div className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${isOneOnOne ? 'translate-x-4' : 'translate-x-0'}`} />
+        </div>
+      </button>
+
+      {saveError && (
+        <p className="text-xs text-red-500">{saveError}</p>
+      )}
+
+      <button
+        onClick={handleSave}
+        disabled={!contextSlug || saveNotesMutation.isPending}
+        className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+      >
+        {saveNotesMutation.isPending ? 'Saving...' : 'Save notes'}
+      </button>
+
+      <button
+        onClick={onBack}
+        className="w-full text-xs text-stone-400 hover:text-stone-600 transition-colors py-1"
+      >
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+// ─── Main panel ───────────────────────────────────────────────────────────────
+
+export function StagedEventDetailPanel({
+  event: initialEvent,
+  onClose,
+  defaultContextSlug,
+}: {
+  event: StagedCalendarEvent;
+  onClose: () => void;
+  defaultContextSlug?: string;
+}) {
+  const [mode, setMode] = useState<'detail' | 'notes'>('detail');
+  // Track attendees locally so edits reflect immediately without a full refetch
+  const [attendees, setAttendees] = useState(initialEvent.attendees_json);
+  const [savedAsConfirmed, setSavedAsConfirmed] = useState(false);
+
+  const event = { ...initialEvent, attendees_json: attendees };
+
+  const startDate = event.starts_at ? new Date(event.starts_at) : null;
+  const endDate = event.ends_at ? new Date(event.ends_at) : null;
+  const startFmt = startDate && !isNaN(startDate.getTime()) ? format(startDate, 'EEE d MMM, HH:mm') : '';
+  const endFmt = endDate && !isNaN(endDate.getTime()) ? format(endDate, 'HH:mm') : '';
+  const durationMs = startDate && endDate ? endDate.getTime() - startDate.getTime() : 0;
+  const durationMin = Math.round(durationMs / 60000);
+  const durationLabel =
+    durationMin < 60
+      ? `${durationMin}m`
+      : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
+
+  return (
+    <>
+      {/* Backdrop */}
+      <div className="fixed inset-0 z-40" onPointerDown={onClose} />
+
+      {/* Panel */}
+      <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-stone-200 shadow-xl flex flex-col z-50">
+
+        {/* Header */}
+        <div className="flex items-start justify-between px-4 py-4 border-b border-stone-100">
+          <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
+            {mode === 'notes' ? (
+              <BackButton onClick={() => setMode('detail')} />
+            ) : (
+              <div className="flex items-start gap-2 min-w-0">
+                {/* Dashed staging indicator */}
+                <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0 border-2 border-dashed border-stone-400" />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-stone-900 leading-snug">{event.title}</p>
+                  <p className="text-xs text-stone-400 mt-0.5">
+                    {startFmt}{endFmt && ` – ${endFmt}`}
+                    {durationLabel && (
+                      <>
+                        <span className="ml-1.5 text-stone-300">·</span>
+                        <span className="ml-1.5">{durationLabel}</span>
+                      </>
+                    )}
+                  </p>
+                  <span className="inline-block mt-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">
+                    Staged
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {mode === 'notes' && (
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-stone-900 leading-snug">Add notes</p>
+                <p className="text-xs text-stone-400 mt-0.5 truncate">{event.title}</p>
+              </div>
+            )}
+          </div>
+          <CloseButton onClick={onClose} />
+        </div>
+
+        {/* Body */}
+        {mode === 'detail' && (
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+
+            {savedAsConfirmed && (
+              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+                Notes saved. This event is now confirmed.
+              </div>
+            )}
+
+            {event.is_cancelled && (
+              <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                This event was cancelled.
+              </div>
+            )}
+
+            {event.meeting_url && (
+              <a
+                href={event.meeting_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#EA580C] hover:bg-[#C2400A] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                </svg>
+                Join meeting
+              </a>
+            )}
+
+            {event.location && (
+              <div>
+                <SectionLabel>Location</SectionLabel>
+                <p className="text-stone-700 text-xs">{event.location}</p>
+              </div>
+            )}
+
+            {event.organizer_email && (
+              <div>
+                <SectionLabel>Organizer</SectionLabel>
+                <p className="text-stone-700 text-xs">{event.organizer_email}</p>
+              </div>
+            )}
+
+            <AttendeeEditor
+              eventId={event.id}
+              attendees={attendees}
+              onAttendeesChange={setAttendees}
+            />
+
+            <div className="pt-2 border-t border-stone-100">
+              <button
+                onClick={() => setMode('notes')}
+                className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+              >
+                Add notes
+              </button>
+            </div>
+          </div>
+        )}
+
+        {mode === 'notes' && (
+          <NotesForm
+            event={event}
+            defaultContextSlug={defaultContextSlug}
+            onBack={() => setMode('detail')}
+            onSaved={() => {
+              setSavedAsConfirmed(true);
+              setMode('detail');
+            }}
+          />
+        )}
+      </div>
+    </>
+  );
+}

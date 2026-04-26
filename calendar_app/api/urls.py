@@ -1,21 +1,27 @@
 from django.urls import path
 
 from .views import (
-    BatchListView,
-    EventDetailView,
-    EventListView,
-    FeedCreateView,
-    FeedDetailView,
-    FeedListView,
-    ImportView,
+    CalendarSettingsView,
+    MeetingDetailView,
+    MeetingListView,
+    MeetingSuggestionApproveView,
+    MeetingSuggestionDismissView,
+    MeetingSuggestionListView,
+    StagedCalendarEventAttendeesView,
+    StagedCalendarEventListView,
+    StagedCalendarEventNotesView,
+    StagedCalendarEventSyncView,
 )
 
 urlpatterns = [
-    path('feeds/', FeedListView.as_view(), name='calendar-feed-list'),
-    path('feeds/create/', FeedCreateView.as_view(), name='calendar-feed-create'),
-    path('feeds/<int:pk>/', FeedDetailView.as_view(), name='calendar-feed-detail'),
-    path('feeds/<int:pk>/import/', ImportView.as_view(), name='calendar-feed-import'),
-    path('feeds/<int:pk>/batches/', BatchListView.as_view(), name='calendar-feed-batches'),
-    path('events/', EventListView.as_view(), name='calendar-event-list'),
-    path('events/<int:pk>/', EventDetailView.as_view(), name='calendar-event-detail'),
+    path('settings/', CalendarSettingsView.as_view(), name='calendar-settings'),
+    path('meetings/', MeetingListView.as_view(), name='calendar-meeting-list'),
+    path('meetings/<int:pk>/', MeetingDetailView.as_view(), name='calendar-meeting-detail'),
+    path('meetings/suggestions/', MeetingSuggestionListView.as_view(), name='calendar-suggestion-list'),
+    path('meetings/suggestions/<int:pk>/approve/', MeetingSuggestionApproveView.as_view(), name='calendar-suggestion-approve'),
+    path('meetings/suggestions/<int:pk>/dismiss/', MeetingSuggestionDismissView.as_view(), name='calendar-suggestion-dismiss'),
+    path('staged-events/', StagedCalendarEventListView.as_view(), name='calendar-staged-event-list'),
+    path('staged-events/sync/', StagedCalendarEventSyncView.as_view(), name='calendar-staged-event-sync'),
+    path('staged-events/<int:pk>/attendees/', StagedCalendarEventAttendeesView.as_view(), name='calendar-staged-event-attendees'),
+    path('staged-events/<int:pk>/notes/', StagedCalendarEventNotesView.as_view(), name='calendar-staged-event-notes'),
 ]

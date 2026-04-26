@@ -28,6 +28,7 @@ class ContactSerializer(serializers.ModelSerializer):
             'handle',
             'description',
             'aliases',
+            'email',
             'context',
             'context_slug',
             'relationship_strength',

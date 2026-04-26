@@ -1,44 +1,47 @@
 from django.contrib import admin
 
-from .models import CalendarEvent, CalendarEventAnalysis, CalendarFeed, CalendarImportBatch
+from .models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent
 
 
-@admin.register(CalendarFeed)
-class CalendarFeedAdmin(admin.ModelAdmin):
-    list_display = ['name', 'user', 'source_type', 'default_job_context', 'is_active', 'created_at']
-    list_filter = ['source_type', 'is_active', 'default_job_context']
-    search_fields = ['name', 'slug']
-    readonly_fields = ['slug', 'created_at', 'updated_at']
+@admin.register(CalendarSettings)
+class CalendarSettingsAdmin(admin.ModelAdmin):
+    list_display = ['user', 'default_job_context']
+    raw_id_fields = ['user']
 
 
-@admin.register(CalendarImportBatch)
-class CalendarImportBatchAdmin(admin.ModelAdmin):
+@admin.register(StagedCalendarEvent)
+class StagedCalendarEventAdmin(admin.ModelAdmin):
     list_display = [
-        'feed', 'status', 'events_seen_count', 'events_created_count',
-        'events_updated_count', 'events_missing_count', 'started_at', 'finished_at',
+        'title',
+        'user',
+        'starts_at',
+        'is_cancelled',
     ]
-    list_filter = ['status', 'feed']
-    readonly_fields = [
-        'started_at', 'finished_at', 'uploaded_file_sha256',
-        'events_seen_count', 'events_created_count', 'events_updated_count',
-        'events_unchanged_count', 'events_missing_count',
-    ]
+    list_filter = ['is_cancelled']
+    search_fields = ['title', 'device_event_id', 'organizer_email']
 
 
-@admin.register(CalendarEvent)
-class CalendarEventAdmin(admin.ModelAdmin):
+@admin.register(Meeting)
+class MeetingAdmin(admin.ModelAdmin):
     list_display = [
-        'title', 'feed', 'starts_at', 'ends_at', 'job_context',
-        'is_cancelled', 'is_missing_from_latest_import', 'linked_task',
+        'title',
+        'user',
+        'starts_at',
+        'job_context',
+        'project',
+        'is_one_on_one',
+        'is_cancelled',
+        'notes_saved_at',
     ]
-    list_filter = ['feed', 'job_context', 'is_cancelled', 'is_missing_from_latest_import', 'is_recurring']
-    search_fields = ['title', 'ical_uid', 'organizer_email']
-    readonly_fields = ['ical_uid', 'recurrence_id', 'source_fingerprint', 'created_at', 'updated_at']
-    raw_id_fields = ['linked_task', 'last_import_batch']
+    list_filter = ['is_one_on_one', 'is_cancelled', 'job_context']
+    search_fields = ['title', 'device_event_id', 'organizer_email', 'notes_file_path']
+    raw_id_fields = ['source_event', 'project', 'linked_task']
 
 
-@admin.register(CalendarEventAnalysis)
-class CalendarEventAnalysisAdmin(admin.ModelAdmin):
-    list_display = ['event', 'created_at', 'updated_at']
-    readonly_fields = ['created_at', 'updated_at']
-    raw_id_fields = ['event']
+@admin.register(MeetingSuggestion)
+class MeetingSuggestionAdmin(admin.ModelAdmin):
+    list_display = ['title', 'user', 'meeting', 'status', 'created_at']
+    list_filter = ['status']
+    search_fields = ['title', 'description', 'meeting__title']
+    raw_id_fields = ['meeting', 'resulting_task']
+    readonly_fields = ['approved_at', 'dismissed_at', 'created_at', 'updated_at']
