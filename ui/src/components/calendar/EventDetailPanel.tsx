@@ -1,7 +1,102 @@
-import { format } from 'date-fns';
+import {
+  Meeting,
+  MeetingSuggestion,
+  approveMeetingSuggestion,
+  dismissMeetingSuggestion,
+  getMeetingSuggestions,
+} from '@/api/calendar.api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { Meeting } from '@/api/calendar.api';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+import { useState } from 'react';
+
+// ─── Suggestion item ──────────────────────────────────────────────────────────
+
+function SuggestionItem({ suggestion, meetingId }: { suggestion: MeetingSuggestion; meetingId: number }) {
+  const qc = useQueryClient();
+  const [excerptOpen, setExcerptOpen] = useState(false);
+
+  const approve = useMutation({
+    mutationFn: () => approveMeetingSuggestion(suggestion.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['event-suggestions', meetingId] });
+      qc.invalidateQueries({ queryKey: ['meeting-suggestions'] });
+    },
+  });
+
+  const dismiss = useMutation({
+    mutationFn: () => dismissMeetingSuggestion(suggestion.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['event-suggestions', meetingId] });
+      qc.invalidateQueries({ queryKey: ['meeting-suggestions'] });
+    },
+  });
+
+  const busy = approve.isPending || dismiss.isPending;
+
+  return (
+    <div className="py-2 border-b border-stone-50 last:border-0">
+      <p className="text-xs font-medium text-stone-800 leading-snug">{suggestion.title}</p>
+
+      {suggestion.description && (
+        <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">{suggestion.description}</p>
+      )}
+
+      {suggestion.source_excerpt && (
+        <div className="mt-1">
+          <button
+            onClick={() => setExcerptOpen(v => !v)}
+            className="text-[10px] text-stone-400 hover:text-stone-600 flex items-center gap-1 transition-colors"
+          >
+            <svg
+              width="9"
+              height="9"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              className={`transition-transform ${excerptOpen ? 'rotate-90' : ''}`}
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+            Source
+          </button>
+          {excerptOpen && (
+            <blockquote className="mt-1 pl-2 border-l-2 border-stone-200 text-[10px] text-stone-500 italic leading-relaxed">
+              {suggestion.source_excerpt}
+            </blockquote>
+          )}
+        </div>
+      )}
+
+      {suggestion.status === 'pending' && (
+        <div className="flex items-center gap-1.5 mt-1.5">
+          <button
+            onClick={() => approve.mutate()}
+            disabled={busy}
+            className="text-[11px] font-medium px-2 py-0.5 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+          >
+            Approve
+          </button>
+          <button
+            onClick={() => dismiss.mutate()}
+            disabled={busy}
+            className="text-[11px] font-medium px-2 py-0.5 rounded border border-stone-200 text-stone-500 hover:text-stone-700 hover:bg-stone-50 transition-colors disabled:opacity-50"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {suggestion.status === 'approved' && (
+        <p className="text-[10px] text-green-600 mt-1">
+          Approved{suggestion.resulting_task_id ? ` · Task #${suggestion.resulting_task_id}` : ''}
+        </p>
+      )}
+    </div>
+  );
+}
 
 // ─── Attendee chip ────────────────────────────────────────────────────────────
 
@@ -39,6 +134,12 @@ export function EventDetailPanel({
     : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
 
   const dotColor = event.job_context?.color_hex ?? '#78716c';
+
+  const { data: suggestions = [] } = useQuery({
+    queryKey: ['event-suggestions', event.id],
+    queryFn: () => getMeetingSuggestions({ meeting: event.id }),
+    enabled: !isLoading && !!event.notes_saved_at,
+  });
 
   return (
     <>
@@ -173,6 +274,25 @@ export function EventDetailPanel({
               {event.notes_file_path && (
                 <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">{event.notes_file_path}</p>
               )}
+            </div>
+          )}
+
+          {/* AI suggestions */}
+          {suggestions.length > 0 && (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
+                Action items
+                {suggestions.filter(s => s.status === 'pending').length > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold">
+                    {suggestions.filter(s => s.status === 'pending').length}
+                  </span>
+                )}
+              </p>
+              <div>
+                {suggestions.map(s => (
+                  <SuggestionItem key={s.id} suggestion={s} meetingId={event.id} />
+                ))}
+              </div>
             </div>
           )}
 

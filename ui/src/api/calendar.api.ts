@@ -107,3 +107,34 @@ export async function updateCalendarSettings(payload: { default_job_context?: nu
   return patch('/api/calendar/settings/', payload);
 }
 
+export interface MeetingSuggestion {
+  id: number;
+  meeting: number;
+  meeting_title: string;
+  meeting_date: string;
+  title: string;
+  description: string;
+  source_excerpt: string;
+  status: 'pending' | 'approved' | 'dismissed';
+  approved_at: string | null;
+  dismissed_at: string | null;
+  resulting_task_id: number | null;
+  created_at: string;
+}
+
+export async function getMeetingSuggestions(params: { status?: string; meeting?: number } = {}): Promise<MeetingSuggestion[]> {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.meeting != null) query.set('meeting', String(params.meeting));
+  const qs = query.toString();
+  return get(`/api/calendar/meetings/suggestions/${qs ? '?' + qs : ''}`);
+}
+
+export async function approveMeetingSuggestion(id: number): Promise<MeetingSuggestion> {
+  return post(`/api/calendar/meetings/suggestions/${id}/approve/`, {});
+}
+
+export async function dismissMeetingSuggestion(id: number): Promise<MeetingSuggestion> {
+  return post(`/api/calendar/meetings/suggestions/${id}/dismiss/`, {});
+}
+

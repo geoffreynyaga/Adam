@@ -23,3 +23,21 @@ body,
     font-size: 16px !important;
   }
 }
+
+/* ─── react-big-calendar overrides ───────────────────────────────────────── */
+
+/* Time gutter labels (the vertical time scale) */
+.rbc-time-gutter .rbc-label {
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: #a8a29e;
+  letter-spacing: 0.02em;
+  padding-right: 6px;
+}
+
+/* Ensure the gutter column itself is compact */
+.rbc-time-gutter {
+  min-width: 52px;
+  width: 52px;
+}

@@ -1,20 +1,21 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 
 import { AppLayout } from '@/components/layout/AppLayout';
+import { Calendar } from '@/pages/Calendar';
+import { Finance } from '@/pages/Finance';
 import { Focus } from '@/pages/Focus';
-import { SessionComplete } from '@/pages/Focus/SessionComplete';
-import { TimerActive } from '@/pages/Focus/TimerActive';
-import { VillainSelection } from '@/pages/Focus/VillainSelection';
 import { GitHub } from '@/pages/GitHub';
 import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
 import { People } from '@/pages/People';
+import { SessionComplete } from '@/pages/Focus/SessionComplete';
 import { Settings } from '@/pages/Settings';
-import { Calendar } from '@/pages/Calendar';
 import { Singularity } from '@/pages/Singularity';
+import { Suggestions } from '@/pages/Suggestions';
 import { Tasks } from '@/pages/Tasks';
+import { TimerActive } from '@/pages/Focus/TimerActive';
+import { VillainSelection } from '@/pages/Focus/VillainSelection';
 import { WarRoom } from '@/pages/WarRoom';
-import { Finance } from '@/pages/Finance';
 import { useAuth } from '@/context/AuthContext';
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -52,6 +53,7 @@ function RoutesApp() {
         <Route path="notes/" element={<Notes />} />
         <Route path="settings/" element={<Settings />} />
         <Route path="finance/" element={<Finance />} />
+        <Route path="suggestions/" element={<Suggestions />} />
       <Route path="singularity/" element={<Singularity />} />
       </Route>
 
