@@ -20,6 +20,8 @@ from .serializers import (
     MeetingNotesSerializer,
     MeetingSuggestionSerializer,
     MeetingSyncRequestSerializer,
+    StagedCalendarEventAttendeesSerializer,
+    StagedCalendarEventListSerializer,
     StagedCalendarEventSyncSerializer,
 )
 
@@ -68,6 +70,58 @@ class StagedCalendarEventSyncView(APIView):
                 context={'request': request},
             ).data
         )
+
+
+class StagedCalendarEventListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='List staged (device-synced) calendar events',
+        parameters=[
+            OpenApiParameter('start', str, description='ISO date/datetime inclusive lower bound'),
+            OpenApiParameter('end', str, description='ISO date/datetime exclusive upper bound'),
+            OpenApiParameter('include_cancelled', bool, description='Include cancelled events (default false)'),
+        ],
+        responses={200: StagedCalendarEventListSerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        qs = StagedCalendarEvent.objects.filter(user=request.user).select_related('confirmed_meeting')
+
+        start = request.query_params.get('start')
+        end = request.query_params.get('end')
+        include_cancelled = request.query_params.get('include_cancelled', 'false').lower() == 'true'
+
+        if start:
+            qs = qs.filter(starts_at__gte=start)
+        if end:
+            qs = qs.filter(starts_at__lt=end)
+        if not include_cancelled:
+            qs = qs.filter(is_cancelled=False)
+
+        return Response(StagedCalendarEventListSerializer(qs, many=True).data)
+
+
+class StagedCalendarEventAttendeesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Update attendees on a staged calendar event',
+        request=StagedCalendarEventAttendeesSerializer,
+        responses={200: StagedCalendarEventListSerializer},
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        staged_event = _get_staged_event_or_404(request, pk)
+        serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        staged_event.attendees_json = serializer.validated_data['attendees_json']
+        staged_event.save(update_fields=['attendees_json', 'updated_at'])
+
+        staged_event.refresh_from_db()
+        qs = StagedCalendarEvent.objects.filter(pk=staged_event.pk).select_related('confirmed_meeting')
+        return Response(StagedCalendarEventListSerializer(qs.first()).data)
 
 
 class MeetingListView(APIView):

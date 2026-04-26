@@ -1,14 +1,15 @@
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 
 import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
-import { format, getDay, parse, startOfWeek } from 'date-fns';
+import { addDays, endOfWeek, format, getDay, parse, startOfWeek, subDays } from 'date-fns';
 import { enUS } from 'date-fns/locale';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
+import { StagedEventDetailPanel } from '@/components/calendar/StagedEventDetailPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
-import { Meeting, getMeetingDetail, getMeetings } from '@/api/calendar.api';
+import { Meeting, StagedCalendarEvent, getMeetingDetail, getMeetings, getStagedEvents } from '@/api/calendar.api';
 
 // ─── Localizer ────────────────────────────────────────────────────────────────
 
@@ -16,25 +17,62 @@ const locales = { 'en-US': enUS };
 const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales });
 
 const DEFAULT_COLOR = '#78716c';
+const STAGED_COLOR = '#a8a29e';
 
-// ─── RBC event shape ─────────────────────────────────────────────────────────
+// ─── Unified event shape for RBC ─────────────────────────────────────────────
+
+type EventKind = 'confirmed' | 'staged';
 
 interface RBCEvent {
   id: number;
   title: string;
   start: Date;
   end: Date;
-  resource: Meeting;
+  kind: EventKind;
+  resource: Meeting | StagedCalendarEvent;
 }
 
-function toRBCEvent(m: Meeting): RBCEvent {
+function meetingToRBCEvent(m: Meeting): RBCEvent {
   return {
     id: m.id,
     title: m.title,
     start: new Date(m.starts_at),
     end: new Date(m.ends_at),
+    kind: 'confirmed',
     resource: m,
   };
+}
+
+function stagedToRBCEvent(s: StagedCalendarEvent): RBCEvent {
+  return {
+    // Use a negative id space to avoid clashes with Meeting ids
+    id: -s.id,
+    title: s.title,
+    start: new Date(s.starts_at),
+    end: new Date(s.ends_at),
+    kind: 'staged',
+    resource: s,
+  };
+}
+
+function isValidRange(start: Date, end: Date) {
+  return !isNaN(start.getTime()) && !isNaN(end.getTime());
+}
+
+// ─── Range helpers ────────────────────────────────────────────────────────────
+
+function rangeForView(date: Date, view: View): { start: string; end: string } {
+  if (view === 'week') {
+    const start = startOfWeek(date, { locale: enUS });
+    const end = endOfWeek(date, { locale: enUS });
+    return { start: start.toISOString(), end: addDays(end, 1).toISOString() };
+  }
+  // day view: fetch a small buffer so overnight events render cleanly
+  const start = subDays(date, 0);
+  start.setHours(0, 0, 0, 0);
+  const end = addDays(date, 1);
+  end.setHours(0, 0, 0, 0);
+  return { start: start.toISOString(), end: end.toISOString() };
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
@@ -42,14 +80,20 @@ function toRBCEvent(m: Meeting): RBCEvent {
 export function Calendar() {
   const [view, setView] = useState<View>('day');
   const [date, setDate] = useState(new Date());
+  // Only Meeting (confirmed) events open the detail panel
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
+  const [selectedStagedEvent, setSelectedStagedEvent] = useState<StagedCalendarEvent | null>(null);
 
-  const rangeStart = new Date(date.getFullYear(), date.getMonth() - 1, 1).toISOString();
-  const rangeEnd = new Date(date.getFullYear(), date.getMonth() + 2, 1).toISOString();
+  const { start: rangeStart, end: rangeEnd } = rangeForView(date, view);
 
-  const { data: meetings = [], isLoading } = useQuery({
+  const { data: meetings = [], isLoading: meetingsLoading } = useQuery({
     queryKey: ['calendar-meetings', rangeStart, rangeEnd],
     queryFn: () => getMeetings({ start: rangeStart, end: rangeEnd }),
+  });
+
+  const { data: stagedEvents = [], isLoading: stagedLoading } = useQuery({
+    queryKey: ['calendar-staged-events', rangeStart, rangeEnd],
+    queryFn: () => getStagedEvents({ start: rangeStart, end: rangeEnd }),
   });
 
   const { data: selectedMeeting, isLoading: detailLoading } = useQuery({
@@ -58,25 +102,58 @@ export function Calendar() {
     enabled: selectedMeetingId !== null,
   });
 
-  const rbcEvents: RBCEvent[] = meetings
-    .filter(m => {
-      const s = new Date(m.starts_at);
-      const e = new Date(m.ends_at);
-      return !isNaN(s.getTime()) && !isNaN(e.getTime());
-    })
-    .map(toRBCEvent);
+  // Confirmed Meeting ids for quick lookup — so we don't double-render a staged
+  // event that has already been promoted to a Meeting.
+  const confirmedDeviceIds = new Set(meetings.map(m => m.device_event_id));
+
+  const confirmedRBC: RBCEvent[] = meetings
+    .filter(m => isValidRange(new Date(m.starts_at), new Date(m.ends_at)))
+    .map(meetingToRBCEvent);
+
+  // Only show staged events that have NOT been promoted to a confirmed Meeting
+  const stagedRBC: RBCEvent[] = stagedEvents
+    .filter(s => !s.is_confirmed && !confirmedDeviceIds.has(s.device_event_id))
+    .filter(s => isValidRange(new Date(s.starts_at), new Date(s.ends_at)))
+    .map(stagedToRBCEvent);
+
+  const rbcEvents: RBCEvent[] = [...confirmedRBC, ...stagedRBC];
+
+  const isLoading = meetingsLoading || stagedLoading;
 
   function eventStyleGetter(ev: RBCEvent) {
-    const color = ev.resource.job_context?.color_hex ?? DEFAULT_COLOR;
+    if (ev.kind === 'staged') {
+      return {
+        style: {
+          backgroundColor: 'transparent',
+          color: STAGED_COLOR,
+          border: `2px dashed ${STAGED_COLOR}`,
+          borderRadius: '4px',
+          opacity: 0.85,
+        },
+      };
+    }
+
+    const meeting = ev.resource as Meeting;
+    const color = meeting.job_context?.color_hex ?? DEFAULT_COLOR;
     return {
       style: {
         backgroundColor: color,
         color: '#fff',
         border: 'none',
         borderRadius: '4px',
-        opacity: ev.resource.is_cancelled ? 0.45 : 1,
+        opacity: meeting.is_cancelled ? 0.45 : 1,
       },
     };
+  }
+
+  function handleSelectEvent(ev: RBCEvent) {
+    if (ev.kind === 'confirmed') {
+      setSelectedStagedEvent(null);
+      setSelectedMeetingId(ev.id);
+    } else {
+      setSelectedMeetingId(null);
+      setSelectedStagedEvent(ev.resource as StagedCalendarEvent);
+    }
   }
 
   return (
@@ -91,7 +168,7 @@ export function Calendar() {
               Loading meetings...
             </div>
           ) : (
-            <div className="rbc-wrapper h-full">
+            <div className="h-full rbc-wrapper">
               <BigCalendar
                 localizer={localizer}
                 events={rbcEvents}
@@ -100,9 +177,9 @@ export function Calendar() {
                 date={date}
                 onNavigate={setDate}
                 defaultView="day"
-                views={['month', 'week', 'day', 'agenda']}
+                views={['day', 'week']}
                 eventPropGetter={eventStyleGetter}
-                onSelectEvent={(ev: RBCEvent) => setSelectedMeetingId(ev.id)}
+                onSelectEvent={handleSelectEvent}
                 style={{ height: '100%' }}
                 titleAccessor="title"
                 startAccessor="start"
@@ -120,6 +197,14 @@ export function Calendar() {
           onClose={() => setSelectedMeetingId(null)}
         />
       )}
+
+      {selectedStagedEvent !== null && (
+        <StagedEventDetailPanel
+          event={selectedStagedEvent}
+          onClose={() => setSelectedStagedEvent(null)}
+        />
+      )}
     </>
   );
 }
+

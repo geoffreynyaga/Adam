@@ -1,4 +1,4 @@
-import { get } from './utils';
+import { get, patch, post } from './utils';
 
 export interface Meeting {
   id: number;
@@ -25,11 +25,33 @@ export interface Meeting {
   updated_at?: string;
 }
 
-export interface MeetingListParams {
+export interface StagedCalendarEvent {
+  id: number;
+  device_event_id: string;
+  device_calendar_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  starts_on_date: string;
+  location: string;
+  organizer_email: string;
+  attendees_json: { email?: string; name?: string; status?: string }[];
+  meeting_url: string;
+  recurrence_series_id: string;
+  is_cancelled: boolean;
+  is_confirmed: boolean;
+  confirmed_meeting_id: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CalendarRangeParams {
   start?: string;
   end?: string;
   include_cancelled?: boolean;
 }
+
+export type MeetingListParams = CalendarRangeParams;
 
 export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
   const query = new URLSearchParams();
@@ -43,3 +65,31 @@ export async function getMeetings(params: MeetingListParams = {}): Promise<Meeti
 export async function getMeetingDetail(id: number): Promise<Meeting> {
   return get(`/api/calendar/meetings/${id}/`);
 }
+
+export async function getStagedEvents(params: CalendarRangeParams = {}): Promise<StagedCalendarEvent[]> {
+  const query = new URLSearchParams();
+  if (params.start) query.set('start', params.start);
+  if (params.end) query.set('end', params.end);
+  if (params.include_cancelled) query.set('include_cancelled', 'true');
+  const qs = query.toString();
+  return get(`/api/calendar/staged-events/${qs ? '?' + qs : ''}`);
+}
+
+export interface SaveNotesPayload {
+  notes_markdown: string;
+  job_context_slug: string;
+  project_id?: number | null;
+  is_one_on_one?: boolean;
+}
+
+export async function saveStagedEventNotes(id: number, payload: SaveNotesPayload): Promise<Meeting> {
+  return post(`/api/calendar/staged-events/${id}/notes/`, payload);
+}
+
+export async function patchStagedEventAttendees(
+  id: number,
+  attendees: StagedCalendarEvent['attendees_json'],
+): Promise<StagedCalendarEvent> {
+  return patch(`/api/calendar/staged-events/${id}/attendees/`, { attendees_json: attendees });
+}
+

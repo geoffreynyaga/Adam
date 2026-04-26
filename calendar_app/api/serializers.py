@@ -51,6 +51,47 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
         ]
 
 
+class StagedCalendarEventListSerializer(serializers.ModelSerializer):
+    is_confirmed = serializers.SerializerMethodField()
+    confirmed_meeting_id = serializers.SerializerMethodField()
+
+    def get_is_confirmed(self, obj):
+        return hasattr(obj, 'confirmed_meeting') and obj.confirmed_meeting is not None
+
+    def get_confirmed_meeting_id(self, obj):
+        meeting = getattr(obj, 'confirmed_meeting', None)
+        return meeting.id if meeting else None
+
+    class Meta:
+        model = StagedCalendarEvent
+        fields = [
+            'id',
+            'device_event_id',
+            'device_calendar_id',
+            'title',
+            'starts_at',
+            'ends_at',
+            'starts_on_date',
+            'location',
+            'organizer_email',
+            'attendees_json',
+            'meeting_url',
+            'recurrence_series_id',
+            'is_cancelled',
+            'is_confirmed',
+            'confirmed_meeting_id',
+            'created_at',
+            'updated_at',
+        ]
+
+
+class StagedCalendarEventAttendeesSerializer(serializers.Serializer):
+    attendees_json = serializers.ListField(
+        child=serializers.DictField(),
+        allow_empty=True,
+    )
+
+
 class MeetingListSerializer(serializers.ModelSerializer):
     job_context = serializers.SerializerMethodField()
     project = serializers.SerializerMethodField()

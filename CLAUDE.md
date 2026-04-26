@@ -1,4 +1,4 @@
-# Nyaga-OS
+# ADAM
 
 **Tagline:** "Outthink the Overwhelm."
 
@@ -13,6 +13,8 @@ A single-user AI productivity companion built for a software engineer at Canonic
 - Never use em-dashes, emojis and niceties.
 
 - I love anime, aliens, movies and sci-fi, not sure why that matters to you, but I thought you should know.
+
+- Never write migrations files for Django. Always run the manage.py command to generate them, and show me the command before you run it.
 
 ## Job Contexts (non-negotiable taxonomy)
 
