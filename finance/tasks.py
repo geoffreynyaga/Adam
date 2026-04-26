@@ -335,9 +335,9 @@ def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str
             period_end=week_end,
             system_prompt=WEEKLY_SYSTEM_PROMPT,
             snapshot=snapshot,
-            model='claude-opus-4-7',
+            model='claude-sonnet-4-6',
             max_tokens=1600,
-            thinking_budget=2000,
+            thinking_budget=None,
         )
     except Exception as exc:
         logger.error('finance weekly analysis failed user=%d context=%s week=%s: %s', user_id, context.slug, week_start_iso, exc, exc_info=True)
@@ -395,9 +395,9 @@ def run_monthly_analysis(self, user_id: int, context_id: int, cycle_id: int):
             period_end=cycle.cycle_end_date,
             system_prompt=MONTHLY_SYSTEM_PROMPT,
             snapshot=snapshot,
-            model='claude-opus-4-7',
+            model='claude-sonnet-4-6',
             max_tokens=2200,
-            thinking_budget=4000,
+            thinking_budget=None,
         )
     except Exception as exc:
         logger.error('finance monthly analysis failed user=%d context=%s cycle=%d: %s', user_id, context.slug, cycle_id, exc, exc_info=True)
