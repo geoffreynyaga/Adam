@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from calendar_app.models import Meeting, MeetingSuggestion, StagedCalendarEvent
+from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent
 from core.models import JobContext
 from tasks.models import Project
 
@@ -90,6 +90,12 @@ class StagedCalendarEventAttendeesSerializer(serializers.Serializer):
         child=serializers.DictField(),
         allow_empty=True,
     )
+
+
+class CalendarSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CalendarSettings
+        fields = ['default_job_context']
 
 
 class MeetingListSerializer(serializers.ModelSerializer):

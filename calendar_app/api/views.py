@@ -10,11 +10,12 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from calendar_app.models import Meeting, MeetingSuggestion, StagedCalendarEvent, SuggestionStatus
+from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent, SuggestionStatus
 from core.notes import loose_meeting_path, one_on_one_path, prepend_note, project_prefix
 from people.models import Contact
 
 from .serializers import (
+    CalendarSettingsSerializer,
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
@@ -122,6 +123,34 @@ class StagedCalendarEventAttendeesView(APIView):
         staged_event.refresh_from_db()
         qs = StagedCalendarEvent.objects.filter(pk=staged_event.pk).select_related('confirmed_meeting')
         return Response(StagedCalendarEventListSerializer(qs.first()).data)
+
+
+class CalendarSettingsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=['Calendar'], summary='Get calendar settings', responses={200: CalendarSettingsSerializer})
+    def get(self, request: Request) -> Response:
+        cfg, _ = CalendarSettings.objects.select_related('default_job_context').get_or_create(user=request.user)
+        return Response(self._serialize(cfg))
+
+    @extend_schema(tags=['Calendar'], summary='Update calendar settings', request=CalendarSettingsSerializer, responses={200: CalendarSettingsSerializer})
+    def patch(self, request: Request) -> Response:
+        cfg, _ = CalendarSettings.objects.get_or_create(user=request.user)
+        ser = CalendarSettingsSerializer(cfg, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        cfg.refresh_from_db()
+        cfg = CalendarSettings.objects.select_related('default_job_context').get(pk=cfg.pk)
+        return Response(self._serialize(cfg))
+
+    @staticmethod
+    def _serialize(cfg: CalendarSettings) -> dict:
+        ctx = cfg.default_job_context
+        return {
+            'default_job_context_id': ctx.id if ctx else None,
+            'default_job_context_slug': ctx.slug if ctx else None,
+            'default_job_context_name': ctx.name if ctx else None,
+        }
 
 
 class MeetingListView(APIView):

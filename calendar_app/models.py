@@ -168,3 +168,27 @@ class MeetingSuggestion(models.Model):
 
     def __str__(self) -> str:
         return f'[{self.status}] {self.title}'
+
+
+class CalendarSettings(models.Model):
+    """Per-user calendar preferences."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='calendar_settings',
+    )
+    default_job_context = models.ForeignKey(
+        'core.JobContext',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='calendar_defaults',
+        help_text='Pre-selected job context when adding notes to a staged calendar event.',
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self) -> str:
+        return f'CalendarSettings user={self.user_id}'

@@ -6,10 +6,12 @@ import { enUS } from 'date-fns/locale';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
+import { CalendarSettingsDrawer } from './CalendarSettingsDrawer';
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
 import { StagedEventDetailPanel } from '@/components/calendar/StagedEventDetailPanel';
+import { Button } from '@/components/ui/Button';
 import { PageWrapper } from '@/components/layout/PageWrapper';
-import { Meeting, StagedCalendarEvent, getMeetingDetail, getMeetings, getStagedEvents } from '@/api/calendar.api';
+import { CalendarSettings, Meeting, StagedCalendarEvent, getCalendarSettings, getMeetingDetail, getMeetings, getStagedEvents } from '@/api/calendar.api';
 
 // ─── Localizer ────────────────────────────────────────────────────────────────
 
@@ -83,6 +85,7 @@ export function Calendar() {
   // Only Meeting (confirmed) events open the detail panel
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
   const [selectedStagedEvent, setSelectedStagedEvent] = useState<StagedCalendarEvent | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const { start: rangeStart, end: rangeEnd } = rangeForView(date, view);
 
@@ -100,6 +103,11 @@ export function Calendar() {
     queryKey: ['calendar-meeting-detail', selectedMeetingId],
     queryFn: () => getMeetingDetail(selectedMeetingId!),
     enabled: selectedMeetingId !== null,
+  });
+
+  const { data: calendarSettings } = useQuery<CalendarSettings>({
+    queryKey: ['calendar-settings'],
+    queryFn: getCalendarSettings,
   });
 
   // Confirmed Meeting ids for quick lookup — so we don't double-render a staged
@@ -161,6 +169,21 @@ export function Calendar() {
       <PageWrapper
         title="Calendar"
         subtitle="Meetings synced from your device."
+        action={
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSettingsOpen(true)}
+            className="px-2 sm:px-3"
+            aria-label="Calendar settings"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+            <span className="hidden sm:inline">Settings</span>
+          </Button>
+        }
       >
         <div className="h-full">
           {isLoading ? (
@@ -201,9 +224,12 @@ export function Calendar() {
       {selectedStagedEvent !== null && (
         <StagedEventDetailPanel
           event={selectedStagedEvent}
+          defaultContextSlug={calendarSettings?.default_job_context_slug ?? undefined}
           onClose={() => setSelectedStagedEvent(null)}
         />
       )}
+
+      <CalendarSettingsDrawer open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   );
 }

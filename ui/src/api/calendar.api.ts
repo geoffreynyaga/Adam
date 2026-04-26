@@ -93,3 +93,17 @@ export async function patchStagedEventAttendees(
   return patch(`/api/calendar/staged-events/${id}/attendees/`, { attendees_json: attendees });
 }
 
+export interface CalendarSettings {
+  default_job_context_id: number | null;
+  default_job_context_slug: string | null;
+  default_job_context_name: string | null;
+}
+
+export async function getCalendarSettings(): Promise<CalendarSettings> {
+  return get('/api/calendar/settings/');
+}
+
+export async function updateCalendarSettings(payload: { default_job_context?: number | null }): Promise<CalendarSettings> {
+  return patch('/api/calendar/settings/', payload);
+}
+

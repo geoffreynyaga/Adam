@@ -1,6 +1,12 @@
 from django.contrib import admin
 
-from .models import Meeting, StagedCalendarEvent
+from .models import CalendarSettings, Meeting, StagedCalendarEvent
+
+
+@admin.register(CalendarSettings)
+class CalendarSettingsAdmin(admin.ModelAdmin):
+    list_display = ['user', 'default_job_context']
+    raw_id_fields = ['user']
 
 
 @admin.register(StagedCalendarEvent)

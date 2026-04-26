@@ -168,10 +168,12 @@ function NotesForm({
   event,
   onSaved,
   onBack,
+  defaultContextSlug,
 }: {
   event: StagedCalendarEvent;
   onSaved: () => void;
   onBack: () => void;
+  defaultContextSlug?: string;
 }) {
   const queryClient = useQueryClient();
 
@@ -185,7 +187,7 @@ function NotesForm({
     queryFn: getProjects,
   });
 
-  const [contextSlug, setContextSlug] = useState('');
+  const [contextSlug, setContextSlug] = useState(defaultContextSlug ?? '');
   const [projectId, setProjectId] = useState<number | null>(null);
   const [isOneOnOne, setIsOneOnOne] = useState(false);
   const [notes, setNotes] = useState('');
@@ -383,9 +385,11 @@ function NotesForm({
 export function StagedEventDetailPanel({
   event: initialEvent,
   onClose,
+  defaultContextSlug,
 }: {
   event: StagedCalendarEvent;
   onClose: () => void;
+  defaultContextSlug?: string;
 }) {
   const [mode, setMode] = useState<'detail' | 'notes'>('detail');
   // Track attendees locally so edits reflect immediately without a full refetch
@@ -514,6 +518,7 @@ export function StagedEventDetailPanel({
         {mode === 'notes' && (
           <NotesForm
             event={event}
+            defaultContextSlug={defaultContextSlug}
             onBack={() => setMode('detail')}
             onSaved={() => {
               setSavedAsConfirmed(true);
