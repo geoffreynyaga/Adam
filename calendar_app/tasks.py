@@ -184,3 +184,93 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
             len(suggestions),
             meeting_id,
         )
+
+
+_FORMAT_PROMPT = """\
+You are a markdown formatter. You will receive the full content of a meeting notes file.
+
+The file contains one or more meeting entries separated by ## YYYY-MM-DD headings.
+Each entry was pasted by a human and may have inconsistent formatting.
+
+Your task: fix the markdown formatting. Specifically:
+- Use - for all bullet points consistently; add a blank line before and after each list
+- Add blank lines between paragraphs
+- Fix inconsistent indentation
+- Preserve every word and the exact meaning -- do not summarise, rewrite, or remove content
+- Preserve all ## YYYY-MM-DD date headers exactly as written
+- Preserve all <!-- adam-meeting:... --> HTML comments exactly as written
+
+Return ONLY the reformatted markdown. No explanation, no code fences.
+If the content is already well-formatted, return it unchanged.
+
+Notes file:
+"""
+
+
+def _reformat_is_safe(original: str, reformatted: str) -> bool:
+    if not reformatted.strip():
+        return False
+    # Haiku must not dramatically shrink the file (summary instead of reformat)
+    if len(reformatted) < len(original) * 0.6:
+        return False
+    # Every ## date header must survive
+    orig_headers = re.findall(r'^## \d{4}-\d{2}-\d{2}', original, re.MULTILINE)
+    new_headers = re.findall(r'^## \d{4}-\d{2}-\d{2}', reformatted, re.MULTILINE)
+    return len(new_headers) >= len(orig_headers)
+
+
+@shared_task(bind=True, max_retries=1, default_retry_delay=60)
+def format_meeting_notes(self, meeting_id: int) -> None:
+    """
+    Run a Claude Haiku pass over the meeting's notes file to fix markdown
+    formatting. Replaces the file only when the result passes safety checks.
+
+    Skips silently when:
+    - The meeting has no notes_file_path.
+    - The file is empty or does not exist.
+    - Haiku fails or returns something unsafe (length drop, missing headers).
+    """
+    from calendar_app.models import Meeting
+    from core.notes import read_note, write_note
+
+    try:
+        meeting = Meeting.objects.get(pk=meeting_id)
+    except Meeting.DoesNotExist:
+        return
+
+    if not meeting.notes_file_path:
+        return
+
+    original = read_note(meeting.notes_file_path)
+    if not original or not original.strip():
+        return
+
+    api_key = str(config('ANTHROPIC_API_KEY', default=''))
+    if not api_key:
+        logger.error('format_meeting_notes: ANTHROPIC_API_KEY not set')
+        return
+
+    client = anthropic.Anthropic(api_key=api_key)
+
+    try:
+        response = client.messages.create(
+            model='claude-haiku-4-5-20251001',
+            max_tokens=4096,
+            messages=[{'role': 'user', 'content': _FORMAT_PROMPT + original}],
+        )
+    except anthropic.APIError as exc:
+        logger.error('format_meeting_notes: API error for meeting pk=%s: %s', meeting_id, exc)
+        raise self.retry(exc=exc)
+
+    first_block = response.content[0] if response.content else None
+    reformatted = first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ''
+
+    if not _reformat_is_safe(original, reformatted):
+        logger.warning(
+            'format_meeting_notes: safety check failed for meeting pk=%s, leaving file unchanged',
+            meeting_id,
+        )
+        return
+
+    write_note(meeting.notes_file_path, reformatted + '\n', overwrite=True)
+    logger.info('format_meeting_notes: reformatted notes for meeting pk=%s', meeting_id)

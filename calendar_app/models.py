@@ -84,6 +84,7 @@ class Meeting(models.Model):
         related_name='meetings',
     )
     is_one_on_one = models.BooleanField(default=False)
+    is_recurring = models.BooleanField(default=False)
     is_cancelled = models.BooleanField(default=False)
 
     notes_saved_at = models.DateTimeField(null=True, blank=True)

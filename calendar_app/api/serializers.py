@@ -28,6 +28,7 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
     confirmed_meeting_id = serializers.SerializerMethodField()
     notes_saved_at = serializers.SerializerMethodField()
     notes_file_path = serializers.SerializerMethodField()
+    suggested_is_recurring = serializers.SerializerMethodField()
 
     def get_confirmed_meeting_id(self, obj):
         meeting = getattr(obj, 'confirmed_meeting', None)
@@ -41,6 +42,16 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
         meeting = getattr(obj, 'confirmed_meeting', None)
         return meeting.notes_file_path if meeting else ''
 
+    def get_suggested_is_recurring(self, obj):
+        request = self.context.get('request')
+        if not request:
+            return False
+        return Meeting.objects.filter(
+            user=request.user,
+            title__iexact=obj.title,
+            is_recurring=True,
+        ).exists()
+
     class Meta:
         model = StagedCalendarEvent
         fields = [
@@ -49,6 +60,7 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
             'confirmed_meeting_id',
             'notes_saved_at',
             'notes_file_path',
+            'suggested_is_recurring',
         ]
 
 
@@ -141,6 +153,7 @@ class MeetingListSerializer(serializers.ModelSerializer):
             'project',
             'linked_task_id',
             'is_one_on_one',
+            'is_recurring',
             'is_cancelled',
             'notes_saved_at',
             'notes_file_path',
@@ -197,6 +210,8 @@ class MeetingNotesSerializer(serializers.Serializer):
         allow_null=True,
     )
     is_one_on_one = serializers.BooleanField(required=False, default=False)
+    is_recurring = serializers.BooleanField(required=False, default=False)
+    notes_file_path = serializers.CharField(required=False, allow_blank=True, default='')
 
 
 class MeetingSuggestionSerializer(serializers.ModelSerializer):

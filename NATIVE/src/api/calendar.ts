@@ -20,6 +20,7 @@ export interface MeetingRecord {
   confirmed_meeting_id: number | null;
   notes_saved_at: string | null;
   notes_file_path: string;
+  suggested_is_recurring: boolean;
 }
 
 export interface ConfirmedMeetingRecord {
@@ -39,6 +40,7 @@ export interface ConfirmedMeetingRecord {
   project: { id: number; title: string; slug: string } | null;
   linked_task_id: number | null;
   is_one_on_one: boolean;
+  is_recurring: boolean;
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;
@@ -72,6 +74,8 @@ export interface SaveMeetingNotesPayload {
   job_context_slug: string;
   project_id?: number | null;
   is_one_on_one?: boolean;
+  is_recurring?: boolean;
+  notes_file_path?: string;
 }
 
 export interface MeetingSuggestion {
@@ -109,3 +113,9 @@ export const SaveContactAPI = (payload: SaveContactPayload) =>
 
 export const UpdateContactEmailAPI = (contactId: string, email: string) =>
   patch<SavedContact>(`/api/people/contacts/${contactId}/`, { email });
+
+export const GetAllPendingSuggestionsAPI = () =>
+  get<MeetingSuggestion[]>('/api/calendar/meetings/suggestions/?status=pending');
+
+export const SearchMeetingsAPI = (search: string) =>
+  get<ConfirmedMeetingRecord[]>(`/api/calendar/meetings/?search=${encodeURIComponent(search)}`);

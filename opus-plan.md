@@ -211,7 +211,7 @@ The infrastructure is already there:
 What's missing: 1-on-1 paths, "loose" meeting paths, and a way to remember the
 file for a recurring series.
 
-**Proposed resolution order at note-save time. The sheet shows the resolved
+**Proposed resolution order at note-save time. ✓ The sheet shows the resolved
 path with an Edit button so you can override.**
 
 1. **If this meeting belongs to a recurring series and a previous occurrence
@@ -281,7 +281,7 @@ Store it on `Meeting.recurrence_series_id`. Two occurrences of "Weekly
 Multipass Sync" produce the same hash; one-off events produce a unique hash
 and behave exactly like before.
 
-**Fallback when iOS strips the recurrence data:** at note-save time, if
+**✓ Fallback when iOS strips the recurrence data:** at note-save time, if
 `recurrence_series_id` came in empty, the server runs a fuzzy lookup before
 resolving the file path:
 
@@ -305,7 +305,7 @@ This means even purely-manual recurring meetings (where iOS gave you no
 `recurrenceRule`) still chain together after the second occurrence, with no
 extra UX.
 
-**Manual "Copy settings from..." button.** Sits in the notes sheet next to
+**✓ Manual "Copy settings from..." button.** Sits in the notes sheet next to
 the Edit-path button. Opens a search modal:
 
 - Search previous meetings by title (server-side, returns the user's last
@@ -421,15 +421,16 @@ big one that's wrong 30% of the time.
 
 ### 1.5. "I need to tell Claude my name and handles"
 
-Right idea, wrong place. This belongs in `media/profiles/user.md` (already exists
-per CLAUDE.md). Not a calendar feature. Add a one-line task: "ensure
-`media/profiles/user.md` has `aliases:` block with name, GitHub handle, etc."
+✓ Right idea, wrong place. This belongs in `media/profiles/user.md` (already exists
+per CLAUDE.md). Not a calendar feature. Done: `media/profiles/user.md` has `aliases:`
+block with name, GitHub handle, email variants, etc.
 
 ### 1.6. Cleanup of meetings without notes
 
-You worried about "primary key churn". Don't delete. Just filter them out of
+✓ You worried about "primary key churn". Don't delete. Just filter them out of
 analytics with `Q(notes_saved_at__isnull=False)`. PKs stay stable, the data
 stays available if you ever want it, and the backend does no destructive work.
+Done: `documented_meetings_30d` count added to briefing context snapshot.
 
 ### 1.7. Reading the linked Google Doc/Sheet -- what's actually possible
 
@@ -589,8 +590,9 @@ Two places we deliberately do not abstract:
    schema -- that mapping lives in `api/meetings.ts` in one function.
 
 The one thing worth a tiny helper is the permission flow, because we want a
-useful empty state when permission is denied. A 30-line `useCalendarPermission`
+useful empty state when permission is denied. ✓ A 30-line `useCalendarPermission`
 hook that returns `{ status, request }` is fine. Anything bigger is overreach.
+Done: `NATIVE/src/features/calendar/hooks/useCalendarPermission.ts`.
 
 **Big risk to test in Phase 0:** does
 `Calendar.getEventsAsync(...)[i].attendees` actually populate on iOS for your
@@ -697,9 +699,9 @@ advisory lock.
 - ✓ One new model `MeetingSuggestion` (per 1.3).
 - ✓ New helpers in `core/notes.py`: `append_note`, `contact_prefix`,
   `one_on_one_path`, `loose_meeting_path`.
-- ✓ New signal in `people/signals.py`: `create_contact_notes` -- mirrors
+- New signal in `people/signals.py`: `create_contact_notes` -- mirrors
   `tasks/signals.py` to auto-create `<context>/People/<slug>/index.md` and
-  `meetings.md` on Contact creation.
+  `meetings.md` on Contact creation. (NOT YET DONE)
 - New field on `Contact`: `slug` -- deferred; `handle` field already serves this role.
 - ✓ One new FK on `Task`: `linked_meeting` (nullable, set when a
   `MeetingSuggestion` is approved).
@@ -722,16 +724,24 @@ Decisions that follow from the rework:
 
 - `WarRoom/CalendarPreview.tsx` switches from `getEvents()` (which read
   `CalendarEvent`) to `getMeetings()` against the new `Meeting` table. Same
-  shape, smaller payload, no ICS metadata.
+  shape, smaller payload, no ICS metadata. ✓
 - `ui/src/pages/Calendar/index.tsx` keeps the `react-big-calendar` view but
   reads `Meeting` instead of `CalendarEvent`. The feed sidebar and ICS upload
   button get deleted (`IcsUploadPanel.tsx`, `getFeeds`/`importIcs`/etc. in
-  `calendar.api.ts` -- all gone).
-- **Web is read-only for events, writable for notes.** Tap a meeting on the
+  `calendar.api.ts` -- all gone). ✓
+- **Web is read-only for events, writable for notes.** ✓ Tap a meeting on the
   web → same notes panel as mobile (paste box, context picker, project tag,
   1-on-1 toggle, attendee picker). Hits the same `meetings/<pk>/notes/`
   endpoint. So if you're at the laptop and the meeting notes are easier to
   copy from a desktop Google Doc, you can.
+- ✓ Web calendar toolbar redesigned: custom compact toolbar replaces RBC default.
+  Mobile: arrow nav + date label + Day/Week pill switcher in one clean row.
+- ✓ Dim treatment: non-meeting-ish events (no attendees, no Meet URL, no organizer)
+  render as stone-200 / stone-400 text. Visual emphasis only -- tap still opens the panel.
+- ✓ Scroll-to-first-event: day view scrolls to earliest event (−30 min buffer) or 10 AM fallback.
+- ✓ Time gutter font: overridden to system sans-serif, 0.65rem, stone-400 (was Times New Roman).
+- ✓ No-events empty state: day view with zero events shows calendar icon + message instead of empty grid.
+- ✓ CalendarSettings model + API + settings drawer + gear icon in page header; default job context pre-selected in notes form.
 - The "what happens if the phone hasn't synced today" answer: web shows what
   was last synced. The web cannot create new `Meeting` rows from device data
   -- only mobile can. If you only used desktop for a day, you wouldn't see
@@ -853,19 +863,15 @@ Still open, please answer:
     notes (same paste flow).
 11. ~~Action items extraction~~ -- **settled.** Yes, Haiku extraction into the
     new `MeetingSuggestion` model.
-12. **Unknown attendees** (emails not matched to any `Contact`): mobile shows
-    a "save as contact?" card on the next sync. Acceptable, or do you want a
-    different surface (e.g. War Room daily card)? Note: with the manual
-    attendee picker (Q1), most "unknown attendees" will be ones you actively
-    added, so the prompt to save as contact should happen inline in the
-    picker, not asynchronously.
+12. ✓ **Unknown attendees** (emails not matched to any `Contact`): shown inline
+    in `AttendeeList` with "+ Save as contact" buttons. Settled: inline is correct,
+    not asynchronous War Room cards.
 13. ✓ **Google Doc deep link in the meeting sheet (option 2 from 1.7)** -- added.
     EventDetailSheet parses event.note for a docs.google.com URL and shows
     an "Open meeting notes in Google Docs" button.
-14. **`MeetingSuggestion` UI scope:** is the suggestions section inside the
-    meeting detail sheet enough for v1, or do you also want the global
-    "Pending suggestions" tab/screen on day one? Building both is fine; just
-    asking what's actually useful.
+14. ✓ **`MeetingSuggestion` UI scope:** global "Pending suggestions" screen built
+    (`PendingSuggestionsScreen`), badge count shown on "Actions" button in
+    CalendarScreen header. Approve/dismiss with group-by-meeting layout.
 
 ---
 
@@ -904,14 +910,17 @@ redesign the input layer before writing the backend.
 
 **Phase 2 (~1 day):**
 
-- Celery task: Gemini summary, attendee match, `Interaction` creation, file
-  write per 1.2's rules.
-- Skill file `media/skills/meeting_summariser.md`.
-- Mobile shows the summary inline once `ai_processed_at` is set (poll every 5s
-  for 30s after save, then stop).
+- ✓ Attendee match + `Interaction` creation on note-save (synchronous in the
+  POST handler, not Celery -- acceptable for single user).
+- ✓ File write via `prepend_note` at note-save time.
+- ✓ Haiku extraction → `MeetingSuggestion` rows via `extract_meeting_suggestions`
+  Celery task (fired after note-save).
+- Remaining: `people/signals.py` contact note auto-creation (index.md + meetings.md).
 
 **Phase 3 (out of this plan):**
 
 - ✓ Web rework to read `Meeting` instead of `CalendarEvent`.
-- Suggested-tasks tab in mobile + web.
-- Pending-contact suggestions modal.
+- ✓ Web suggestions page `/ui/suggestions/`: table grouped by meeting, approve/dismiss per row, source-excerpt expand.
+- ✓ Pending-contact suggestions: inline "Save as contact" on AttendeeList (both web + mobile).
+- Web notes panel: paste notes for a confirmed Meeting on the web (same flow as mobile). (NOT YET DONE)
+- War Room CalendarPreview: surface `notes_saved_at` and `notes_file_path` alongside today's meetings. (NOT YET DONE)

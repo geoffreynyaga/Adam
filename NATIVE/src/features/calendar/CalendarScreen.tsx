@@ -5,13 +5,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SaveMeetingNotesAPI, SyncMeetingsAPI } from '@/api/calendar';
+import { GetAllPendingSuggestionsAPI, SaveMeetingNotesAPI, SyncMeetingsAPI } from '@/api/calendar';
 import { GetJobContextsAPI } from '@/api/contexts';
 import { GetProjectsAPI } from '@/api/tasks';
 import { getFromSecureStore, saveToSecureStore } from '@/api/utils';
@@ -24,6 +25,8 @@ import { CalendarPickerSheet } from './components/CalendarPickerSheet';
 import { EventCard } from './components/EventCard';
 import { EventDetailSheet } from './components/EventDetailSheet';
 import { MeetingNotesSheet } from './components/MeetingNotesSheet';
+import { PendingSuggestionsScreen } from './components/PendingSuggestionsScreen';
+import { useCalendarPermission } from './hooks/useCalendarPermission';
 import { styles } from './styles';
 import type { CalendarView, DeviceCalendarSummary, DeviceEvent, JobContext, ProjectOption } from './types';
 import {
@@ -51,7 +54,7 @@ export function CalendarScreen() {
   const [selectedDate, setSelectedDate] = useState(dateStr(today));
   const [detailEvent, setDetailEvent] = useState<DeviceEvent | null>(null);
   const [notesEvent, setNotesEvent] = useState<DeviceEvent | null>(null);
-  const [permissionStatus, setPermissionStatus] = useState<string>('undetermined');
+  const { status: permissionStatus, setStatus: setPermissionStatus } = useCalendarPermission();
   const [permissionMessage, setPermissionMessage] = useState(DEFAULT_PERMISSION_MESSAGE);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
@@ -69,7 +72,11 @@ export function CalendarScreen() {
   const [selectedContextSlug, setSelectedContextSlug] = useState('');
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [notesOneOnOne, setNotesOneOnOne] = useState(false);
+  const [notesIsRecurring, setNotesIsRecurring] = useState(false);
   const [notesError, setNotesError] = useState('');
+  const [notesCustomPath, setNotesCustomPath] = useState('');
+  const [pendingCount, setPendingCount] = useState(0);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   /**
    * Reads native device events for the current workweek, then upserts them into staging.
@@ -173,6 +180,7 @@ export function CalendarScreen() {
             backendMeetingId: synced.confirmed_meeting_id ?? undefined,
             notesSavedAt: synced.notes_saved_at ?? undefined,
             notesFilePath: synced.notes_file_path || undefined,
+            suggestedIsRecurring: synced.suggested_is_recurring,
           };
         })
       );
@@ -192,7 +200,7 @@ export function CalendarScreen() {
       const permission = requestPermission
         ? await Calendar.requestCalendarPermissionsAsync()
         : await Calendar.getCalendarPermissionsAsync();
-      setPermissionStatus(permission.status);
+      setPermissionStatus(permission.status as any);
 
       if (!permission.granted) {
         setAvailableCalendars([]);
@@ -254,6 +262,12 @@ export function CalendarScreen() {
   }, []);
 
   useEffect(() => {
+    GetAllPendingSuggestionsAPI()
+      .then((data) => setPendingCount(data.length))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     Promise.all([GetJobContextsAPI(), GetProjectsAPI()])
       .then(([contexts, apiProjects]) => {
         setJobContexts(contexts);
@@ -301,6 +315,18 @@ export function CalendarScreen() {
     await bootstrapCalendarState(true);
   };
 
+  if (showSuggestions) {
+    return (
+      <PendingSuggestionsScreen
+        onBack={() => {
+          setShowSuggestions(false);
+          // Refresh pending count after acting on suggestions
+          GetAllPendingSuggestionsAPI().then((d) => setPendingCount(d.length)).catch(() => {});
+        }}
+      />
+    );
+  }
+
   /**
    * Opens the note capture sheet seeded from the tapped event.
    */
@@ -309,8 +335,10 @@ export function CalendarScreen() {
     setSelectedContextSlug(jobContexts.length === 1 ? jobContexts[0].slug : selectedContextSlug);
     setSelectedProjectId(null);
     setNotesOneOnOne(event.attendeeNames.length === 1);
+    setNotesIsRecurring(event.suggestedIsRecurring ?? false);
     setNotesMarkdown('');
     setNotesError('');
+    setNotesCustomPath('');
     setDetailEvent(null);
     setIsNotesOpen(true);
   };
@@ -369,6 +397,8 @@ export function CalendarScreen() {
         job_context_slug: selectedContextSlug,
         project_id: selectedProjectId,
         is_one_on_one: notesOneOnOne,
+        is_recurring: notesIsRecurring,
+        ...(notesCustomPath ? { notes_file_path: notesCustomPath } : {}),
       });
 
       const savedContextSlug = saved.job_context?.slug ?? undefined;
@@ -479,17 +509,34 @@ export function CalendarScreen() {
                 {MONTH_LABELS[today.getMonth()]} {today.getFullYear()}
               </Text>
             </View>
-            <TouchableOpacity
-              style={styles.calendarButton}
-              onPress={() => {
-                setDraftCalendarIds(selectedCalendarIds);
-                setIsPickerOpen(true);
-              }}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="calendar-outline" color={Colors.accent} size={18} />
-              <Text style={styles.calendarButtonText}>Calendars</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                style={styles.calendarButton}
+                onPress={() => setShowSuggestions(true)}
+                activeOpacity={0.85}
+              >
+                <View>
+                  <Ionicons name="bulb-outline" color={Colors.accent} size={18} />
+                  {pendingCount > 0 ? (
+                    <View style={badgeStyle.dot}>
+                      <Text style={badgeStyle.dotText}>{pendingCount > 9 ? '9+' : pendingCount}</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.calendarButtonText}>Actions</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.calendarButton}
+                onPress={() => {
+                  setDraftCalendarIds(selectedCalendarIds);
+                  setIsPickerOpen(true);
+                }}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="calendar-outline" color={Colors.accent} size={18} />
+                <Text style={styles.calendarButtonText}>Calendars</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </AnimatedEntrance>
 
@@ -658,9 +705,11 @@ export function CalendarScreen() {
         selectedContextSlug={selectedContextSlug}
         selectedProjectId={selectedProjectId}
         notesOneOnOne={notesOneOnOne}
+        notesIsRecurring={notesIsRecurring}
         notesMarkdown={notesMarkdown}
         notesError={notesError}
         isSaving={isSavingNotes}
+        pathOverride={notesCustomPath}
         onClose={() => {
           setIsNotesOpen(false);
           setNotesEvent(null);
@@ -671,9 +720,32 @@ export function CalendarScreen() {
           setSelectedProjectId(null);
         }}
         onSelectProject={setSelectedProjectId}
-        onToggleOneOnOne={() => setNotesOneOnOne((current) => !current)}
+        onSetOneOnOne={setNotesOneOnOne}
+        onSetIsRecurring={setNotesIsRecurring}
+        onSetPathOverride={setNotesCustomPath}
         onSave={saveMeetingNotes}
       />
     </SafeAreaView>
   );
 }
+
+const badgeStyle = StyleSheet.create({
+  dot: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  dotText: {
+    color: '#fff',
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 12,
+  },
+});
