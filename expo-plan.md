@@ -205,12 +205,12 @@ Phases are ordered so each phase leaves the app usable. Do not merge multi-phase
 Ship criterion: `GET /api/accounts/me/` works with a real token from a fresh install.
 
 ### Phase 1 - Home hero, Tasks list, AI capture (core daily-driver loop)
-- Replace Home hero with the AI Pulse accordion (§5). No Now Card.
+- [done 2026-04-23] Replace Home hero with the AI Pulse accordion (§5). No Now Card.
 - FAB reorder (`Add task` first, remove `Capture note`, `Add event`, and `Start focus`) (§7)
-- Tasks screen: stale at top, upcoming as table, today's completed at bottom struck through, completion animation (§6)
-- Add Task form (RN rewrite of `NewTaskPanel.tsx` - fields + payload copied, JSX rewritten) (§7)
-- Add Transaction form (RN rewrite of `NewTransactionPanel.tsx`) (§7)
-- Wire Tasks to `/api/tasks/` from `ui/src/api/tasks.api.ts`
+- [done 2026-04-23] Tasks screen: stale at top, upcoming as table, today's completed at bottom struck through, completion animation (§6)
+- [done 2026-04-23] Add Task form (RN rewrite of `NewTaskPanel.tsx` - fields + payload copied, JSX rewritten) (§7)
+- [done 2026-04-23] Add Transaction form (RN rewrite of `NewTransactionPanel.tsx`) (§7)
+- [done 2026-04-23] Wire Tasks to `/api/tasks/` from `ui/src/api/tasks.api.ts`
 - Streak pill in header (§1.3)
 
 Ship criterion: you can capture a task, see it in the list, complete it with the animation, all against real Django data.
@@ -888,4 +888,3 @@ All strategic decisions are locked at the top. These are the smaller ones I stil
 3. **Dump mode toggle (Comic Neue)**: ship in v1 Settings, or v2? It is trivial to wire but adds a font-load cost.
 4. **Completed-today section on Tasks**: collapsed-by-default (my rec) or expanded? Collapsed keeps the tab visually quiet; expanded gives a visible "I did things" receipt.
 5. **Balance chip on Home header** (Job A / Job B / Personal stacked bar, from §12): ship v1 or v2?
-

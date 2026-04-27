@@ -1,10 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Stack, useRouter } from 'expo-router';
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import React, { useState } from 'react';
+import { Stack, useRouter } from 'expo-router';
+
+import { Ionicons } from '@expo/vector-icons';
+import { LogoutAPI } from '@/api/accounts';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const SETTINGS_ROWS = [
   { label: 'Profile', value: 'Display name and account basics' },
@@ -15,6 +16,18 @@ const SETTINGS_ROWS = [
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await LogoutAPI();
+    } finally {
+      setLoggingOut(false);
+      router.replace('/(auth)/login');
+    }
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -36,6 +49,13 @@ export default function SettingsScreen() {
             <Text style={styles.rowValue}>{row.value}</Text>
           </View>
         ))}
+
+        <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout} disabled={loggingOut} activeOpacity={0.7}>
+          {loggingOut
+            ? <ActivityIndicator size="small" color={Colors.error} />
+            : <Text style={styles.logoutText}>Log out</Text>
+          }
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -96,5 +116,17 @@ const styles = StyleSheet.create({
   rowValue: {
     ...Typography.body,
     color: Colors.textSecondary,
+  },
+  logoutBtn: {
+    marginTop: Spacing.xxl,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    paddingVertical: Spacing.lg,
+    alignItems: 'center',
+  },
+  logoutText: {
+    ...Typography.bodyMedium,
+    color: Colors.error,
   },
 });

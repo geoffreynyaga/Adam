@@ -41,7 +41,7 @@ Source: rewritten from [`../expo-plan.md`](../expo-plan.md) into an execution-fi
 5. Add a single settings toggle for haptics on or off.
 6. Confirm `GET /api/accounts/me/` works on a fresh install.
 
-## 5. Rebuild Home as the daily snapshot
+## 5. Rebuild Home as the daily snapshot [done 2026-04-23]
 1. Replace the current hero with a Pulse card driven by daily briefing content.
 2. Put greeting, date, streak pill, bell, and settings at the top.
 3. Show the Pulse card first.
@@ -51,7 +51,7 @@ Source: rewritten from [`../expo-plan.md`](../expo-plan.md) into an execution-fi
 7. Show pending captures only when review is needed.
 8. Keep the page fast to scan in under 10 seconds.
 
-## 6. Rework Tasks into the main execution view
+## 6. Rework Tasks into the main execution view [done 2026-04-23]
 1. Put stale tasks at the top.
 2. Show today’s tasks next.
 3. Show upcoming tasks in a compact table-like list.
@@ -63,14 +63,14 @@ Source: rewritten from [`../expo-plan.md`](../expo-plan.md) into an execution-fi
 6. Trigger success haptics on task completion only.
 7. Support job-context coloring later in the phase where settings data exists.
 
-## 7. Rebuild the mobile forms from the web product
+## 7. Rebuild the mobile forms from the web product [done 2026-04-23]
 1. Copy field definitions, validation rules, and payload shapes from `ui/src`.
 2. Do not port the existing web JSX directly.
 3. Rebuild the Task creation flow in React Native using the server payload shape from `NewTaskPanel.tsx`.
 4. Rebuild the Finance transaction flow in React Native using the server payload shape from `NewTransactionPanel.tsx`.
 5. Keep the mobile forms simpler visually than web, but keep the same data contract.
 
-## 8. Integrate Tasks with Django
+## 8. Integrate Tasks with Django [done 2026-04-23]
 1. Replace task mocks with real `/api/tasks/` calls.
 2. Fetch active, stale, and completed tasks from the API.
 3. Support create, update, and complete flows.
