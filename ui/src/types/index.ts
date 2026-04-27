@@ -25,7 +25,7 @@ export type IntegrationStatus = 'connected' | 'disconnected';
 export type RelationshipStrength = 'green' | 'amber' | 'red';
 export type ContactChannel = 'email' | 'whatsapp' | 'meet' | 'mattermost' | 'call' | 'sms';
 export type UrgencyLevel = 'critical' | 'overdue' | 'due-today' | 'urgent' | 'soon' | 'normal';
-export type TaskSource = 'github' | 'gmail' | 'meet' | 'mattermost' | 'calendar' | 'manual';
+export type TaskSource = 'github' | 'gmail' | 'meet' | 'mattermost' | 'calendar' | 'manual' | 'ai_meeting_extract';
 export type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
 
 export interface CaptureMetadata {

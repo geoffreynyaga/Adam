@@ -89,6 +89,17 @@ const CONFIGS: Record<TaskSource, SourceConfig> = {
       </svg>
     ),
   },
+
+  ai_meeting_extract: {
+    bg: '#7C3AED',
+    label: 'AI Meeting Extract',
+    icon: (s) => (
+      // Sparkle — AI-generated from meeting notes
+      <svg width={s} height={s} viewBox="0 0 16 16" fill="white" aria-hidden="true">
+        <path d="M8 1l1.5 4.5L14 7l-4.5 1.5L8 13l-1.5-4.5L2 7l4.5-1.5z" />
+      </svg>
+    ),
+  },
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
