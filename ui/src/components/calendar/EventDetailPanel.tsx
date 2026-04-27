@@ -2,6 +2,7 @@ import {
   Meeting,
   MeetingSuggestion,
   SavedContact,
+  addMeetingNotes,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
   getMeetingSuggestions,
@@ -277,6 +278,19 @@ export function EventDetailPanel({
     : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
 
   const dotColor = event.job_context?.color_hex ?? '#78716c';
+  const qc = useQueryClient();
+
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesDraft, setNotesDraft] = useState('');
+
+  const saveNotes = useMutation({
+    mutationFn: () => addMeetingNotes(event.id, notesDraft),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      setNotesDraft('');
+      setNotesOpen(false);
+    },
+  });
 
   const { data: suggestions = [] } = useQuery({
     queryKey: ['event-suggestions', event.id],
@@ -424,18 +438,61 @@ export function EventDetailPanel({
             </div>
           )}
 
-          {/* Notes status */}
-          {event.notes_saved_at && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Notes saved</p>
-              <p className="text-stone-700 text-xs">
-                {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
-              </p>
-              {event.notes_file_path && (
-                <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">{event.notes_file_path}</p>
-              )}
+          {/* Notes */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Notes</p>
+              <button
+                onClick={() => { setNotesOpen(v => !v); setNotesDraft(''); }}
+                className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
+              >
+                {event.notes_saved_at ? 'Add more' : 'Add notes'}
+              </button>
             </div>
-          )}
+
+            {event.notes_saved_at && !notesOpen && (
+              <>
+                <p className="text-stone-700 text-xs">
+                  {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
+                </p>
+                {event.notes_file_path && (
+                  <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">
+                    {event.notes_file_path}
+                  </p>
+                )}
+              </>
+            )}
+
+            {notesOpen && (
+              <div className="mt-1.5 space-y-2">
+                <textarea
+                  value={notesDraft}
+                  onChange={e => setNotesDraft(e.target.value)}
+                  placeholder="Paste meeting summary here..."
+                  rows={6}
+                  className="w-full text-xs text-stone-800 bg-stone-50 border border-stone-200 rounded-md p-2 resize-none focus:outline-none focus:ring-1 focus:ring-stone-400 font-mono"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => saveNotes.mutate()}
+                    disabled={saveNotes.isPending || !notesDraft.trim()}
+                    className="text-[11px] font-medium px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+                  >
+                    {saveNotes.isPending ? 'Saving...' : 'Save notes'}
+                  </button>
+                  <button
+                    onClick={() => { setNotesOpen(false); setNotesDraft(''); }}
+                    className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {saveNotes.isError && (
+                  <p className="text-[10px] text-red-500">Failed to save notes.</p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* AI suggestions */}
           {suggestions.length > 0 && (

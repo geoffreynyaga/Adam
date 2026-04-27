@@ -214,6 +214,10 @@ class MeetingNotesSerializer(serializers.Serializer):
     notes_file_path = serializers.CharField(required=False, allow_blank=True, default='')
 
 
+class MeetingAddNotesSerializer(serializers.Serializer):
+    notes_markdown = serializers.CharField()
+
+
 class MeetingSuggestionSerializer(serializers.ModelSerializer):
     meeting_title = serializers.CharField(source='meeting.title', read_only=True)
     meeting_date = serializers.DateField(source='meeting.starts_on_date', read_only=True)

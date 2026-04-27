@@ -130,6 +130,10 @@ export interface MeetingSuggestion {
   created_at: string;
 }
 
+export async function addMeetingNotes(id: number, notes_markdown: string): Promise<Meeting> {
+  return post(`/api/calendar/meetings/${id}/notes/`, { notes_markdown });
+}
+
 export async function getMeetingSuggestions(params: { status?: string; meeting?: number } = {}): Promise<MeetingSuggestion[]> {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);

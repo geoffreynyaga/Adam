@@ -16,6 +16,7 @@ from people.models import Contact
 
 from .serializers import (
     CalendarSettingsSerializer,
+    MeetingAddNotesSerializer,
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
@@ -197,6 +198,62 @@ class MeetingDetailView(generics.RetrieveAPIView):
         )
 
 
+class MeetingNotesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Prepend notes to a confirmed meeting',
+        request=MeetingAddNotesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        serializer = MeetingAddNotesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        notes_markdown = serializer.validated_data['notes_markdown'].strip()
+
+        if not notes_markdown:
+            return Response(
+                {'detail': 'notes_markdown cannot be empty.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if meeting.notes_file_path:
+            resolved_path = meeting.notes_file_path
+        elif meeting.job_context:
+            try:
+                resolved_path = _resolve_confirmed_path(meeting)
+            except ValueError as exc:
+                return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(
+                {'detail': 'Meeting has no notes path and no context to derive one from.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        note_block = _format_note_block(meeting, notes_markdown)
+        prepend_note(resolved_path, note_block)
+
+        meeting.notes_file_path = resolved_path
+        meeting.notes_saved_at = timezone.now()
+        meeting.save(update_fields=['notes_file_path', 'notes_saved_at', 'updated_at'])
+
+        from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
+        extract_meeting_suggestions.delay(meeting.pk)
+        format_meeting_notes.delay(meeting.pk)
+
+        return Response(MeetingDetailSerializer(meeting).data)
+
+
 class StagedCalendarEventNotesView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -352,6 +409,21 @@ def _resolve_notes_path(
 
     # 6. Loose default: one dated file per meeting.
     return loose_meeting_path(user, job_context, staged_event.starts_on_date, staged_event.title)
+
+
+def _resolve_confirmed_path(meeting: Meeting) -> str:
+    """Derive a notes file path from a confirmed Meeting's own fields."""
+    user = meeting.user
+    ctx = meeting.job_context
+    if meeting.is_recurring:
+        return recurring_meeting_path(user, ctx, meeting.title)
+    if meeting.project:
+        return f'{project_prefix(user, meeting.project)}/meetings.md'
+    if meeting.is_one_on_one:
+        contact = _match_single_contact(user, meeting, ctx)
+        if contact:
+            return one_on_one_path(user, contact)
+    return loose_meeting_path(user, ctx, meeting.starts_on_date, meeting.title)
 
 
 def _match_single_contact(user, meeting: Meeting, job_context):
