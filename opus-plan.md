@@ -701,7 +701,7 @@ advisory lock.
   `one_on_one_path`, `loose_meeting_path`.
 - New signal in `people/signals.py`: `create_contact_notes` -- mirrors
   `tasks/signals.py` to auto-create `<context>/People/<slug>/index.md` and
-  `meetings.md` on Contact creation. (NOT YET DONE)
+  `meetings.md` on Contact creation. ✓
 - New field on `Contact`: `slug` -- deferred; `handle` field already serves this role.
 - ✓ One new FK on `Task`: `linked_meeting` (nullable, set when a
   `MeetingSuggestion` is approved).
@@ -922,5 +922,5 @@ redesign the input layer before writing the backend.
 - ✓ Web rework to read `Meeting` instead of `CalendarEvent`.
 - ✓ Web suggestions page `/ui/suggestions/`: table grouped by meeting, approve/dismiss per row, source-excerpt expand.
 - ✓ Pending-contact suggestions: inline "Save as contact" on AttendeeList (both web + mobile).
-- Web notes panel: paste notes for a confirmed Meeting on the web (same flow as mobile). (NOT YET DONE)
-- War Room CalendarPreview: surface `notes_saved_at` and `notes_file_path` alongside today's meetings. (NOT YET DONE)
+- Web notes panel: paste notes for a confirmed Meeting on the web (same flow as mobile). ✓
+- War Room CalendarPreview: surface `notes_saved_at` and `notes_file_path` alongside today's meetings. ✓

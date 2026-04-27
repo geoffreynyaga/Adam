@@ -1,31 +1,61 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+import { useQuery } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import {
-  ENVELOPE_CATEGORIES,
-  EnvelopeCategory,
-  FINANCE_SUMMARY,
-  TRANSACTIONS,
-  Transaction,
-} from '@/data/mock';
-import React, { useMemo, useState } from 'react';
-import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  Envelope,
+  GetCurrentCycleAPI,
+  GetRunwayAPI,
+  GetTransactionsAPI,
+  Transaction,
+} from '@/api/finance';
+import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { Card } from '@/components/ui/Card';
-import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const ENVELOPE_COLORS = [
+  '#4F46E5', '#0891B2', '#059669', '#D97706',
+  '#DC2626', '#7C3AED', '#DB2777', '#0D9488',
+];
+
+function envColor(index: number): string {
+  return ENVELOPE_COLORS[index % ENVELOPE_COLORS.length];
+}
+
+function fmtDate(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(iso));
+}
+
+function fmtMonth(iso: string): string {
+  return new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(new Date(iso));
+}
+
+function kes(amount: string | number): string {
+  const n = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return `Ksh ${Math.round(n).toLocaleString()}`;
+}
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
 
 function TransactionRow({ tx, last }: { tx: Transaction; last?: boolean }) {
-  const isIncome = tx.type === 'income';
+  const isIncome = tx.direction === 'in';
+  const label = tx.counterparty || tx.note || 'Transaction';
+  const sub = tx.occurred_at ? fmtDate(tx.occurred_at) : '';
   return (
     <View style={[styles.txRow, !last && styles.txRowBorder]}>
       <View style={[styles.txIcon, isIncome ? styles.txIconIncome : styles.txIconExpense]}>
@@ -36,32 +66,33 @@ function TransactionRow({ tx, last }: { tx: Transaction; last?: boolean }) {
         />
       </View>
       <View style={styles.txInfo}>
-        <Text style={styles.txTitle}>{tx.title}</Text>
-        <Text style={styles.txMeta}>
-          {tx.category} · {tx.date.slice(5).replace('-', '/')}
-        </Text>
+        <Text style={styles.txTitle} numberOfLines={1}>{label}</Text>
+        <Text style={styles.txMeta}>{sub}{tx.note && tx.counterparty ? ` · ${tx.note}` : ''}</Text>
       </View>
       <Text style={[styles.txAmount, { color: isIncome ? Colors.success : Colors.textPrimary }]}>
-        {isIncome ? '+' : '-'}${tx.amount.toFixed(2)}
+        {isIncome ? '+' : '-'}{kes(tx.amount_kes)}
       </Text>
     </View>
   );
 }
 
-function EnvelopeRow({ cat, last }: { cat: EnvelopeCategory; last?: boolean }) {
-  const pct = cat.spent / cat.budgeted;
+function EnvelopeRow({ env, index, last }: { env: Envelope; index: number; last?: boolean }) {
+  const allocated = parseFloat(env.allocated_kes);
+  const spent = parseFloat(env.spent_kes);
+  const pct = allocated > 0 ? spent / allocated : 0;
   const overBudget = pct > 1;
   const nearBudget = pct > 0.8 && !overBudget;
-  const barColor = overBudget ? Colors.error : nearBudget ? Colors.warning : cat.color;
+  const color = envColor(index);
+  const barColor = overBudget ? Colors.error : nearBudget ? Colors.warning : color;
 
   return (
     <View style={[styles.envRow, !last && styles.txRowBorder]}>
       <View style={styles.envLeft}>
-        <View style={[styles.envDot, { backgroundColor: cat.color }]} />
+        <View style={[styles.envDot, { backgroundColor: color }]} />
         <View style={styles.envInfo}>
           <View style={styles.envNameRow}>
-            <Text style={styles.envName}>{cat.name}</Text>
-            {(overBudget || cat.underPressure) && (
+            <Text style={styles.envName} numberOfLines={1}>{env.name}</Text>
+            {(overBudget || env.telescoping_notice) && (
               <Ionicons name="warning-outline" color={Colors.warning} size={12} />
             )}
           </View>
@@ -75,27 +106,70 @@ function EnvelopeRow({ cat, last }: { cat: EnvelopeCategory; last?: boolean }) {
       </View>
       <View style={styles.envRight}>
         <Text style={[styles.envSpent, overBudget && { color: Colors.error }]}>
-          ${cat.spent.toFixed(0)}
+          {kes(env.spent_kes)}
         </Text>
-        <Text style={styles.envBudget}>/${cat.budgeted}</Text>
+        <Text style={styles.envBudget}>/{kes(env.allocated_kes)}</Text>
       </View>
     </View>
   );
 }
 
+// ─── Screen ───────────────────────────────────────────────────────────────────
+
 export default function FinanceScreen() {
   const insets = useSafeAreaInsets();
   const [addSheet, setAddSheet] = useState(false);
-  const [filterType, setFilterType] = useState('all');
+  const [filterType, setFilterType] = useState<'all' | 'out' | 'in'>('all');
 
-  const filteredTx =
-    filterType === 'all'
-      ? TRANSACTIONS
-      : TRANSACTIONS.filter((t) => t.type === filterType);
+  const { data: snapshot, isLoading: snapshotLoading } = useQuery({
+    queryKey: ['finance', 'runway'],
+    queryFn: GetRunwayAPI,
+  });
 
-  const pressureCategories = ENVELOPE_CATEGORIES.filter(
-    (c) => c.spent / c.budgeted > 0.8 || c.underPressure
+  const { data: cycle, isLoading: cycleLoading } = useQuery({
+    queryKey: ['finance', 'cycle', 'current'],
+    queryFn: GetCurrentCycleAPI,
+  });
+
+  const { data: transactions = [], isLoading: txLoading } = useQuery({
+    queryKey: ['finance', 'transactions', cycle?.id],
+    queryFn: () => GetTransactionsAPI(cycle!.id),
+    enabled: !!cycle,
+  });
+
+  const isLoading = snapshotLoading || cycleLoading;
+
+  const envelopes = cycle?.envelopes ?? [];
+  const pressureEnvelopes = envelopes.filter(
+    (e) => parseFloat(e.spent_kes) / parseFloat(e.allocated_kes) > 0.8,
   );
+
+  const filteredTx = filterType === 'all'
+    ? transactions
+    : transactions.filter((t) => t.direction === filterType);
+
+  const runwayMonths = snapshot
+    ? (parseFloat(snapshot.days_of_runway) / 30).toFixed(1)
+    : '--';
+
+  const monthlyBurn = snapshot
+    ? Math.round((parseFloat(snapshot.rolling_3d_burn_kes) / 3) * 30)
+    : 0;
+
+  const balance = cycle && snapshot
+    ? parseFloat(cycle.opening_balance_kes)
+      + parseFloat(snapshot.total_income_received_kes)
+      - parseFloat(snapshot.total_spent_kes)
+    : 0;
+
+  const monthlyIncome = cycle ? parseFloat(cycle.actual_income_kes) : 0;
+
+  const savingsRate =
+    monthlyIncome > 0
+      ? ((monthlyIncome - (snapshot ? parseFloat(snapshot.total_spent_kes) : 0)) / monthlyIncome)
+      : 0;
+
+  const cycleMonth = cycle ? fmtMonth(cycle.cycle_start_date) : '';
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -104,69 +178,70 @@ export default function FinanceScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View>
               <Text style={styles.screenTitle}>Finance</Text>
-              <Text style={styles.screenSub}>April 2026</Text>
+              {cycleMonth ? <Text style={styles.screenSub}>{cycleMonth}</Text> : null}
             </View>
           </View>
         </AnimatedEntrance>
 
-        {/* Runway Hero */}
-        <AnimatedEntrance delay={80}>
-          <Card style={styles.runwayCard} elevated>
-            <Text style={styles.runwayHeroLabel}>Runway</Text>
-            <View style={styles.runwayHeroRow}>
-              <Text style={styles.runwayHeroNum}>{FINANCE_SUMMARY.runway}</Text>
-              <Text style={styles.runwayHeroUnit}>months</Text>
-            </View>
-            <Text style={styles.runwayHeroSub}>
-              At your current burn rate of ${FINANCE_SUMMARY.monthlyBurn.toLocaleString()}/mo
-            </Text>
-            <View style={styles.runwayDivider} />
-            <View style={styles.runwayStats}>
-              <View style={styles.runwayStat}>
-                <Text style={styles.runwayStatLabel}>Balance</Text>
-                <Text style={styles.runwayStatValue}>
-                  ${FINANCE_SUMMARY.balance.toLocaleString()}
-                </Text>
-              </View>
-              <View style={styles.runwayStatDivider} />
-              <View style={styles.runwayStat}>
-                <Text style={styles.runwayStatLabel}>Income</Text>
-                <Text style={[styles.runwayStatValue, { color: Colors.success }]}>
-                  +${FINANCE_SUMMARY.monthlyIncome.toLocaleString()}
-                </Text>
-              </View>
-              <View style={styles.runwayStatDivider} />
-              <View style={styles.runwayStat}>
-                <Text style={styles.runwayStatLabel}>Savings rate</Text>
-                <Text style={styles.runwayStatValue}>
-                  {(FINANCE_SUMMARY.savingsRate * 100).toFixed(0)}%
-                </Text>
-              </View>
-            </View>
-          </Card>
-        </AnimatedEntrance>
+        {isLoading && (
+          <View style={styles.loadingRow}>
+            <ActivityIndicator color={Colors.accent} />
+          </View>
+        )}
 
-        {/* Watchlist */}
-        {pressureCategories.length > 0 && (
+        {!isLoading && snapshot && (
+          <AnimatedEntrance delay={80}>
+            <Card style={styles.runwayCard} elevated>
+              <Text style={styles.runwayHeroLabel}>Runway</Text>
+              <View style={styles.runwayHeroRow}>
+                <Text style={styles.runwayHeroNum}>{runwayMonths}</Text>
+                <Text style={styles.runwayHeroUnit}>months</Text>
+              </View>
+              <Text style={styles.runwayHeroSub}>
+                At your current burn rate of {kes(monthlyBurn)}/mo
+              </Text>
+              <View style={styles.runwayDivider} />
+              <View style={styles.runwayStats}>
+                <View style={styles.runwayStat}>
+                  <Text style={styles.runwayStatLabel}>Balance</Text>
+                  <Text style={styles.runwayStatValue}>{kes(balance)}</Text>
+                </View>
+                <View style={styles.runwayStatDivider} />
+                <View style={styles.runwayStat}>
+                  <Text style={styles.runwayStatLabel}>Income</Text>
+                  <Text style={[styles.runwayStatValue, { color: Colors.success }]}>
+                    +{kes(monthlyIncome)}
+                  </Text>
+                </View>
+                <View style={styles.runwayStatDivider} />
+                <View style={styles.runwayStat}>
+                  <Text style={styles.runwayStatLabel}>Savings rate</Text>
+                  <Text style={styles.runwayStatValue}>
+                    {(savingsRate * 100).toFixed(0)}%
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          </AnimatedEntrance>
+        )}
+
+        {!isLoading && pressureEnvelopes.length > 0 && (
           <AnimatedEntrance delay={140}>
             <Card style={styles.section}>
               <SectionHeader title="UNDER PRESSURE" />
               <View style={styles.watchlistRow}>
-                {pressureCategories.map((cat) => {
-                  const pct = cat.spent / cat.budgeted;
+                {pressureEnvelopes.map((env, i) => {
+                  const pct = parseFloat(env.spent_kes) / parseFloat(env.allocated_kes);
                   return (
-                    <View key={cat.id} style={styles.watchChip}>
-                      <View style={[styles.watchChipDot, { backgroundColor: cat.color }]} />
+                    <View key={env.id} style={styles.watchChip}>
+                      <View style={[styles.watchChipDot, { backgroundColor: envColor(i) }]} />
                       <View>
-                        <Text style={styles.watchChipName}>{cat.name}</Text>
-                        <Text style={styles.watchChipPct}>
-                          {Math.round(pct * 100)}% used
-                        </Text>
+                        <Text style={styles.watchChipName}>{env.name}</Text>
+                        <Text style={styles.watchChipPct}>{Math.round(pct * 100)}% used</Text>
                       </View>
                     </View>
                   );
@@ -176,43 +251,50 @@ export default function FinanceScreen() {
           </AnimatedEntrance>
         )}
 
-        {/* Envelopes */}
-        <AnimatedEntrance delay={200}>
-          <Card style={styles.section}>
-            <SectionHeader title="BUDGETS" actionLabel="Manage" onAction={() => {}} />
-            {ENVELOPE_CATEGORIES.map((cat, i) => (
-              <EnvelopeRow
-                key={cat.id}
-                cat={cat}
-                last={i === ENVELOPE_CATEGORIES.length - 1}
-              />
-            ))}
-          </Card>
-        </AnimatedEntrance>
+        {!isLoading && envelopes.length > 0 && (
+          <AnimatedEntrance delay={200}>
+            <Card style={styles.section}>
+              <SectionHeader title="BUDGETS" />
+              {envelopes.map((env, i) => (
+                <EnvelopeRow
+                  key={env.id}
+                  env={env}
+                  index={i}
+                  last={i === envelopes.length - 1}
+                />
+              ))}
+            </Card>
+          </AnimatedEntrance>
+        )}
 
-        {/* Transactions */}
-        <AnimatedEntrance delay={260}>
-          <Card style={styles.section}>
-            <SectionHeader title="TRANSACTIONS" actionLabel="See all" onAction={() => {}} />
-            <SegmentedControl
-              segments={[
-                { key: 'all', label: 'All' },
-                { key: 'expense', label: 'Expenses' },
-                { key: 'income', label: 'Income' },
-              ]}
-              selectedKey={filterType}
-              onChange={setFilterType}
-              style={{ marginBottom: Spacing.lg }}
-            />
-            {filteredTx.slice(0, 6).map((tx, i) => (
-              <TransactionRow
-                key={tx.id}
-                tx={tx}
-                last={i === Math.min(filteredTx.length, 6) - 1}
+        {!isLoading && (
+          <AnimatedEntrance delay={260}>
+            <Card style={styles.section}>
+              <SectionHeader title="TRANSACTIONS" />
+              <SegmentedControl
+                segments={[
+                  { key: 'all', label: 'All' },
+                  { key: 'out', label: 'Expenses' },
+                  { key: 'in', label: 'Income' },
+                ]}
+                selectedKey={filterType}
+                onChange={(k) => setFilterType(k as 'all' | 'out' | 'in')}
+                style={{ marginBottom: Spacing.lg }}
               />
-            ))}
-          </Card>
-        </AnimatedEntrance>
+              {txLoading && <ActivityIndicator color={Colors.accent} style={{ marginVertical: Spacing.lg }} />}
+              {!txLoading && filteredTx.length === 0 && (
+                <Text style={styles.emptyTx}>No transactions yet.</Text>
+              )}
+              {!txLoading && filteredTx.slice(0, 8).map((tx, i) => (
+                <TransactionRow
+                  key={tx.id}
+                  tx={tx}
+                  last={i === Math.min(filteredTx.length, 8) - 1}
+                />
+              ))}
+            </Card>
+          </AnimatedEntrance>
+        )}
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -225,7 +307,6 @@ export default function FinanceScreen() {
         <Ionicons name="add" color={Colors.white} size={24} />
       </TouchableOpacity>
 
-      {/* Add Transaction Sheet */}
       <TransactionFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
     </SafeAreaView>
   );
@@ -235,6 +316,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.surface },
   scroll: { flex: 1 },
   content: { paddingHorizontal: Spacing.screen, paddingTop: Spacing.lg },
+  loadingRow: { alignItems: 'center', paddingVertical: Spacing.xxl },
 
   header: {
     flexDirection: 'row',
@@ -244,7 +326,7 @@ const styles = StyleSheet.create({
   },
   screenTitle: { ...Typography.h1, color: Colors.textPrimary },
   screenSub: { ...Typography.body, color: Colors.textTertiary, marginTop: 4 },
-  // Runway Hero
+
   runwayCard: {
     marginBottom: Spacing.lg,
     padding: Spacing.xl,
@@ -284,10 +366,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.1)',
     marginBottom: Spacing.xl,
   },
-  runwayStats: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
+  runwayStats: { flexDirection: 'row', justifyContent: 'space-between' },
   runwayStat: { flex: 1, alignItems: 'center' },
   runwayStatLabel: {
     ...Typography.label,
@@ -300,19 +379,12 @@ const styles = StyleSheet.create({
     color: Colors.white,
     textAlign: 'center',
   },
-  runwayStatDivider: {
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-  },
+  runwayStatDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.1)' },
 
   section: { marginBottom: Spacing.lg, padding: Spacing.xl },
+  emptyTx: { ...Typography.body, color: Colors.textTertiary, textAlign: 'center', paddingVertical: Spacing.lg },
 
-  // Watchlist
-  watchlistRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    flexWrap: 'wrap',
-  },
+  watchlistRow: { flexDirection: 'row', gap: Spacing.md, flexWrap: 'wrap' },
   watchChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -322,16 +394,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
   },
-  watchChipName: {
-    ...Typography.bodySmallMedium,
-    color: Colors.textPrimary,
-  },
-  watchChipPct: {
-    ...Typography.labelSmall,
-    color: Colors.textTertiary,
-  },
+  watchChipDot: { width: 10, height: 10, borderRadius: 999 },
+  watchChipName: { ...Typography.bodySmallMedium, color: Colors.textPrimary },
+  watchChipPct: { ...Typography.labelSmall, color: Colors.textTertiary },
 
-  // Envelope
   envRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -339,43 +405,22 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     gap: Spacing.md,
   },
-  envLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  envDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-  },
+  envLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  envDot: { width: 10, height: 10, borderRadius: 999 },
   envInfo: { flex: 1 },
-  envNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
+  envNameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   envName: { ...Typography.bodyMedium, color: Colors.textPrimary },
-  envRight: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 1,
-  },
+  envRight: { flexDirection: 'row', alignItems: 'baseline', gap: 1 },
   envSpent: { ...Typography.bodySmallMedium, color: Colors.textPrimary },
   envBudget: { ...Typography.label, color: Colors.textTertiary },
 
-  // Transactions
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
     paddingVertical: Spacing.md,
   },
-  txRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderLight,
-  },
+  txRowBorder: { borderBottomWidth: 1, borderBottomColor: Colors.borderLight },
   txIcon: {
     width: 40,
     height: 40,
@@ -384,21 +429,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  txIconIncome: {
-    backgroundColor: Colors.successLight,
-  },
-  txIconExpense: {
-    backgroundColor: Colors.surfaceElevated,
-  },
+  txIconIncome: { backgroundColor: Colors.successLight },
+  txIconExpense: { backgroundColor: Colors.surfaceElevated },
   txInfo: { flex: 1 },
   txTitle: { ...Typography.bodyMedium, color: Colors.textPrimary },
   txMeta: { ...Typography.bodySmall, color: Colors.textTertiary, marginTop: 2 },
   txAmount: { ...Typography.bodyMedium, color: Colors.textPrimary },
-  watchChipDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-  },
+
   floatingAddBtn: {
     position: 'absolute',
     right: Spacing.xl,
@@ -410,5 +447,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     ...Shadows.accent,
   },
-
 });
