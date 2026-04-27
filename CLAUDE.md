@@ -16,6 +16,8 @@ A single-user AI productivity companion built for a software engineer at Canonic
 
 - Never write migrations files for Django. Always run the manage.py command to generate them, and show me the command before you run it.
 
+- Never add Co-Authored-By or any Claude/AI attribution lines to git commits.
+
 ## Job Contexts (non-negotiable taxonomy)
 
 | Context | Role | Key artifacts |

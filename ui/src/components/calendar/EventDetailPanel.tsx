@@ -264,15 +264,18 @@ type Attendee = { email?: string; name?: string; status?: string };
 function AttendeeAdder({
   meetingId,
   attendees,
+  contextSlug,
   onUpdated,
 }: {
   meetingId: number;
   attendees: Attendee[];
+  contextSlug?: string;
   onUpdated: (updated: Attendee[]) => void;
 }) {
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [addError, setAddError] = useState('');
+  const [contactNote, setContactNote] = useState('');
 
   const patch = useMutation({
     mutationFn: (updated: Attendee[]) => patchMeetingAttendees(meetingId, updated),
@@ -293,7 +296,17 @@ function AttendeeAdder({
     );
     if (dup) { setAddError('Already in the list.'); return; }
     setAddError('');
+    setContactNote('');
+
     patch.mutate([...attendees, { name: name || undefined, email: email || undefined }]);
+
+    const fullName = name || (email ? email.split('@')[0] : 'Unknown');
+    saveContact({ full_name: fullName, email, ...(contextSlug ? { context_slug: contextSlug } : {}) })
+      .then(result => {
+        setContactNote(result.already_exists ? `Contact exists: ${result.full_name}` : 'Saved to contacts');
+        setTimeout(() => setContactNote(''), 3000);
+      })
+      .catch(() => {});
   }
 
   function handleRemove(index: number) {
@@ -337,6 +350,7 @@ function AttendeeAdder({
         className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
       />
       {addError && <p className="text-[10px] text-red-500">{addError}</p>}
+      {contactNote && <p className="text-[10px] text-green-600">{contactNote}</p>}
       <button
         onClick={handleAdd}
         disabled={patch.isPending}
@@ -544,6 +558,7 @@ export function EventDetailPanel({
               <AttendeeAdder
                 meetingId={event.id}
                 attendees={localAttendees}
+                contextSlug={event.job_context?.slug}
                 onUpdated={handleAttendeesUpdated}
               />
             )}
