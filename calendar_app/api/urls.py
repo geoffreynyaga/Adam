@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     CalendarSettingsView,
+    MeetingAttendeesView,
     MeetingDetailView,
     MeetingListView,
     MeetingNotesView,
@@ -19,6 +20,7 @@ urlpatterns = [
     path('meetings/', MeetingListView.as_view(), name='calendar-meeting-list'),
     path('meetings/<int:pk>/', MeetingDetailView.as_view(), name='calendar-meeting-detail'),
     path('meetings/<int:pk>/notes/', MeetingNotesView.as_view(), name='calendar-meeting-notes'),
+    path('meetings/<int:pk>/attendees/', MeetingAttendeesView.as_view(), name='calendar-meeting-attendees'),
     path('meetings/suggestions/', MeetingSuggestionListView.as_view(), name='calendar-suggestion-list'),
     path('meetings/suggestions/<int:pk>/approve/', MeetingSuggestionApproveView.as_view(), name='calendar-suggestion-approve'),
     path('meetings/suggestions/<int:pk>/dismiss/', MeetingSuggestionDismissView.as_view(), name='calendar-suggestion-dismiss'),

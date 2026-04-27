@@ -130,6 +130,13 @@ export interface MeetingSuggestion {
   created_at: string;
 }
 
+export async function patchMeetingAttendees(
+  id: number,
+  attendees: Meeting['attendees_json'],
+): Promise<Meeting> {
+  return patch(`/api/calendar/meetings/${id}/attendees/`, { attendees_json: attendees });
+}
+
 export async function addMeetingNotes(id: number, notes_markdown: string): Promise<Meeting> {
   return post(`/api/calendar/meetings/${id}/notes/`, { notes_markdown });
 }

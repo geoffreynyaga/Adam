@@ -198,6 +198,36 @@ class MeetingDetailView(generics.RetrieveAPIView):
         )
 
 
+class MeetingAttendeesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Replace attendees on a confirmed meeting',
+        request=StagedCalendarEventAttendeesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        meeting.attendees_json = serializer.validated_data['attendees_json']
+        meeting.save(update_fields=['attendees_json', 'updated_at'])
+
+        meeting.refresh_from_db()
+        meeting = Meeting.objects.select_related('user', 'job_context', 'project').get(pk=meeting.pk)
+        return Response(MeetingDetailSerializer(meeting).data)
+
+
 class MeetingNotesView(APIView):
     permission_classes = [IsAuthenticated]
 
