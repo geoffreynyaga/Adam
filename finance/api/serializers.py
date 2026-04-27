@@ -242,7 +242,7 @@ class InterContextTransferSerializer(serializers.ModelSerializer):
         model = InterContextTransfer
         fields = [
             'id', 'transfer_kind', 'from_context', 'to_context', 'amount_kes', 'occurred_at',
-            'reason', 'expected_return_on', 'returned', 'returned_on', 'settles_transfer',
+            'reason', 'returned', 'returned_on', 'settles_transfer',
             'repaid_amount_kes', 'outstanding_amount_kes',
         ]
         read_only_fields = ['id']
@@ -252,6 +252,16 @@ class InterContextTransferSerializer(serializers.ModelSerializer):
 
     def get_outstanding_amount_kes(self, obj: InterContextTransfer):
         return str(obj.outstanding_amount_kes)
+
+    def validate_occurred_at(self, value):
+        # Block post-dating: a future occurred_at would otherwise force the
+        # cycle service to spin up a future cycle, which breaks the UI's
+        # "single open cycle" assumption.
+        from datetime import timedelta
+        from django.utils import timezone
+        if value > timezone.now() + timedelta(minutes=1):
+            raise serializers.ValidationError('Transfer date cannot be in the future.')
+        return value
 
     def validate(self, attrs):
         request = self.context.get('request')
@@ -321,7 +331,14 @@ class InterContextTransferSerializer(serializers.ModelSerializer):
     def _sync_linked_transaction(self, transfer: InterContextTransfer) -> None:
         user = transfer.from_context.created_by
         occurred_date = transfer.occurred_at.date()
-        cycle = cycle_service.open_cycle(user, start_date=cycle_service.cycle_start_for(occurred_date))
+        start = cycle_service.cycle_start_for(occurred_date)
+        # Use the existing cycle for that date if it already exists; do not
+        # auto-create a future cycle just because the transfer is post-dated.
+        # Falling back to open_cycle() (no date arg) gives the current cycle.
+        cycle = (
+            FinanceCycle.objects.filter(user=user, cycle_start_date=start).first()
+            or cycle_service.open_cycle(user)
+        )
 
         if transfer.transfer_kind == InterContextTransferKind.LOAN:
             direction = TransactionDirection.OUT

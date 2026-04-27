@@ -606,7 +606,6 @@ class InterContextTransfer(models.Model):
     amount_kes = models.DecimalField(max_digits=12, decimal_places=2)
     occurred_at = models.DateTimeField()
     reason = models.CharField(max_length=300)
-    expected_return_on = models.DateField(null=True, blank=True)
     returned = models.BooleanField(default=False)
     returned_on = models.DateField(null=True, blank=True)
     settles_transfer = models.ForeignKey(
