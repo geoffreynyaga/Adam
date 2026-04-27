@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import type { CapturePreview, ConfirmPayload, DebtStub } from '@/api/finance.api';
+import { useEffect, useState } from 'react';
+
+import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { financeApi } from '@/api/finance.api';
 import { getPeopleList } from '@/api/people.api';
 import { useQuery } from '@tanstack/react-query';
@@ -260,7 +261,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
       open={open}
       onClose={onClose}
       title="Review capture"
-      description="Claude's interpretation. Adjust if needed, then confirm."
+      description="Adam's interpretation. Adjust if needed, then confirm."
       footer={footer}
     >
       <div className="space-y-4">

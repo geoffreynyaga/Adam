@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-
-import { financeApi } from '@/api/finance.api';
-import type { SocialContextOption } from '@/api/finance.api';
-
 import { FieldLabel, GhostButton, PrimaryButton, TextInput } from './_atoms';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { SocialContextOption } from '@/api/finance.api';
+import { financeApi } from '@/api/finance.api';
+import { useState } from 'react';
 
 function slugify(text: string): string {
   return text
@@ -74,7 +73,7 @@ function NewSocialContextForm({ onDone }: { onDone: () => void }) {
         </div>
 
         <div>
-          <FieldLabel hint="Stable identifier. Auto-generated from label. Claude matches on this exact string.">
+          <FieldLabel hint="Stable identifier. Auto-generated from label. Adam matches on this exact string.">
             Slug
           </FieldLabel>
           <TextInput value={slug} onChange={onSlugChange} placeholder="with_wife" />
@@ -203,7 +202,7 @@ export function SocialContextsTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-          Claude matches on these slugs when it infers social context. Slugs are stable, labels are display-only.
+          Adam matches on these slugs when it infers social context. Slugs are stable, labels are display-only.
         </p>
         <div className="flex gap-2">
           <GhostButton onClick={() => setShowInactive(v => !v)}>
