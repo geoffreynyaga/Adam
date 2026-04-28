@@ -1,10 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-
-import { financeApi } from '@/api/finance.api';
-import type { IncomeSourceOption } from '@/api/finance.api';
-
 import { FieldLabel, GhostButton, PrimaryButton, TextInput } from './_atoms';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import type { IncomeSourceOption } from '@/api/finance.api';
+import { financeApi } from '@/api/finance.api';
+import { useState } from 'react';
 
 function slugify(text: string): string {
   return text
@@ -74,7 +73,7 @@ function NewIncomeSourceForm({ onDone }: { onDone: () => void }) {
         </div>
 
         <div>
-          <FieldLabel hint="Stable identifier. Auto-generated from label. Keep it short — Claude matches on this.">
+          <FieldLabel hint="Stable identifier. Auto-generated from label. Keep it short — Adam matches on this.">
             Slug
           </FieldLabel>
           <TextInput value={slug} onChange={onSlugChange} placeholder="job_a_salary" />
@@ -197,7 +196,7 @@ export function IncomeSourcesTab() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-          Claude uses these labels when direction=in. Slugs are stable, labels are display-only.
+          Adam uses these labels when direction=in. Slugs are stable, labels are display-only.
         </p>
         <div className="flex gap-2">
           <GhostButton onClick={() => setShowInactive(v => !v)}>

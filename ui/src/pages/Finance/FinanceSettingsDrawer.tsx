@@ -2,8 +2,8 @@ import { CommitmentsTab } from './settings/CommitmentsTab';
 import { EnvelopesTab } from './settings/EnvelopesTab';
 import { GeneralTab } from './settings/GeneralTab';
 import { IncomeSourcesTab } from './settings/IncomeSourcesTab';
-import { SocialContextsTab } from './settings/SocialContextsTab';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
+import { SocialContextsTab } from './settings/SocialContextsTab';
 import { useState } from 'react';
 
 type Tab = 'general' | 'envelopes' | 'commitments' | 'income' | 'social';
@@ -27,7 +27,7 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
   {
     id: 'income',
     label: 'Income sources',
-    blurb: 'The list you can pick from when logging incoming money. Claude also uses this list when auto-capturing.',
+    blurb: 'The list you can pick from when logging incoming money. Adam also uses this list when auto-capturing.',
   },
   {
     id: 'social',

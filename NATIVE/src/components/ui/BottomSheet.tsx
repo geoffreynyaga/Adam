@@ -1,7 +1,6 @@
 import {
   Animated,
   Dimensions,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
@@ -78,11 +77,7 @@ export function BottomSheet({
       statusBarTranslucent
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView
-        style={styles.overlay}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={0}
-      >
+      <View style={styles.overlay}>
         <TouchableWithoutFeedback onPress={onClose}>
           <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]} />
         </TouchableWithoutFeedback>
@@ -112,6 +107,8 @@ export function BottomSheet({
             <ScrollView
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
               contentContainerStyle={{ paddingBottom: Spacing.lg }}
             >
               {children}
@@ -120,7 +117,7 @@ export function BottomSheet({
             children
           )}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }

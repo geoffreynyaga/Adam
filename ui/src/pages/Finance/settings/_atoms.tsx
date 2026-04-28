@@ -26,6 +26,8 @@ export function TextInput(props: {
   onChange: (v: string) => void;
   placeholder?: string;
   type?: string;
+  max?: string | number;
+  min?: string | number;
 }) {
   return (
     <input
@@ -33,6 +35,8 @@ export function TextInput(props: {
       value={props.value}
       onChange={e => props.onChange(e.target.value)}
       placeholder={props.placeholder}
+      max={props.max}
+      min={props.min}
       className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     />

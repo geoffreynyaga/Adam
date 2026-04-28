@@ -2,9 +2,11 @@ import {
   Meeting,
   MeetingSuggestion,
   SavedContact,
+  addMeetingNotes,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
   getMeetingSuggestions,
+  patchMeetingAttendees,
   saveContact,
   updateContactEmail,
 } from '@/api/calendar.api';
@@ -255,6 +257,111 @@ function AttendeeChip({
   );
 }
 
+// ─── Attendee adder (confirmed meetings) ─────────────────────────────────────
+
+type Attendee = { email?: string; name?: string; status?: string };
+
+function AttendeeAdder({
+  meetingId,
+  attendees,
+  contextSlug,
+  onUpdated,
+}: {
+  meetingId: number;
+  attendees: Attendee[];
+  contextSlug?: string;
+  onUpdated: (updated: Attendee[]) => void;
+}) {
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [addError, setAddError] = useState('');
+  const [contactNote, setContactNote] = useState('');
+
+  const patch = useMutation({
+    mutationFn: (updated: Attendee[]) => patchMeetingAttendees(meetingId, updated),
+    onSuccess: (updated) => {
+      onUpdated(updated.attendees_json);
+      setNewName('');
+      setNewEmail('');
+      setAddError('');
+    },
+  });
+
+  function handleAdd() {
+    const name = newName.trim();
+    const email = newEmail.trim().toLowerCase();
+    if (!name && !email) { setAddError('Enter a name or email.'); return; }
+    const dup = attendees.some(
+      a => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
+    );
+    if (dup) { setAddError('Already in the list.'); return; }
+    setAddError('');
+    setContactNote('');
+
+    patch.mutate([...attendees, { name: name || undefined, email: email || undefined }]);
+
+    const fullName = name || (email ? email.split('@')[0] : 'Unknown');
+    saveContact({ full_name: fullName, email, ...(contextSlug ? { context_slug: contextSlug } : {}) })
+      .then(result => {
+        setContactNote(result.already_exists ? `Contact exists: ${result.full_name}` : 'Saved to contacts');
+        setTimeout(() => setContactNote(''), 3000);
+      })
+      .catch(() => {});
+  }
+
+  function handleRemove(index: number) {
+    patch.mutate(attendees.filter((_, i) => i !== index));
+  }
+
+  return (
+    <div className="mt-2 pt-2 border-t border-stone-100 space-y-1">
+      {attendees.map((a, i) => (
+        <div key={i} className="flex items-center justify-between gap-2 py-0.5">
+          <span className="text-xs text-stone-600 truncate">
+            {a.name || a.email || 'Unknown'}
+            {a.name && a.email && (
+              <span className="text-stone-400 ml-1">({a.email})</span>
+            )}
+          </span>
+          <button
+            onClick={() => handleRemove(i)}
+            className="flex-shrink-0 text-stone-300 hover:text-red-400 transition-colors"
+            aria-label="Remove attendee"
+          >
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+      ))}
+      <input
+        type="text"
+        placeholder="Name"
+        value={newName}
+        onChange={e => setNewName(e.target.value)}
+        className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
+      />
+      <input
+        type="email"
+        placeholder="Email"
+        value={newEmail}
+        onChange={e => setNewEmail(e.target.value)}
+        onKeyDown={e => e.key === 'Enter' && handleAdd()}
+        className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
+      />
+      {addError && <p className="text-[10px] text-red-500">{addError}</p>}
+      {contactNote && <p className="text-[10px] text-green-600">{contactNote}</p>}
+      <button
+        onClick={handleAdd}
+        disabled={patch.isPending}
+        className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 text-stone-600 hover:bg-stone-50 transition-colors disabled:opacity-50"
+      >
+        {patch.isPending ? 'Saving...' : '+ Add attendee'}
+      </button>
+    </div>
+  );
+}
+
 // ─── Panel ────────────────────────────────────────────────────────────────────
 
 export function EventDetailPanel({
@@ -277,6 +384,26 @@ export function EventDetailPanel({
     : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
 
   const dotColor = event.job_context?.color_hex ?? '#78716c';
+  const qc = useQueryClient();
+
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesDraft, setNotesDraft] = useState('');
+  const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
+  const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
+
+  function handleAttendeesUpdated(updated: typeof localAttendees) {
+    setLocalAttendees(updated);
+    qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+  }
+
+  const saveNotes = useMutation({
+    mutationFn: () => addMeetingNotes(event.id, notesDraft),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      setNotesDraft('');
+      setNotesOpen(false);
+    },
+  });
 
   const { data: suggestions = [] } = useQuery({
     queryKey: ['event-suggestions', event.id],
@@ -380,62 +507,118 @@ export function EventDetailPanel({
           )}
 
           {/* Attendees */}
-          {event.attendees_json?.length > 0 && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
-                Attendees{event.attendees_json.length > 1 ? ` · ${event.attendees_json.length}` : ''}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                Attendees{event.attendees_json?.length > 0 ? ` · ${event.attendees_json.length}` : ''}
               </p>
-              {event.organizer_email && (
-                <div className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50">
-                  <p className="text-xs font-medium text-stone-700 truncate">{event.organizer_email}</p>
-                  <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded text-blue-700 bg-blue-50">
-                    Organizer
-                  </span>
+              <button
+                onClick={() => setAttendeesEditOpen(v => !v)}
+                className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
+              >
+                {attendeesEditOpen ? 'Done' : 'Edit'}
+              </button>
+            </div>
+
+            {event.organizer_email && (
+              <div className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50">
+                <p className="text-xs font-medium text-stone-700 truncate">{event.organizer_email}</p>
+                <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded text-blue-700 bg-blue-50">
+                  Organizer
+                </span>
+              </div>
+            )}
+
+            {!attendeesEditOpen && (event.attendees_json ?? []).map((a, i) => {
+              const aEmail = a.email?.toLowerCase() ?? '';
+              const aName = a.name?.toLowerCase() ?? '';
+              const contact = (event.counterparties ?? []).find((c) => {
+                if (c.matched_email) {
+                  return c.matched_email === aEmail || c.matched_email === aName;
+                }
+                return aName !== '' && c.full_name.toLowerCase() === aName;
+              }) ?? null;
+              return (
+                <AttendeeChip
+                  key={i}
+                  name={a.name}
+                  email={a.email}
+                  status={a.status}
+                  contact={contact}
+                  contextSlug={event.job_context?.slug}
+                />
+              );
+            })}
+
+            {!attendeesEditOpen && !event.attendees_json?.length && !event.organizer_email && (
+              <p className="text-xs text-stone-400">No attendees synced.</p>
+            )}
+
+            {attendeesEditOpen && (
+              <AttendeeAdder
+                meetingId={event.id}
+                attendees={localAttendees}
+                contextSlug={event.job_context?.slug}
+                onUpdated={handleAttendeesUpdated}
+              />
+            )}
+          </div>
+
+          {/* Notes */}
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Notes</p>
+              <button
+                onClick={() => { setNotesOpen(v => !v); setNotesDraft(''); }}
+                className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
+              >
+                {event.notes_saved_at ? 'Add more' : 'Add notes'}
+              </button>
+            </div>
+
+            {event.notes_saved_at && !notesOpen && (
+              <>
+                <p className="text-stone-700 text-xs">
+                  {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
+                </p>
+                {event.notes_file_path && (
+                  <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">
+                    {event.notes_file_path}
+                  </p>
+                )}
+              </>
+            )}
+
+            {notesOpen && (
+              <div className="mt-1.5 space-y-2">
+                <textarea
+                  value={notesDraft}
+                  onChange={e => setNotesDraft(e.target.value)}
+                  placeholder="Paste meeting summary here..."
+                  rows={6}
+                  className="w-full text-xs text-stone-800 bg-stone-50 border border-stone-200 rounded-md p-2 resize-none focus:outline-none focus:ring-1 focus:ring-stone-400 font-mono"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => saveNotes.mutate()}
+                    disabled={saveNotes.isPending || !notesDraft.trim()}
+                    className="text-[11px] font-medium px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+                  >
+                    {saveNotes.isPending ? 'Saving...' : 'Save notes'}
+                  </button>
+                  <button
+                    onClick={() => { setNotesOpen(false); setNotesDraft(''); }}
+                    className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
+                  >
+                    Cancel
+                  </button>
                 </div>
-              )}
-              {event.attendees_json.map((a, i) => {
-                const aEmail = a.email?.toLowerCase() ?? '';
-                const aName = a.name?.toLowerCase() ?? '';
-                const contact = (event.counterparties ?? []).find((c) => {
-                  if (c.matched_email) {
-                    return c.matched_email === aEmail || c.matched_email === aName;
-                  }
-                  return aName !== '' && c.full_name.toLowerCase() === aName;
-                }) ?? null;
-                return (
-                  <AttendeeChip
-                    key={i}
-                    name={a.name}
-                    email={a.email}
-                    status={a.status}
-                    contact={contact}
-                    contextSlug={event.job_context?.slug}
-                  />
-                );
-              })}
-            </div>
-          )}
-
-          {/* Organizer only (no attendees list) */}
-          {!event.attendees_json?.length && event.organizer_email && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Organizer</p>
-              <p className="text-stone-700 text-xs">{event.organizer_email}</p>
-            </div>
-          )}
-
-          {/* Notes status */}
-          {event.notes_saved_at && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Notes saved</p>
-              <p className="text-stone-700 text-xs">
-                {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
-              </p>
-              {event.notes_file_path && (
-                <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">{event.notes_file_path}</p>
-              )}
-            </div>
-          )}
+                {saveNotes.isError && (
+                  <p className="text-[10px] text-red-500">Failed to save notes.</p>
+                )}
+              </div>
+            )}
+          </div>
 
           {/* AI suggestions */}
           {suggestions.length > 0 && (

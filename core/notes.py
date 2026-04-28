@@ -66,6 +66,17 @@ def loose_meeting_path(user, context, date_value, title: str) -> str:
     return f'{context_prefix(user, context)}/meetings/{iso_date}--{title_slug}.md'
 
 
+def recurring_meeting_path(user, context, title: str) -> str:
+    """
+    Storage-relative path for a recurring meeting's persistent notes file.
+    e.g. notes/user@example.com/Canonical/meetings/weekly-multipass-sync.md
+
+    No date in the filename -- all occurrences prepend into the same file.
+    """
+    title_slug = slugify(title) or 'meeting'
+    return f'{context_prefix(user, context)}/meetings/{title_slug}.md'
+
+
 def write_note(relative_path: str, content: str, overwrite: bool = False) -> str:
     """
     Write markdown content to storage.

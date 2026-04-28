@@ -31,7 +31,6 @@ export function InterContextTransferList({ transfers, contexts }: InterContextTr
               <p className="mt-1 text-xs text-stone-500">{transfer.reason}</p>
               <p className="mt-1 text-[11px] text-stone-400">
                 Sent {new Date(transfer.occurred_at).toLocaleDateString()}
-                {transfer.expected_return_on ? ` · expected back ${new Date(transfer.expected_return_on).toLocaleDateString()}` : ''}
               </p>
             </div>
             <div className="text-right">

@@ -1,4 +1,4 @@
-from datetime import date as date_cls
+from datetime import date as date_cls, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -11,11 +11,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent, SuggestionStatus
-from core.notes import loose_meeting_path, one_on_one_path, prepend_note, project_prefix
+from core.notes import loose_meeting_path, one_on_one_path, prepend_note, project_prefix, recurring_meeting_path
 from people.models import Contact
 
 from .serializers import (
     CalendarSettingsSerializer,
+    MeetingAddNotesSerializer,
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
@@ -172,6 +173,7 @@ class MeetingListView(APIView):
         start = request.query_params.get('start')
         end = request.query_params.get('end')
         include_cancelled = request.query_params.get('include_cancelled', 'false').lower() == 'true'
+        search = request.query_params.get('search', '').strip()
 
         if start:
             qs = qs.filter(starts_at__gte=start)
@@ -179,8 +181,10 @@ class MeetingListView(APIView):
             qs = qs.filter(starts_at__lt=end)
         if not include_cancelled:
             qs = qs.filter(is_cancelled=False)
+        if search:
+            qs = qs.filter(title__icontains=search)
 
-        return Response(MeetingListSerializer(qs, many=True).data)
+        return Response(MeetingListSerializer(qs.order_by('-starts_at')[:20], many=True).data)
 
 
 @extend_schema(tags=['Calendar'])
@@ -192,6 +196,92 @@ class MeetingDetailView(generics.RetrieveAPIView):
         return Meeting.objects.filter(user=self.request.user).select_related(
             'job_context', 'project', 'linked_task'
         )
+
+
+class MeetingAttendeesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Replace attendees on a confirmed meeting',
+        request=StagedCalendarEventAttendeesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        meeting.attendees_json = serializer.validated_data['attendees_json']
+        meeting.save(update_fields=['attendees_json', 'updated_at'])
+
+        meeting.refresh_from_db()
+        meeting = Meeting.objects.select_related('user', 'job_context', 'project').get(pk=meeting.pk)
+        return Response(MeetingDetailSerializer(meeting).data)
+
+
+class MeetingNotesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Prepend notes to a confirmed meeting',
+        request=MeetingAddNotesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        serializer = MeetingAddNotesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        notes_markdown = serializer.validated_data['notes_markdown'].strip()
+
+        if not notes_markdown:
+            return Response(
+                {'detail': 'notes_markdown cannot be empty.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if meeting.notes_file_path:
+            resolved_path = meeting.notes_file_path
+        elif meeting.job_context:
+            try:
+                resolved_path = _resolve_confirmed_path(meeting)
+            except ValueError as exc:
+                return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            return Response(
+                {'detail': 'Meeting has no notes path and no context to derive one from.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        note_block = _format_note_block(meeting, notes_markdown)
+        prepend_note(resolved_path, note_block)
+
+        meeting.notes_file_path = resolved_path
+        meeting.notes_saved_at = timezone.now()
+        meeting.save(update_fields=['notes_file_path', 'notes_saved_at', 'updated_at'])
+
+        from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
+        extract_meeting_suggestions.delay(meeting.pk)
+        format_meeting_notes.delay(meeting.pk)
+
+        return Response(MeetingDetailSerializer(meeting).data)
 
 
 class StagedCalendarEventNotesView(APIView):
@@ -211,21 +301,27 @@ class StagedCalendarEventNotesView(APIView):
         job_context = serializer.validated_data['job_context']
         project = serializer.validated_data.get('project')
         is_one_on_one = serializer.validated_data.get('is_one_on_one', False)
+        is_recurring = serializer.validated_data.get('is_recurring', False)
         notes_markdown = serializer.validated_data['notes_markdown'].strip()
+        path_override = serializer.validated_data.get('notes_file_path', '').strip()
 
         if not notes_markdown:
             return Response({'detail': 'notes_markdown cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            resolved_path = _resolve_notes_path(
-                request.user,
-                staged_event,
-                job_context=job_context,
-                project=project,
-                is_one_on_one=is_one_on_one,
-            )
-        except ValueError as exc:
-            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        if path_override:
+            resolved_path = path_override
+        else:
+            try:
+                resolved_path = _resolve_notes_path(
+                    request.user,
+                    staged_event,
+                    job_context=job_context,
+                    project=project,
+                    is_one_on_one=is_one_on_one,
+                    is_recurring=is_recurring,
+                )
+            except ValueError as exc:
+                return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         meeting, _created = Meeting.objects.update_or_create(
             source_event=staged_event,
             defaults={
@@ -244,6 +340,7 @@ class StagedCalendarEventNotesView(APIView):
                 'job_context': job_context,
                 'project': project,
                 'is_one_on_one': is_one_on_one,
+                'is_recurring': is_recurring,
                 'is_cancelled': staged_event.is_cancelled,
             },
         )
@@ -253,6 +350,7 @@ class StagedCalendarEventNotesView(APIView):
         meeting.job_context = job_context
         meeting.project = project
         meeting.is_one_on_one = is_one_on_one
+        meeting.is_recurring = is_recurring
         meeting.notes_file_path = resolved_path
         meeting.notes_saved_at = timezone.now()
         meeting.save(
@@ -260,6 +358,7 @@ class StagedCalendarEventNotesView(APIView):
                 'job_context',
                 'project',
                 'is_one_on_one',
+                'is_recurring',
                 'notes_file_path',
                 'notes_saved_at',
                 'updated_at',
@@ -271,8 +370,9 @@ class StagedCalendarEventNotesView(APIView):
             meeting.counterparties.set(matched_contacts)
             _create_interactions(request.user, meeting, matched_contacts, notes_markdown)
 
-        from calendar_app.tasks import extract_meeting_suggestions
+        from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
         extract_meeting_suggestions.delay(meeting.pk)
+        format_meeting_notes.delay(meeting.pk)
 
         return Response(MeetingDetailSerializer(meeting).data)
 
@@ -286,30 +386,74 @@ def _get_staged_event_or_404(request: Request, pk: int) -> StagedCalendarEvent:
         raise Http404
 
 
-def _resolve_notes_path(user, meeting: Meeting, job_context, project, is_one_on_one: bool) -> str:
-    if meeting.recurrence_series_id:
-        recurring = (
+def _resolve_notes_path(
+    user, staged_event, job_context, project, is_one_on_one: bool, is_recurring: bool = False
+) -> str:
+    # 1. Recurring series by explicit hash ID — always trust this.
+    if staged_event.recurrence_series_id:
+        prior = (
             Meeting.objects.filter(
                 user=user,
-                recurrence_series_id=meeting.recurrence_series_id,
+                recurrence_series_id=staged_event.recurrence_series_id,
             )
-            .exclude(pk=meeting.pk)
             .exclude(notes_file_path='')
             .order_by('-notes_saved_at')
             .first()
         )
-        if recurring:
-            return recurring.notes_file_path
+        if prior:
+            return prior.notes_file_path
 
+    # 2. Fuzzy fallback: same title + organizer within 120 days.
+    #    Only reuse the prior path when the file type matches what the user wants now:
+    #    - if the user has NOT toggled is_recurring, reuse whatever path was there
+    #    - if the user HAS toggled is_recurring, only reuse if the prior meeting was
+    #      also recurring (so a dated-path chain can't override an explicit intent
+    #      to switch to the date-free format)
+    else:
+        cutoff = timezone.now() - timedelta(days=120)
+        qs = Meeting.objects.filter(
+            user=user,
+            title__iexact=staged_event.title,
+            notes_saved_at__isnull=False,
+            starts_at__gte=cutoff,
+        ).exclude(notes_file_path='')
+        if staged_event.organizer_email:
+            qs = qs.filter(organizer_email=staged_event.organizer_email)
+        recent = qs.order_by('-starts_at').first()
+        if recent and (not is_recurring or recent.is_recurring):
+            return recent.notes_file_path
+
+    # 3. is_recurring → date-free persistent file for this meeting series.
+    if is_recurring:
+        return recurring_meeting_path(user, job_context, staged_event.title)
+
+    # 4. Project tag.
     if project:
         return f'{project_prefix(user, project)}/meetings.md'
 
+    # 5. 1-on-1 with a single matched contact.
     if is_one_on_one:
-        contact = _match_single_contact(user, meeting, job_context)
+        contact = _match_single_contact(user, staged_event, job_context)
         if contact:
             return one_on_one_path(user, contact)
 
-    return loose_meeting_path(user, job_context, meeting.starts_on_date, meeting.title)
+    # 6. Loose default: one dated file per meeting.
+    return loose_meeting_path(user, job_context, staged_event.starts_on_date, staged_event.title)
+
+
+def _resolve_confirmed_path(meeting: Meeting) -> str:
+    """Derive a notes file path from a confirmed Meeting's own fields."""
+    user = meeting.user
+    ctx = meeting.job_context
+    if meeting.is_recurring:
+        return recurring_meeting_path(user, ctx, meeting.title)
+    if meeting.project:
+        return f'{project_prefix(user, meeting.project)}/meetings.md'
+    if meeting.is_one_on_one:
+        contact = _match_single_contact(user, meeting, ctx)
+        if contact:
+            return one_on_one_path(user, contact)
+    return loose_meeting_path(user, ctx, meeting.starts_on_date, meeting.title)
 
 
 def _match_single_contact(user, meeting: Meeting, job_context):

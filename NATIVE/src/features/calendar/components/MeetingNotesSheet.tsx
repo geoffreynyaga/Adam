@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 
+import { ConfirmedMeetingRecord, SearchMeetingsAPI } from '@/api/calendar';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -10,9 +19,6 @@ import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { styles } from '../styles';
 import type { DeviceEvent, JobContext, ProjectOption } from '../types';
 
-/**
- * Note capture sheet for promoting a staged calendar event into a confirmed meeting.
- */
 export function MeetingNotesSheet({
   visible,
   event,
@@ -21,14 +27,18 @@ export function MeetingNotesSheet({
   selectedContextSlug,
   selectedProjectId,
   notesOneOnOne,
+  notesIsRecurring,
   notesMarkdown,
   notesError,
   isSaving,
+  pathOverride,
   onClose,
   onChangeNotes,
   onSelectContext,
   onSelectProject,
-  onToggleOneOnOne,
+  onSetOneOnOne,
+  onSetIsRecurring,
+  onSetPathOverride,
   onSave,
 }: {
   visible: boolean;
@@ -38,18 +48,27 @@ export function MeetingNotesSheet({
   selectedContextSlug: string;
   selectedProjectId: number | null;
   notesOneOnOne: boolean;
+  notesIsRecurring: boolean;
   notesMarkdown: string;
   notesError: string;
   isSaving: boolean;
+  pathOverride: string;
   onClose: () => void;
   onChangeNotes: (value: string) => void;
   onSelectContext: (slug: string) => void;
   onSelectProject: (projectId: number | null) => void;
-  onToggleOneOnOne: () => void;
+  onSetOneOnOne: (value: boolean) => void;
+  onSetIsRecurring: (value: boolean) => void;
+  onSetPathOverride: (path: string) => void;
   onSave: () => void;
 }) {
   const [projectQuery, setProjectQuery] = useState('');
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
+  const [pathEditOpen, setPathEditOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyQuery, setCopyQuery] = useState('');
+  const [copyResults, setCopyResults] = useState<ConfirmedMeetingRecord[]>([]);
+  const [copyLoading, setCopyLoading] = useState(false);
 
   const visibleProjects = useMemo(
     () =>
@@ -68,6 +87,36 @@ export function MeetingNotesSheet({
     setProjectQuery('');
     setProjectDropdownOpen(false);
   }
+
+  async function handleCopySearch(q: string) {
+    setCopyQuery(q);
+    if (q.length < 2) {
+      setCopyResults([]);
+      return;
+    }
+    setCopyLoading(true);
+    try {
+      const results = await SearchMeetingsAPI(q);
+      setCopyResults(results.filter((m) => m.notes_file_path));
+    } catch {
+      setCopyResults([]);
+    } finally {
+      setCopyLoading(false);
+    }
+  }
+
+  function handleCopyFrom(meeting: ConfirmedMeetingRecord) {
+    if (meeting.job_context?.slug) onSelectContext(meeting.job_context.slug);
+    onSelectProject(meeting.project?.id ?? null);
+    onSetOneOnOne(meeting.is_one_on_one);
+    onSetIsRecurring(meeting.is_recurring);
+    onSetPathOverride(meeting.notes_file_path);
+    setCopyOpen(false);
+    setCopyQuery('');
+    setCopyResults([]);
+  }
+
+  const displayPath = pathOverride || event?.notesFilePath || '';
 
   return (
     <BottomSheet visible={visible} onClose={onClose} title="Meeting notes">
@@ -172,7 +221,7 @@ export function MeetingNotesSheet({
           </View>
         )}
 
-        <TouchableOpacity style={styles.toggleRow} onPress={onToggleOneOnOne} activeOpacity={0.85}>
+        <TouchableOpacity style={styles.toggleRow} onPress={() => onSetOneOnOne(!notesOneOnOne)} activeOpacity={0.85}>
           <View>
             <Text style={styles.toggleTitle}>1-on-1</Text>
             <Text style={styles.toggleHint}>
@@ -186,6 +235,51 @@ export function MeetingNotesSheet({
           />
         </TouchableOpacity>
 
+        <TouchableOpacity style={styles.toggleRow} onPress={() => onSetIsRecurring(!notesIsRecurring)} activeOpacity={0.85}>
+          <View>
+            <Text style={styles.toggleTitle}>Recurring</Text>
+            <Text style={styles.toggleHint}>
+              All occurrences share one file. No date in the filename — newest notes prepend at the top.
+            </Text>
+          </View>
+          <Ionicons
+            name={notesIsRecurring ? 'checkmark-circle' : 'ellipse-outline'}
+            color={notesIsRecurring ? Colors.accent : Colors.textTertiary}
+            size={22}
+          />
+        </TouchableOpacity>
+
+        {/* Notes file path */}
+        <View style={notePathStyles.block}>
+          <View style={notePathStyles.header}>
+            <Text style={notePathStyles.label}>Notes file</Text>
+            <TouchableOpacity onPress={() => setPathEditOpen((v) => !v)} hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}>
+              <Text style={notePathStyles.editBtn}>{pathEditOpen ? 'Done' : 'Edit'}</Text>
+            </TouchableOpacity>
+          </View>
+          {!pathEditOpen ? (
+            <Text style={notePathStyles.path} numberOfLines={2}>
+              {displayPath || 'Resolved automatically at save time'}
+            </Text>
+          ) : (
+            <TextInput
+              style={notePathStyles.pathInput}
+              value={pathOverride}
+              onChangeText={onSetPathOverride}
+              placeholder="notes/user@example.com/Context/meetings/..."
+              placeholderTextColor={Colors.textTertiary}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          )}
+        </View>
+
+        {/* Copy settings from a prior meeting */}
+        <TouchableOpacity style={notePathStyles.copyBtn} onPress={() => setCopyOpen(true)} activeOpacity={0.8}>
+          <Ionicons name="copy-outline" size={15} color={Colors.textTertiary} />
+          <Text style={notePathStyles.copyBtnText}>Copy settings from a prior meeting...</Text>
+        </TouchableOpacity>
+
         {notesError ? <Text style={styles.notesError}>{notesError}</Text> : null}
 
         <Button
@@ -196,6 +290,47 @@ export function MeetingNotesSheet({
           style={styles.saveButton}
         />
       </View>
+
+      {/* Copy settings modal */}
+      <BottomSheet visible={copyOpen} onClose={() => setCopyOpen(false)} title="Copy from prior meeting">
+        <View style={copyStyles.container}>
+          <View style={copyStyles.searchRow}>
+            <Ionicons name="search" size={15} color={Colors.textTertiary} />
+            <TextInput
+              style={copyStyles.searchInput}
+              placeholder="Search by meeting title..."
+              placeholderTextColor={Colors.textTertiary}
+              value={copyQuery}
+              onChangeText={handleCopySearch}
+              autoFocus
+            />
+            {copyLoading && <ActivityIndicator size="small" color={Colors.accent} />}
+          </View>
+
+          <FlatList
+            data={copyResults}
+            keyExtractor={(item) => String(item.id)}
+            style={copyStyles.list}
+            ListEmptyComponent={
+              copyQuery.length >= 2 && !copyLoading ? (
+                <Text style={copyStyles.empty}>No meetings with notes found.</Text>
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <TouchableOpacity style={copyStyles.result} onPress={() => handleCopyFrom(item)} activeOpacity={0.8}>
+                <Text style={copyStyles.resultTitle} numberOfLines={1}>{item.title}</Text>
+                <Text style={copyStyles.resultMeta} numberOfLines={1}>
+                  {item.starts_on_date}
+                  {item.job_context ? ` · ${item.job_context.name}` : ''}
+                  {item.project ? ` · ${item.project.title}` : ''}
+                  {item.is_one_on_one ? ' · 1-on-1' : ''}
+                </Text>
+                <Text style={copyStyles.resultPath} numberOfLines={1}>{item.notes_file_path}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        </View>
+      </BottomSheet>
     </BottomSheet>
   );
 }
@@ -277,5 +412,106 @@ const pickerStyles = StyleSheet.create({
     color: Colors.textTertiary,
     textAlign: 'center',
     padding: Spacing.lg,
+  },
+});
+
+const notePathStyles = StyleSheet.create({
+  block: {
+    marginTop: Spacing.md,
+    paddingVertical: Spacing.sm,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  label: {
+    ...Typography.label,
+    color: Colors.textSecondary,
+  },
+  editBtn: {
+    ...Typography.bodySmall,
+    color: Colors.accent,
+  },
+  path: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    fontFamily: 'monospace',
+  },
+  pathInput: {
+    ...Typography.bodySmall,
+    color: Colors.textPrimary,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    fontFamily: 'monospace',
+  },
+  copyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.sm,
+    paddingVertical: 4,
+  },
+  copyBtnText: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    textDecorationLine: 'underline',
+  },
+});
+
+const copyStyles = StyleSheet.create({
+  container: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xl,
+  },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  searchInput: {
+    flex: 1,
+    ...Typography.body,
+    color: Colors.textPrimary,
+    paddingVertical: 4,
+  },
+  list: {
+    maxHeight: 320,
+  },
+  empty: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    textAlign: 'center',
+    paddingVertical: Spacing.xl,
+  },
+  result: {
+    paddingVertical: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderLight,
+  },
+  resultTitle: {
+    ...Typography.bodySmallMedium,
+    color: Colors.textPrimary,
+  },
+  resultMeta: {
+    ...Typography.bodySmall,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  resultPath: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    fontFamily: 'monospace',
+    marginTop: 2,
   },
 });

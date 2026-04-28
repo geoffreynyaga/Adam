@@ -18,9 +18,12 @@ const BASE_FORM = {
   to_context: '',
   occurred_at: new Date().toISOString().slice(0, 16),
   reason: '',
-  expected_return_on: '',
   settles_transfer: '',
 };
+
+function nowLocalISO(): string {
+  return new Date().toISOString().slice(0, 16);
+}
 
 export function InterContextTransferPanel({ open, onClose }: InterContextTransferPanelProps) {
   const qc = useQueryClient();
@@ -82,7 +85,6 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
       ...f,
       from_context: String(loan.to_context),
       to_context: String(loan.from_context),
-      expected_return_on: '',
     }));
   }, [form.transfer_kind, form.settles_transfer, openLoans]);
 
@@ -95,7 +97,6 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
         to_context: Number(form.to_context),
         occurred_at: form.occurred_at,
         reason: form.reason.trim(),
-        expected_return_on: form.transfer_kind === 'loan' && form.expected_return_on ? form.expected_return_on : null,
         settles_transfer: form.transfer_kind === 'repayment' && form.settles_transfer ? Number(form.settles_transfer) : null,
       }),
     onSuccess: () => {
@@ -242,16 +243,14 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
               </div>
 
               <div>
-                <FieldLabel>Occurred at</FieldLabel>
-                <TextInput value={form.occurred_at} onChange={v => set('occurred_at', v)} type="datetime-local" />
+                <FieldLabel hint="Cannot be in the future. Loans stay open until you record a repayment.">Occurred at</FieldLabel>
+                <TextInput
+                  value={form.occurred_at}
+                  onChange={v => set('occurred_at', v)}
+                  type="datetime-local"
+                  max={nowLocalISO()}
+                />
               </div>
-
-              {form.transfer_kind === 'loan' && (
-                <div>
-                  <FieldLabel hint="Optional. Leave blank if the return date is unknown.">Expected return on</FieldLabel>
-                  <TextInput value={form.expected_return_on} onChange={v => set('expected_return_on', v)} type="date" />
-                </div>
-              )}
 
               <div>
                 <FieldLabel>Reason</FieldLabel>

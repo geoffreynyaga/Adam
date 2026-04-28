@@ -53,10 +53,10 @@ def open_cycle(user: User, start_date: date | None = None) -> FinanceCycle:
 def _seed_envelopes(cycle: FinanceCycle) -> None:
     """Populate a fresh cycle's envelopes.
 
-    Plain envelopes (no commitment link) are copied forward from the previous
-    cycle so ad-hoc buckets like Groceries or Leisure keep their settings.
-    Commitment-backed envelopes are regenerated from the current set of active
-    FinancialCommitment rows so the source of truth is always the commitment.
+    Commitment-backed envelopes are seeded first so their names are registered.
+    Plain envelopes (no commitment link) are then copied forward from the previous
+    cycle, skipping any name already claimed by a commitment envelope -- this
+    prevents a UniqueConstraint collision on (cycle_id, name).
     """
     previous = (
         FinanceCycle.objects.filter(user=cycle.user, cycle_start_date__lt=cycle.cycle_start_date)
@@ -64,18 +64,8 @@ def _seed_envelopes(cycle: FinanceCycle) -> None:
         .first()
     )
 
-    if previous:
-        for env in previous.envelopes.filter(commitment__isnull=True):
-            Envelope.objects.create(
-                cycle=cycle,
-                name=env.name,
-                category=env.category,
-                allocated_kes=env.allocated_kes,
-                is_fixed=env.is_fixed,
-                rollover_behaviour=env.rollover_behaviour,
-                priority=env.priority,
-            )
-
+    # Seed commitment envelopes first; track the names they claim.
+    commitment_names: set[str] = set()
     active_commitments = FinancialCommitment.objects.filter(
         user=cycle.user, status=CommitmentStatus.ACTIVE
     )
@@ -85,6 +75,22 @@ def _seed_envelopes(cycle: FinanceCycle) -> None:
         if commitment.end_date and commitment.end_date < cycle.cycle_start_date:
             continue
         seed_envelope_for_commitment(cycle, commitment)
+        commitment_names.add(commitment.name)
+
+    # Copy plain envelopes forward, skipping any name already taken above.
+    if previous:
+        for env in previous.envelopes.filter(commitment__isnull=True):
+            if env.name in commitment_names:
+                continue
+            Envelope.objects.create(
+                cycle=cycle,
+                name=env.name,
+                category=env.category,
+                allocated_kes=env.allocated_kes,
+                is_fixed=env.is_fixed,
+                rollover_behaviour=env.rollover_behaviour,
+                priority=env.priority,
+            )
 
 
 def seed_envelope_for_commitment(cycle: FinanceCycle, commitment: FinancialCommitment) -> Envelope:

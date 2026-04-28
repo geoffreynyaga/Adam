@@ -1,5 +1,5 @@
 /**
- * CapturePreview — shown after Claude processes a capture note.
+ * CapturePreview — shown after Adam processes a capture note.
  *
  * Left: rendered task card preview
  * Right: editable fields (title, priority, deadline, estimated time, project)
@@ -12,10 +12,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
 import type { JobContext, JobContextSetting } from '@/types';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
 import { WikiLinkAnchor, applyWikilinks } from '@/components/WikiLink';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import ReactMarkdown from 'react-markdown';
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
 import { useState } from 'react';
@@ -45,7 +45,7 @@ export function CapturePreviewCard({ item, raw, job_context, onDismiss }: Captur
   const ctxMeta = (jobContexts as JobContextSetting[]).find(c => c.slug === job_context);
   const ctxLabel = ctxMeta?.name ?? job_context;
 
-  // Editable fields — pre-populated from Claude's output
+  // Editable fields — pre-populated from Adam's output
   const [title, setTitle]             = useState(item.task.title);
   const [priority, setPriority]       = useState<1|2|3|4|5>(item.task.priority);
   const [deadline, setDeadline]       = useState(item.task.deadline ?? '');

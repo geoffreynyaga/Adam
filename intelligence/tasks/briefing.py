@@ -97,6 +97,13 @@ def _build_context_snapshot(user) -> dict:
         deadline__lt=now,
     ).count()
 
+    # Meetings that have been documented (notes saved) in the last 30 days
+    documented_meetings_count = Meeting.objects.filter(
+        user=user,
+        notes_saved_at__isnull=False,
+        starts_at__gte=now - timedelta(days=30),
+    ).count()
+
     return {
         'today': today.isoformat(),
         'active_tasks': active_tasks,
@@ -106,6 +113,7 @@ def _build_context_snapshot(user) -> dict:
         'github_issues': github_issues,
         'job_contexts': job_contexts,
         'overdue_count': overdue_count,
+        'documented_meetings_30d': documented_meetings_count,
     }
 
 

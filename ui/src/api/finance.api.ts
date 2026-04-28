@@ -147,7 +147,6 @@ export interface InterContextTransfer {
   amount_kes: string;
   occurred_at: string;
   reason: string;
-  expected_return_on: string | null;
   returned: boolean;
   returned_on: string | null;
   settles_transfer: number | null;

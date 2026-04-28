@@ -31,6 +31,7 @@ export type DeviceEvent = {
   notesSavedAt?: string;
   notesFilePath?: string;
   jobContextSlug?: string;
+  suggestedIsRecurring?: boolean;
   counterparties?: {
     id: string;
     full_name: string;
