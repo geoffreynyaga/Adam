@@ -8,6 +8,7 @@ import { GitHub } from '@/pages/GitHub';
 import { Metrics } from '@/pages/Metrics';
 import { Notes } from '@/pages/Notes';
 import { People } from '@/pages/People';
+import { Reports } from '@/pages/Reports';
 import { SessionComplete } from '@/pages/Focus/SessionComplete';
 import { Settings } from '@/pages/Settings';
 import { Singularity } from '@/pages/Singularity';
@@ -50,6 +51,7 @@ function RoutesApp() {
         <Route path="github/" element={<GitHub />} />
         <Route path="people/" element={<People />} />
         <Route path="metrics/" element={<Metrics />} />
+        <Route path="reports/" element={<Reports />} />
         <Route path="notes/" element={<Notes />} />
         <Route path="settings/" element={<Settings />} />
         <Route path="finance/" element={<Finance />} />

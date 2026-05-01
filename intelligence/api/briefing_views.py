@@ -7,11 +7,13 @@ Returns 204 if no briefing has ever been generated.
 """
 
 from drf_spectacular.utils import extend_schema
+from rest_framework import generics
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from intelligence.models import DailyBriefing
+from intelligence.api.serializers import DailyBriefingSerializer
 
 
 class TodayBriefingView(APIView):
@@ -39,4 +41,13 @@ class TodayBriefingView(APIView):
             'status': briefing.status,
             'report_date': briefing.report_date.isoformat(),
             'created_at': briefing.created_at.isoformat(),
+            'mood_summary': briefing.mood_summary,
         })
+
+
+class BriefingListView(generics.ListAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = DailyBriefingSerializer
+
+    def get_queryset(self):
+        return DailyBriefing.objects.filter(user=self.request.user).order_by('-report_date', '-created_at')
