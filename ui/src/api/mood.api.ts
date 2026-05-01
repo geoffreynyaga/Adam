@@ -58,7 +58,8 @@ export interface CreateMoodPayload {
 }
 
 export interface MoodAggregates {
-  daily: Array<{ date: string; avg_score: number | null; avg_energy: number | null; count: number }>;
+  daily_mood: Array<{ date: string; avg_score: number | null; count: number }>;
+  daily_energy: Array<{ date: string; avg_energy: number | null; count: number }>;
   by_source: Array<{ source: string; avg_score: number | null; count: number }>;
   top_labels: Array<{ label: string; count: number }>;
 }

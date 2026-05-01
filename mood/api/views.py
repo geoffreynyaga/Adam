@@ -60,7 +60,7 @@ class MoodAggregatesView(APIView):
 
         # Per-day averages
         from django.db.models.functions import TruncDate
-        daily = (
+        daily = list(
             qs.annotate(date=TruncDate('captured_at'))
             .values('date')
             .annotate(avg_score=Avg('score'), avg_energy=Avg('energy'), count=Count('id'))
@@ -91,7 +91,22 @@ class MoodAggregatesView(APIView):
         top_labels = [{'label': l, 'count': c} for l, c in label_counts.most_common(5)]
 
         return Response({
-            'daily': list(daily),
+            'daily_mood': [
+                {
+                    'date': row['date'],
+                    'avg_score': round(row['avg_score'], 2) if row['avg_score'] is not None else None,
+                    'count': row['count'],
+                }
+                for row in daily
+            ],
+            'daily_energy': [
+                {
+                    'date': row['date'],
+                    'avg_energy': round(row['avg_energy'], 2) if row['avg_energy'] is not None else None,
+                    'count': row['count'],
+                }
+                for row in daily
+            ],
             'by_source': by_source,
             'top_labels': top_labels,
         })
