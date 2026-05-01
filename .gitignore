@@ -11,6 +11,7 @@ raw.txt
 .claude/
 settings.local.json
 .obsidian/
+.fallow/
 
 celerybeat-schedule*
 
