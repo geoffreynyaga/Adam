@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/Button';
 import { DUMMY_FOCUS_SESSION } from '@/data/dummy';
 import { SessionReportCard } from '@/components/focus/SessionReportCard';
+import { parseSessionText } from '@/api/focus.api';
 import { useCreateMood } from '@/lib/mood';
 import { useState } from 'react';
 
@@ -26,6 +27,10 @@ function PostSessionMoodPrompt({
   const [energy, setEnergy] = useState<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [note, setNote] = useState('');
+  const [sentenceMode, setSentenceMode] = useState(false);
+  const [sentence, setSentence] = useState('');
+  const [parsePending, setParsePending] = useState(false);
+  const [parseResult, setParseResult] = useState<string | null>(null);
   const createMood = useCreateMood();
 
   function handleSave() {
@@ -41,6 +46,22 @@ function PostSessionMoodPrompt({
       },
       { onSuccess: onSkip },
     );
+  }
+
+  async function handleParseSentence() {
+    if (!sessionId || !sentence.trim()) return;
+    setParsePending(true);
+    setParseResult(null);
+    try {
+      const res = await parseSessionText(sessionId, sentence, 0);
+      const count = res.actions.length;
+      setParseResult(count === 0 ? 'Nothing to parse' : `Saved ${count} event${count !== 1 ? 's' : ''}`);
+      setSentence('');
+    } catch {
+      setParseResult('Parse failed');
+    } finally {
+      setParsePending(false);
+    }
   }
 
   const canSave = score !== null || energy !== null;
@@ -90,7 +111,38 @@ function PostSessionMoodPrompt({
         </div>
       </div>
 
-      {!expanded && (
+      {!sentenceMode ? (
+        <button
+          onClick={() => setSentenceMode(true)}
+          className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+        >
+          Or describe in a sentence
+        </button>
+      ) : (
+        <div className="space-y-1.5">
+          <textarea
+            value={sentence}
+            onChange={e => setSentence(e.target.value)}
+            placeholder="e.g. got distracted by Slack and felt anxious about the deploy"
+            rows={2}
+            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none focus:border-stone-400 resize-none"
+            autoFocus
+          />
+          {parseResult && (
+            <p className="text-[11px] text-stone-400">{parseResult}</p>
+          )}
+          <Button
+            size="sm"
+            className="w-full"
+            onClick={handleParseSentence}
+            disabled={!sentence.trim() || parsePending}
+          >
+            {parsePending ? 'Parsing...' : 'Parse with Sonnet'}
+          </Button>
+        </div>
+      )}
+
+      {!expanded && !sentenceMode && (
         <button
           onClick={() => setExpanded(true)}
           className="text-xs text-stone-400 hover:text-stone-600 transition-colors"

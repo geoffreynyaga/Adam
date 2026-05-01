@@ -397,5 +397,65 @@ CREATE_MOOD_TOOL = {
     },
 }
 
+CREATE_DISTRACTION_TOOL = {
+    "name": "create_distraction",
+    "description": (
+        "Log a single distraction event within a focus session. "
+        "Emit one call per distraction event. "
+        "at_seconds is the offset in seconds from session start."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "type": {
+                "type": "string",
+                "enum": [
+                    "mattermost",
+                    "phone",
+                    "email",
+                    "social_media",
+                    "person",
+                    "hunger",
+                    "fatigue",
+                    "anxiety",
+                    "hyperfocus_drift",
+                    "environment",
+                    "other",
+                ],
+                "description": "Category of distraction. Use hyperfocus_drift when the user got pulled into a different intense task.",
+            },
+            "at_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Seconds from session start when the distraction occurred. Compute from session_started_at if a clock time is given; otherwise use elapsed_seconds from context.",
+            },
+            "note": {
+                "type": "string",
+                "description": "Short verbatim phrase from the user's text describing the distraction. Max 100 chars.",
+            },
+        },
+        "required": ["type", "at_seconds"],
+    },
+}
+
+UPDATE_SESSION_NOTES_TOOL = {
+    "name": "update_session_notes",
+    "description": (
+        "Append text to a focus session's notes field. "
+        "Use for observations, ideas, tasks remembered, or anything that is not a distraction event or emotional signal."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "append": {
+                "type": "string",
+                "description": "The text to append to the session notes. Preserve the user's wording. Do not rewrite into a task title.",
+            },
+        },
+        "required": ["append"],
+    },
+}
+
 ALL_TOOLS = [CREATE_TASK_TOOL]
 FINANCE_CAPTURE_TOOLS = [CREATE_TRANSACTION_TOOL, CREATE_MOOD_TOOL]
+FOCUS_REVIEW_TOOLS = [CREATE_DISTRACTION_TOOL, CREATE_MOOD_TOOL, UPDATE_SESSION_NOTES_TOOL]

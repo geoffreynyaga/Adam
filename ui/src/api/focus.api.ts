@@ -66,3 +66,19 @@ export function patchSessionNotes(
 ): Promise<{ notes: string }> {
   return patch(`/api/focus/sessions/${sessionId}/notes/`, { notes });
 }
+
+export interface ParseAction {
+  type: 'distraction' | 'mood' | 'notes';
+  id?: number;
+  kind?: string;
+  labels?: string[];
+  appended?: string;
+}
+
+export function parseSessionText(
+  sessionId: number,
+  text: string,
+  elapsed_seconds: number,
+): Promise<{ actions: ParseAction[] }> {
+  return post(`/api/focus/sessions/${sessionId}/parse-text/`, { text, elapsed_seconds });
+}

@@ -5,6 +5,7 @@ import {
   createSession,
   endSession,
   fetchRemaining,
+  parseSessionText,
   patchSessionNotes,
 } from '@/api/focus.api';
 import { useEffect, useRef, useState } from 'react';
@@ -41,6 +42,8 @@ export function TimerActive() {
   // Notes
   const [notesOpen, setNotesOpen] = useState(false);
   const [notes, setNotes] = useState('');
+  const [parsePending, setParsePending] = useState(false);
+  const [parseResult, setParseResult] = useState<string | null>(null);
 
   // Mid-session mood sheet
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
@@ -202,6 +205,22 @@ export function TimerActive() {
     }
   }
 
+  async function handleParseNotes() {
+    if (sessionIdRef.current === null || !notes.trim()) return;
+    setParsePending(true);
+    setParseResult(null);
+    try {
+      const res = await parseSessionText(sessionIdRef.current, notes, computeAtSeconds());
+      const count = res.actions.length;
+      setParseResult(count === 0 ? 'Nothing to parse' : `Parsed ${count} event${count !== 1 ? 's' : ''}`);
+      setNotes('');
+    } catch {
+      setParseResult('Parse failed');
+    } finally {
+      setParsePending(false);
+    }
+  }
+
   const totalDistractions = Object.values(distractionCounts).reduce((s, c) => s + c, 0);
   const priorMinutes = Math.floor(priorElapsedSeconds / 60);
   const budgetMinutes = Math.round(plannedSeconds / 60);
@@ -257,15 +276,34 @@ export function TimerActive() {
               + Add a note
             </button>
           ) : (
-            <textarea
-              value={notes}
-              onChange={e => setNotes(e.target.value)}
-              onBlur={handleNotesBlur}
-              placeholder="Anything worth remembering about this block?"
-              rows={1}
-              style={{ maxHeight: '4.5rem', resize: 'none', overflow: 'auto', fieldSizing: 'content' } as React.CSSProperties}
-              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none focus:border-stone-400"
-            />
+            <div className="space-y-1.5">
+              <div className="relative">
+                <textarea
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  onBlur={handleNotesBlur}
+                  placeholder="Anything worth remembering about this block?"
+                  rows={1}
+                  style={{ maxHeight: '4.5rem', resize: 'none', overflow: 'auto', fieldSizing: 'content' } as React.CSSProperties}
+                  className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-9 text-xs text-stone-700 outline-none focus:border-stone-400"
+                />
+                {notes.trim() && (
+                  <button
+                    onClick={handleParseNotes}
+                    disabled={parsePending}
+                    title="Parse with Sonnet"
+                    className="absolute right-2 top-2 text-stone-400 hover:text-stone-700 disabled:opacity-40 transition-colors"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M15 4V2" /><path d="M15 16v-2" /><path d="M8 9h2" /><path d="M20 9h2" /><path d="M17.8 11.8 19 13" /><path d="M15 9h0" /><path d="M17.8 6.2 19 5" /><path d="M3 21l9-9" /><path d="M12.2 6.2 11 5" />
+                    </svg>
+                  </button>
+                )}
+              </div>
+              {parseResult && (
+                <p className="text-[11px] text-stone-400">{parseResult}</p>
+              )}
+            </div>
           )}
         </div>
       )}

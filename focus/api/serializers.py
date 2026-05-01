@@ -70,3 +70,9 @@ class RemainingMinutesSerializer(serializers.Serializer):
 class FocusSessionPatchNotesSerializer(serializers.Serializer):
     """Payload for PATCH /sessions/<id>/notes/ - update notes mid-session without ending it."""
     notes = serializers.CharField(allow_blank=True)
+
+
+class ParseSessionTextSerializer(serializers.Serializer):
+    """Payload for POST /sessions/<id>/parse-text/ - route free-text through Sonnet."""
+    text = serializers.CharField(min_length=1)
+    elapsed_seconds = serializers.IntegerField(min_value=0, required=False, default=0)
