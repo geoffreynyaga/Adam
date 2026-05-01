@@ -3,6 +3,9 @@ import logging
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
+from mood.models import Mood
+from mood.tasks import enrich_mood
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,3 +45,24 @@ def set_context_from_source(sender, instance, update_fields, **kwargs):
         instance.context = context
         instance.save(update_fields=['context'])
         logger.debug('mood.signals: set context=%s on mood pk=%d from source', context.slug, instance.pk)
+
+
+@receiver(post_save, sender=Mood)
+def enqueue_mood_enrichment(sender, instance, created, update_fields, **kwargs):
+    """
+    Queue the deterministic mood enricher for newly-created moods.
+
+    WHY only on create / full saves:
+    The enricher updates the same row with save(update_fields=[...]), and the
+    context backfill signal above also performs a targeted update. Skipping
+    update_fields-triggered saves prevents infinite self-enqueue loops while
+    still covering the main creation paths (API, admin, tool calls).
+    """
+    if update_fields:
+        return
+
+    if not created:
+        return
+
+    enrich_mood.delay(instance.pk)
+    logger.debug('mood.signals: queued enrich_mood for pk=%d', instance.pk)
