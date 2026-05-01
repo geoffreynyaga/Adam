@@ -311,6 +311,24 @@ def dispatch_daily_analyses():
         logger.info('finance: dispatched %d daily analyses for user=%d', len(contexts), user.pk)
 
 
+@shared_task(name='finance.redispatch_daily_for_date')
+def redispatch_daily_for_date(user_id: int, date_iso: str):
+    """Re-run the daily analysis for a past date after a backfilled transaction was saved.
+
+    Called via apply_async(countdown=600) so that multiple backfilled saves within
+    a 10-minute window collapse into a single Claude call.
+    """
+    user = User.objects.get(pk=user_id)
+    affected_date = date.fromisoformat(date_iso)
+    contexts = contexts_with_activity_on(user, affected_date)
+    for ctx in contexts:
+        run_daily_analysis.delay(user.pk, ctx.pk, affected_date.isoformat())
+    logger.info(
+        'finance: re-dispatched %d daily analyses for user=%d date=%s',
+        len(contexts), user_id, date_iso,
+    )
+
+
 # ─── Weekly ─────────────────────────────────────────────────────────────────
 
 @shared_task(
