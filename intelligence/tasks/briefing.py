@@ -27,6 +27,76 @@ def _load_file(path: Path) -> str:
     return ''
 
 
+def _build_mood_context(user, today) -> dict:
+    """Load today's mood, focus, and distraction data for the briefing."""
+    from mood.models import Mood
+    from focus.models import FocusSession
+
+    moods = list(
+        Mood.objects.filter(user=user, captured_at__date=today)
+        .values('score', 'energy', 'labels', 'role', 'source_kind')
+        .order_by('captured_at')
+    )
+
+    sessions = list(
+        FocusSession.objects
+        .filter(user=user, started_at__date=today)
+        .select_related('task', 'meeting')
+        .prefetch_related('distractions')
+        .order_by('started_at')
+    )
+
+    focus_sessions = []
+    distraction_timeline = []
+    meetings_attended = []
+    time_estimation_accuracy = []
+
+    for s in sessions:
+        label = (
+            s.task.title if s.task_id
+            else (s.meeting.title if s.meeting_id else 'free session')
+        )
+        focus_sessions.append({
+            'label': label,
+            'kind': s.kind,
+            'planned_minutes': s.planned_minutes,
+            'actual_minutes': round(s.elapsed_seconds / 60, 1),
+            'status': s.status,
+        })
+
+        distractions = [{'type': d.type, 'at_seconds': d.at_seconds} for d in s.distractions.all()]
+        if distractions:
+            distraction_timeline.append({'session': label, 'distractions': distractions})
+
+        if s.kind == FocusSession.Kind.MEETING:
+            entry = {'title': label, 'actual_minutes': round(s.elapsed_seconds / 60, 1)}
+            post_mood = Mood.objects.filter(focus_session=s, role='post').first()
+            if post_mood:
+                entry['post_mood'] = {
+                    'score': post_mood.score,
+                    'energy': post_mood.energy,
+                    'labels': post_mood.labels,
+                }
+            meetings_attended.append(entry)
+
+        if (
+            s.kind == FocusSession.Kind.TASK
+            and s.status in (FocusSession.Status.COMPLETED, FocusSession.Status.ENDED_EARLY)
+            and s.task_id
+            and getattr(s.task, 'estimated_minutes', None)
+        ):
+            ratio = (s.elapsed_seconds / 60) / s.task.estimated_minutes
+            time_estimation_accuracy.append({'task': label, 'ratio': round(ratio, 2)})
+
+    return {
+        'moods': moods,
+        'focus_sessions': focus_sessions,
+        'distraction_timeline': distraction_timeline,
+        'meetings_attended': meetings_attended,
+        'time_estimation_accuracy': time_estimation_accuracy,
+    }
+
+
 def _build_context_snapshot(user) -> dict:
     """Collect all context data for one user. Returns a plain dict."""
     from tasks.models import Task
@@ -104,6 +174,8 @@ def _build_context_snapshot(user) -> dict:
         starts_at__gte=now - timedelta(days=30),
     ).count()
 
+    mood_context = _build_mood_context(user, today)
+
     return {
         'today': today.isoformat(),
         'active_tasks': active_tasks,
@@ -114,6 +186,7 @@ def _build_context_snapshot(user) -> dict:
         'job_contexts': job_contexts,
         'overdue_count': overdue_count,
         'documented_meetings_30d': documented_meetings_count,
+        **mood_context,
     }
 
 
@@ -245,6 +318,18 @@ def generate_daily_briefing(self):
                 c['name'] for c in snapshot['job_contexts']
             )
 
+        import json as _json
+        if snapshot.get('moods'):
+            user_message += '\n\nMoods today:\n' + _json.dumps(snapshot['moods'], default=str)
+        if snapshot.get('focus_sessions'):
+            user_message += '\n\nFocus sessions today:\n' + _json.dumps(snapshot['focus_sessions'], default=str)
+        if snapshot.get('distraction_timeline'):
+            user_message += '\n\nDistraction timeline:\n' + _json.dumps(snapshot['distraction_timeline'], default=str)
+        if snapshot.get('meetings_attended'):
+            user_message += '\n\nMeetings attended:\n' + _json.dumps(snapshot['meetings_attended'], default=str)
+        if snapshot.get('time_estimation_accuracy'):
+            user_message += '\n\nTime estimation accuracy:\n' + _json.dumps(snapshot['time_estimation_accuracy'], default=str)
+
         try:
             client = anthropic.Anthropic(api_key=str(config('ANTHROPIC_API_KEY')))
             response = client.messages.create(
@@ -259,19 +344,25 @@ def generate_daily_briefing(self):
             raise self.retry(exc=exc, countdown=300)
 
         status = 'normal'
+        mood_summary = ''
         lines = full_text.strip().splitlines()
-        if lines and lines[0].upper().startswith('STATUS:'):
-            raw = lines[0].split(':', 1)[1].strip().lower()
+        remaining = lines[:]
+
+        if remaining and remaining[0].upper().startswith('STATUS:'):
+            raw = remaining.pop(0).split(':', 1)[1].strip().lower()
             if raw in ('normal', 'heavy', 'critical'):
                 status = raw
-            summary = '\n'.join(lines[1:]).strip()
-        else:
-            summary = full_text.strip()
+
+        if remaining and remaining[0].upper().startswith('MOOD_SUMMARY:'):
+            mood_summary = remaining.pop(0).split(':', 1)[1].strip()
+
+        summary = '\n'.join(remaining).strip()
 
         DailyBriefing.objects.create(
             user=user,
             report_date=today,
             summary=summary,
+            mood_summary=mood_summary,
             status=status,
             full_response=full_text,
             data_snapshot=snapshot,
