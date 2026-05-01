@@ -25,6 +25,7 @@ export interface Meeting {
     full_name: string;
     handle: string | null;
     email: string;
+    aliases: string;
     matched_email: string;
     is_fuzzy: boolean;
   }[];
@@ -204,4 +205,10 @@ export async function saveContact(payload: ContactSavePayload): Promise<SavedCon
 
 export async function updateContactEmail(contactId: string, email: string): Promise<SavedContact> {
   return patch(`/api/people/contacts/${contactId}/`, { email });
+}
+
+export async function addContactAlias(contactId: string, currentAliases: string, newName: string): Promise<SavedContact> {
+  const trimmed = currentAliases.trim();
+  const aliases = trimmed ? `${trimmed}, ${newName}` : newName;
+  return patch(`/api/people/contacts/${contactId}/`, { aliases });
 }

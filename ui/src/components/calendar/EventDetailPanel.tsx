@@ -3,6 +3,7 @@ import {
   MeetingSuggestion,
   SavedContact,
   acceptMeeting,
+  addContactAlias,
   addMeetingNotes,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
@@ -135,6 +136,8 @@ function AttendeeChip({
   const [acting, setActing] = useState(false);
   const [done, setDone] = useState<'saved' | 'updated' | null>(null);
   const [existingName, setExistingName] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const [showEmailInput, setShowEmailInput] = useState(false);
 
   // The address we'd hand to the backend, falling back to the name field for
   // calendar clients that stuff the address there.
@@ -160,6 +163,28 @@ function AttendeeChip({
     setActing(true);
     try {
       await updateContactEmail(contact.id, offerableEmail);
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleSetEmailManually() {
+    if (!contact || acting || !emailInput.trim()) return;
+    setActing(true);
+    try {
+      await updateContactEmail(contact.id, emailInput.trim());
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleConfirmAlias() {
+    if (!contact || acting || !name) return;
+    setActing(true);
+    try {
+      await addContactAlias(contact.id, contact.aliases ?? '', name);
       setDone('updated');
     } finally {
       setActing(false);
@@ -218,21 +243,27 @@ function AttendeeChip({
           </div>
         )}
 
-        {/* Fuzzy match — offer to merge email into the contact */}
+        {/* Fuzzy match — offer to merge email into the contact, or confirm by name */}
         {contact && contact.is_fuzzy && !done && (
           <div className="flex items-center gap-1.5 mt-0.5">
             <p className="text-[10px] text-stone-500">{contact.full_name}</p>
-            {hasEmailToOffer && (
-              <>
-                <span className="text-[10px] text-stone-300">·</span>
-                <button
-                  onClick={handleUpdate}
-                  disabled={acting}
-                  className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
-                >
-                  {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
-                </button>
-              </>
+            <span className="text-[10px] text-stone-300">·</span>
+            {hasEmailToOffer ? (
+              <button
+                onClick={handleUpdate}
+                disabled={acting}
+                className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+              >
+                {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
+              </button>
+            ) : (
+              <button
+                onClick={handleConfirmAlias}
+                disabled={acting}
+                className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+              >
+                {acting ? 'Confirming...' : `Confirm as ${contact.full_name}?`}
+              </button>
             )}
           </div>
         )}

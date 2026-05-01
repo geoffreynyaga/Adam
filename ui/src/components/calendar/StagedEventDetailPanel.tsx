@@ -28,7 +28,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors"
+      className="flex-shrink-0 p-1 transition-colors text-stone-400 hover:text-stone-700"
       aria-label="Close"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -42,7 +42,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors flex items-center gap-1 text-xs"
+      className="flex items-center flex-shrink-0 gap-1 p-1 text-xs transition-colors text-stone-400 hover:text-stone-700"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="15 18 9 12 15 6" />
@@ -114,13 +114,13 @@ function AttendeeEditor({
       </SectionLabel>
 
       {attendees.length === 0 && (
-        <p className="text-xs text-stone-400 mb-2">No attendees synced.</p>
+        <p className="mb-2 text-xs text-stone-400">No attendees synced.</p>
       )}
 
       {attendees.map((a, i) => (
         <div key={i} className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50 last:border-0">
           <div className="min-w-0">
-            {a.name && <p className="text-xs font-medium text-stone-700 truncate">{a.name}</p>}
+            {a.name && <p className="text-xs font-medium truncate text-stone-700">{a.name}</p>}
             {a.email && <p className="text-[10px] text-stone-400 truncate">{a.email}</p>}
             {!a.name && !a.email && <p className="text-xs text-stone-400">Unknown</p>}
           </div>
@@ -232,7 +232,7 @@ function NotesForm({
     : '';
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+    <div className="flex-1 px-4 py-3 space-y-4 overflow-y-auto text-sm">
       <p className="text-xs text-stone-500">
         Paste the Gemini summary, choose where it belongs, then save it to your notes vault.
       </p>
@@ -245,7 +245,7 @@ function NotesForm({
           placeholder="Paste the Gemini meeting summary here..."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="w-full text-xs border border-stone-200 rounded px-3 py-2 focus:outline-none focus:border-stone-400 resize-none"
+          className="w-full px-3 py-2 text-xs border rounded resize-none border-stone-200 focus:outline-none focus:border-stone-400"
         />
       </div>
 
@@ -286,7 +286,7 @@ function NotesForm({
         <SectionLabel>Project</SectionLabel>
         <button
           onClick={() => setProjectDropdownOpen((v) => !v)}
-          className="w-full flex items-center justify-between text-xs border border-stone-200 rounded px-3 py-2 hover:border-stone-300 transition-colors"
+          className="flex items-center justify-between w-full px-3 py-2 text-xs transition-colors border rounded border-stone-200 hover:border-stone-300"
         >
           <span className={selectedProject ? 'text-stone-700' : 'text-stone-400'}>
             {selectedProject ? selectedProject.title : 'None'}
@@ -306,9 +306,9 @@ function NotesForm({
         </button>
 
         {projectDropdownOpen && (
-          <div className="border border-t-0 border-stone-200 rounded-b overflow-hidden">
+          <div className="overflow-hidden border border-t-0 rounded-b border-stone-200">
             <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-stone-100">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-stone-400 flex-shrink-0">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-shrink-0 text-stone-400">
                 <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <input
@@ -351,7 +351,7 @@ function NotesForm({
       {/* 1-on-1 toggle */}
       <button
         onClick={() => setIsOneOnOne((v) => !v)}
-        className="w-full flex items-center justify-between py-2 border-t border-stone-100"
+        className="flex items-center justify-between w-full py-2 border-t border-stone-100"
       >
         <div className="text-left">
           <p className="text-xs font-medium text-stone-700">1-on-1</p>
@@ -378,7 +378,7 @@ function NotesForm({
 
       <button
         onClick={onBack}
-        className="w-full text-xs text-stone-400 hover:text-stone-600 transition-colors py-1"
+        className="w-full py-1 text-xs transition-colors text-stone-400 hover:text-stone-600"
       >
         Cancel
       </button>
@@ -427,7 +427,7 @@ function PostMeetingMoodPrompt({ meetingId, onDone }: PostMeetingMoodPromptProps
   const pills = [0, 1, 2, 3, 4, 5];
 
   return (
-    <div className="border-t border-stone-100 px-4 py-4 bg-stone-50">
+    <div className="px-4 py-4 border-t border-stone-100 bg-stone-50">
       <div className="flex items-start justify-between mb-3">
         <p className="text-xs font-semibold text-stone-800">How did that meeting feel?</p>
         <button
@@ -536,19 +536,19 @@ export function StagedEventDetailPanel({
       <div className="fixed inset-0 z-40" onPointerDown={onClose} />
 
       {/* Panel */}
-      <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-stone-200 shadow-xl flex flex-col z-50">
+      <div className="fixed inset-y-0 right-0 z-50 flex flex-col bg-white border-l shadow-xl w-80 border-stone-200">
 
         {/* Header */}
         <div className="flex items-start justify-between px-4 py-4 border-b border-stone-100">
-          <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
+          <div className="flex items-start flex-1 min-w-0 gap-2 pr-2">
             {mode === 'notes' ? (
               <BackButton onClick={() => setMode('detail')} />
             ) : (
-              <div className="flex items-start gap-2 min-w-0">
+              <div className="flex items-start min-w-0 gap-2">
                 {/* Dashed staging indicator */}
                 <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0 border-2 border-dashed border-stone-400" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-stone-900 leading-snug">{event.title}</p>
+                  <p className="text-sm font-semibold leading-snug text-stone-900">{event.title}</p>
                   <p className="text-xs text-stone-400 mt-0.5">
                     {startFmt}{endFmt && ` – ${endFmt}`}
                     {durationLabel && (
@@ -567,7 +567,7 @@ export function StagedEventDetailPanel({
 
             {mode === 'notes' && (
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-stone-900 leading-snug">Add notes</p>
+                <p className="text-sm font-semibold leading-snug text-stone-900">Add notes</p>
                 <p className="text-xs text-stone-400 mt-0.5 truncate">{event.title}</p>
               </div>
             )}
@@ -577,16 +577,16 @@ export function StagedEventDetailPanel({
 
         {/* Body */}
         {mode === 'detail' && (
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+          <div className="flex-1 px-4 py-3 space-y-4 overflow-y-auto text-sm">
 
             {savedAsConfirmed && (
-              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+              <div className="px-3 py-2 text-xs border rounded-md text-emerald-700 bg-emerald-50 border-emerald-200">
                 Notes saved. This event is now confirmed.
               </div>
             )}
 
             {event.is_cancelled && (
-              <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+              <div className="px-3 py-2 text-xs border rounded-md text-amber-700 bg-amber-50 border-amber-200">
                 This event was cancelled.
               </div>
             )}
@@ -608,14 +608,14 @@ export function StagedEventDetailPanel({
             {event.location && (
               <div>
                 <SectionLabel>Location</SectionLabel>
-                <p className="text-stone-700 text-xs">{event.location}</p>
+                <p className="text-xs text-stone-700">{event.location}</p>
               </div>
             )}
 
             {event.organizer_email && (
               <div>
                 <SectionLabel>Organizer</SectionLabel>
-                <p className="text-stone-700 text-xs">{event.organizer_email}</p>
+                <p className="text-xs text-stone-700">{event.organizer_email}</p>
               </div>
             )}
 
@@ -625,27 +625,25 @@ export function StagedEventDetailPanel({
               onAttendeesChange={setAttendees}
             />
 
-            <div className="pt-2 border-t border-stone-100 space-y-2">
+            <div className="pt-2 space-y-2 border-t border-stone-100">
               {acceptMutation.isError && (
                 <p className="text-[10px] text-red-500">
                   {(acceptMutation.error as Error).message}
                 </p>
               )}
-              <div className="flex gap-2">
-                <button
-                  onClick={() => acceptMutation.mutate()}
-                  disabled={acceptMutation.isPending}
-                  className="flex-1 rounded-lg border border-stone-300 text-stone-600 hover:bg-stone-50 text-xs font-semibold px-3 py-2.5 transition-colors disabled:opacity-50"
-                >
-                  {acceptMutation.isPending ? 'Accepting...' : 'Accept'}
-                </button>
-                <button
-                  onClick={() => setMode('notes')}
-                  className="flex-1 rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2.5 transition-colors"
-                >
-                  Add notes and accept
-                </button>
-              </div>
+              <button
+                onClick={() => acceptMutation.mutate()}
+                disabled={acceptMutation.isPending}
+                className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2.5 transition-colors disabled:opacity-50"
+              >
+                {acceptMutation.isPending ? 'Accepting...' : 'Accept'}
+              </button>
+              <button
+                onClick={() => setMode('notes')}
+                className="w-full text-center text-xs text-stone-400 hover:text-stone-600 transition-colors py-0.5"
+              >
+                Add notes first
+              </button>
             </div>
 
             {showMoodPrompt && acceptResult && (

@@ -196,6 +196,7 @@ class MeetingDetailSerializer(MeetingListSerializer):
                 'full_name': m.contact.full_name,
                 'handle': m.contact.handle,
                 'email': m.contact.email,
+                'aliases': m.contact.aliases or '',
                 'matched_email': m.matched_email,
                 'is_fuzzy': m.is_fuzzy,
             }
