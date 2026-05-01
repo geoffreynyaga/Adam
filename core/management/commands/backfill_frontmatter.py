@@ -49,7 +49,7 @@ def _walk(prefix: str):
 def _infer_type(parts: tuple) -> str:
     """
     Infer the note type from its path components (relative to the user notes root).
-    e.g. ('Canonical', 'daily_logs', '2026-04-16.md') -> 'daily_log'
+    e.g. ('job a', 'daily_logs', '2026-04-16.md') -> 'daily_log'
     """
     name_stem = PurePosixPath(parts[-1]).stem if parts else ''
     parts_lower = [p.lower() for p in parts]
