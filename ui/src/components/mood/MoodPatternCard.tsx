@@ -1,22 +1,17 @@
 import {
-  MOOD_FACTOR_OPTIONS,
+  MOOD_LABEL_OPTIONS,
   formatLoggedAt,
   formatMoodTime,
   getAverageMood,
-  getMoodEntries,
   getMoodMeta,
-  subscribeToMoodEntries,
+  useMoods,
 } from '@/lib/mood';
-import { useEffect, useMemo, useState } from 'react';
-
 import { MoodEntry } from '@/types';
 
-const factorLabelMap = Object.fromEntries(
-  MOOD_FACTOR_OPTIONS.map(option => [option.value, option.label])
-);
+const labelMap = Object.fromEntries(MOOD_LABEL_OPTIONS.map(o => [o.value, o.label]));
 
 function MoodBar({ entry }: { entry: MoodEntry }) {
-  const meta = getMoodMeta(entry.score);
+  const meta = entry.score !== null ? getMoodMeta(entry.score) : { color: '#9ca3af' };
 
   return (
     <div className="flex flex-col items-center gap-2">
@@ -24,13 +19,15 @@ function MoodBar({ entry }: { entry: MoodEntry }) {
         <div
           className="w-full rounded-full"
           style={{
-            height: `${Math.max(14, ((entry.score + 1) / 6) * 100)}%`,
+            height: `${entry.score !== null ? Math.max(14, ((entry.score + 1) / 6) * 100) : 14}%`,
             background: `linear-gradient(180deg, ${meta.color}BB, ${meta.color})`,
           }}
         />
       </div>
       <div className="text-center">
-        <p className="text-[10px] font-semibold text-stone-700">{entry.score}</p>
+        <p className="text-[10px] font-semibold text-stone-700">
+          {entry.score !== null ? entry.score : '-'}
+        </p>
         <p className="text-[10px] text-stone-400 whitespace-nowrap">{formatMoodTime(entry)}</p>
       </div>
     </div>
@@ -38,13 +35,19 @@ function MoodBar({ entry }: { entry: MoodEntry }) {
 }
 
 export function MoodPatternCard() {
-  const [entries, setEntries] = useState<MoodEntry[]>(() => getMoodEntries());
+  const { data: entries = [], isLoading } = useMoods();
 
-  useEffect(() => subscribeToMoodEntries(() => setEntries(getMoodEntries())), []);
-
-  const recentEntries = useMemo(() => entries.slice(0, 6).reverse(), [entries]);
-  const averageMood = useMemo(() => getAverageMood(entries.slice(0, 7)), [entries]);
+  const recentEntries = entries.slice(0, 6).reverse();
+  const averageMood = getAverageMood(entries.slice(0, 7));
   const latest = entries[0];
+
+  if (isLoading) {
+    return (
+      <div className="rounded-xl border border-stone-200 bg-white p-5">
+        <p className="text-sm text-stone-400">Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl border border-stone-200 bg-white p-5">
@@ -70,23 +73,25 @@ export function MoodPatternCard() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-medium text-stone-700">Latest reflection</p>
-              <p className="mt-1 text-xs text-stone-400">{formatLoggedAt(latest.loggedAt)}</p>
+              <p className="mt-1 text-xs text-stone-400">{formatLoggedAt(latest.capturedAt)}</p>
             </div>
-            <span className="text-xs font-semibold" style={{ color: getMoodMeta(latest.score).color }}>
-              {getMoodMeta(latest.score).label}
-            </span>
+            {latest.score !== null && (
+              <span className="text-xs font-semibold" style={{ color: getMoodMeta(latest.score).color }}>
+                {getMoodMeta(latest.score).label}
+              </span>
+            )}
           </div>
           <p className="mt-3 text-sm leading-relaxed text-stone-700">
             {latest.note || 'No note added. The score stands on its own.'}
           </p>
-          {latest.factors.length > 0 && (
+          {latest.labels.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {latest.factors.map(factor => (
+              {latest.labels.map(label => (
                 <span
-                  key={factor}
+                  key={label}
                   className="rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-500"
                 >
-                  {factorLabelMap[factor]}
+                  {labelMap[label] ?? label}
                 </span>
               ))}
             </div>

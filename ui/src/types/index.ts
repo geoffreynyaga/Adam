@@ -5,17 +5,16 @@ export type TaskStatus = 'active' | 'completed' | 'snoozed' | 'stale';
 export type VillainLevel = 'normal' | 'boss';
 export type MoodScore = 0 | 1 | 2 | 3 | 4 | 5;
 export type MoodCaptureMode = 'now' | 'range';
-export type MoodFactor =
-  | 'burnout'
-  | 'imbalance'
-  | 'crash_out'
-  | 'lack_of_sleep'
-  | 'anxious'
-  | 'restless'
-  | 'overstimulated'
-  | 'lonely'
-  | 'clear'
-  | 'grounded';
+export type MoodLabel =
+  | 'angry' | 'sad' | 'anxious' | 'guilty' | 'ashamed'
+  | 'rejected' | 'criticized' | 'dismissed'
+  | 'celebratory' | 'happy' | 'appreciated'
+  | 'burnout' | 'restless' | 'lonely' | 'overstimulated'
+  | 'hyperfocused' | 'procrastinating'
+  | 'tired' | 'hungry'
+  | 'clear' | 'grounded';
+// Kept for backwards compat with any remaining references; prefer MoodLabel
+export type MoodFactor = MoodLabel;
 export type DistractionType = 'youtube' | 'phone_call' | 'social_media' | 'procrastination' | 'other';
 export type FocusStep = 'select' | 'active' | 'complete';
 export type ChatRole = 'user' | 'ai';
@@ -137,15 +136,21 @@ export interface FocusSession {
 // ─── Mood ─────────────────────────────────────────────────────────────────────
 
 export interface MoodEntry {
-  id: string;
-  score: MoodScore;
+  id: number;
+  score: MoodScore | null;
+  energy: number | null;
+  labels: MoodLabel[];
   note?: string;
-  factors: MoodFactor[];
-  loggedAt: string;
+  capturedAt: string;
   mode: MoodCaptureMode;
-  periodLabel: string;
-  startHour?: string;
-  endHour?: string;
+  rangeStart?: string;
+  rangeEnd?: string;
+  role: string;
+  sourceKind: string;
+  focusSession?: number | null;
+  transaction?: number | null;
+  meeting?: number | null;
+  task?: number | null;
 }
 
 // ─── Gamification ─────────────────────────────────────────────────────────────
