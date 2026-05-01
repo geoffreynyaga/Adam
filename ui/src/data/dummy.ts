@@ -111,7 +111,7 @@ export const DUMMY_FOCUS_SESSION: FocusSession = {
   actualMinutes: 25,
   distractions: [
     { type: 'social_media', count: 1 },
-    { type: 'phone_call', count: 1 },
+    { type: 'phone', count: 1 },
   ],
   xpEarned: 20,
   damageDealt: 60,
