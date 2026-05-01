@@ -34,6 +34,8 @@ urlpatterns = [
     path('api/integrations/', include('integrations.api.urls')),
     path('api/intelligence/', include('intelligence.api.urls')),
     path('api/finance/', include('finance.api.urls')),
+    path('api/mood/', include('mood.api.urls')),
+    path('api/focus/', include('focus.api.urls')),
 
     # Schema
     path('api/schema/yaml/', SpectacularAPIView.as_view(), name='schema'),

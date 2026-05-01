@@ -63,6 +63,8 @@ OUR_APPS = [
     'calendar_app',
     'integrations',
     'finance',
+    'mood',
+    'focus',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
