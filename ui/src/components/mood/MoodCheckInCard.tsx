@@ -12,10 +12,10 @@ import {
 } from '@/lib/mood';
 import { MoodLabel, MoodScore } from '@/types';
 import { useEffect, useRef, useState } from 'react';
-import { resolveStaticAssetUrl } from '@/utils';
 
 import { Button } from '@/components/ui/Button';
 import { Player } from '@lottiefiles/react-lottie-player';
+import { resolveStaticAssetUrl } from '@/utils';
 
 const LOTTIE_URL = resolveStaticAssetUrl('/static/ui/lottie/feeling.json');
 const REPLAY_PAUSE_MS = 5000;
@@ -74,8 +74,26 @@ function EnergyButton({ value, selected, onSelect }: { value: number; selected: 
 
 type CardState = 'idle' | 'form' | 'done';
 
-export function MoodCheckInCard() {
-  const [cardState, setCardState] = useState<CardState>('idle');
+interface MoodCheckInCardProps {
+  // When set, the mood is attached to the given focus session.
+  // role and sourceKind override the defaults ('standalone' / 'manual_ui').
+  focusSessionId?: number;
+  role?: string;
+  sourceKind?: string;
+  // Called after a successful save. Use to close a modal that wraps this card.
+  onSaved?: () => void;
+  // Start the card directly in form state (e.g. when embedded in a sheet).
+  initialState?: CardState;
+}
+
+export function MoodCheckInCard({
+  focusSessionId,
+  role,
+  sourceKind,
+  onSaved,
+  initialState = 'idle',
+}: MoodCheckInCardProps = {}) {
+  const [cardState, setCardState] = useState<CardState>(initialState);
   const [animPlaying, setAnimPlaying] = useState(false);
 
   const { data: entries = [] } = useMoods();
@@ -124,8 +142,9 @@ export function MoodCheckInCard() {
         mode: mode === 'now' ? 'point' : 'range',
         range_start: mode === 'range' ? hourToIso(startHour, now) : null,
         range_end:   mode === 'range' ? hourToIso(endHour, now)   : null,
-        role: 'standalone',
-        source_kind: 'manual_ui',
+        role: role ?? 'standalone',
+        source_kind: sourceKind ?? 'manual_ui',
+        focus_session: focusSessionId ?? null,
         captured_at: now.toISOString(),
       },
       {
@@ -133,8 +152,12 @@ export function MoodCheckInCard() {
           setNote('');
           setLabels([]);
           setMode('now');
-          setCardState('done');
-          startReplayLoop();
+          if (onSaved) {
+            onSaved();
+          } else {
+            setCardState('done');
+            startReplayLoop();
+          }
         },
       }
     );

@@ -39,7 +39,7 @@ MOOD_LABELS = [
 MOOD_LABEL_CHOICES = [(label, label) for label in MOOD_LABELS]
 
 DISTRACTION_TYPES = [
-    'slack',
+    'mattermost',
     'phone',
     'email',
     'social_media',

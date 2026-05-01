@@ -44,7 +44,7 @@ class Migration(migrations.Migration):
             name='Distraction',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('type', models.CharField(choices=[('slack', 'slack'), ('phone', 'phone'), ('email', 'email'), ('social_media', 'social_media'), ('person', 'person'), ('hunger', 'hunger'), ('fatigue', 'fatigue'), ('anxiety', 'anxiety'), ('hyperfocus_drift', 'hyperfocus_drift'), ('environment', 'environment'), ('other', 'other')], max_length=30)),
+                ('type', models.CharField(choices=[('mattermost', 'mattermost'), ('phone', 'phone'), ('email', 'email'), ('social_media', 'social_media'), ('person', 'person'), ('hunger', 'hunger'), ('fatigue', 'fatigue'), ('anxiety', 'anxiety'), ('hyperfocus_drift', 'hyperfocus_drift'), ('environment', 'environment'), ('other', 'other')], max_length=30)),
                 ('at_seconds', models.PositiveIntegerField(help_text='Offset in seconds from session.started_at. Used for timing pattern analysis.')),
                 ('note', models.TextField(blank=True)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),

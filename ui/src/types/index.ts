@@ -15,7 +15,9 @@ export type MoodLabel =
   | 'clear' | 'grounded';
 // Kept for backwards compat with any remaining references; prefer MoodLabel
 export type MoodFactor = MoodLabel;
-export type DistractionType = 'youtube' | 'phone_call' | 'social_media' | 'procrastination' | 'other';
+export type DistractionType =
+  | 'mattermost' | 'phone' | 'email' | 'social_media' | 'person'
+  | 'hunger' | 'fatigue' | 'anxiety' | 'hyperfocus_drift' | 'environment' | 'other';
 export type FocusStep = 'select' | 'active' | 'complete';
 export type ChatRole = 'user' | 'ai';
 export type NoteTab = string;

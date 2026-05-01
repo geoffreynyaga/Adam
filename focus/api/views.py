@@ -13,6 +13,7 @@ from tasks.models import Task
 from .serializers import (
     DistractionSerializer,
     FocusSessionEndSerializer,
+    FocusSessionPatchNotesSerializer,
     FocusSessionSerializer,
     RemainingMinutesSerializer,
 )
@@ -111,3 +112,20 @@ class RemainingMinutesView(APIView):
             'prior_elapsed_seconds': prior_seconds,
             'prior_session_count': prior_count,
         })
+
+
+class FocusSessionPatchNotesView(APIView):
+    """Update notes on a session without ending it. Called on textarea blur mid-session."""
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request: Request, pk: int) -> Response:
+        try:
+            session = FocusSession.objects.get(pk=pk, user=request.user)
+        except FocusSession.DoesNotExist:
+            return Response({'detail': 'Not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = FocusSessionPatchNotesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        session.notes = serializer.validated_data['notes']
+        session.save(update_fields=['notes'])
+        return Response({'notes': session.notes})

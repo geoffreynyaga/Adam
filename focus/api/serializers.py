@@ -33,6 +33,7 @@ class FocusSessionSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at', 'distractions']
+        extra_kwargs = {'started_at': {'required': False}}
 
     def validate(self, data):
         kind = data.get('kind', FocusSession.Kind.TASK)
@@ -43,7 +44,10 @@ class FocusSessionSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
+        from django.utils import timezone
         validated_data['user'] = self.context['request'].user
+        if 'started_at' not in validated_data:
+            validated_data['started_at'] = timezone.now()
         return super().create(validated_data)
 
 
@@ -61,3 +65,8 @@ class RemainingMinutesSerializer(serializers.Serializer):
     remaining_minutes = serializers.IntegerField()
     prior_elapsed_seconds = serializers.IntegerField()
     prior_session_count = serializers.IntegerField()
+
+
+class FocusSessionPatchNotesSerializer(serializers.Serializer):
+    """Payload for PATCH /sessions/<id>/notes/ - update notes mid-session without ending it."""
+    notes = serializers.CharField(allow_blank=True)
