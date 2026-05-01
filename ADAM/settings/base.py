@@ -117,6 +117,8 @@ DATABASES = {
         'PORT': config('DATABASE_PORT', default='5432'),
         'TEST': {
             'NAME': config('TEST_DATABASE_NAME'),
+            'USER': config('TEST_DATABASE_USER', default=''),
+            'PASSWORD': config('TEST_DATABASE_PASSWORD', default=''),
         },
     }
 }
@@ -279,5 +281,9 @@ CELERY_BEAT_SCHEDULE = {
     'finance-rollover-cycle': {
         'task': 'finance.rollover_cycle',
         'schedule': crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
+    },
+    'complete-meeting-sessions': {
+        'task': 'focus.complete_meeting_sessions',
+        'schedule': crontab(minute='*/5'),  # every 5 minutes
     },
 }

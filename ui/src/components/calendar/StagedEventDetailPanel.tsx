@@ -1,15 +1,18 @@
 import {
+  AcceptMeetingResponse,
   SaveNotesPayload,
   StagedCalendarEvent,
+  acceptStagedEvent,
   patchStagedEventAttendees,
   saveStagedEventNotes,
 } from '@/api/calendar.api';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { createMood } from '@/api/mood.api';
 import { format } from 'date-fns';
 import { getJobContexts } from '@/api/contexts.api';
 import { getProjects } from '@/api/tasks.api';
-import { useState } from 'react';
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -171,7 +174,7 @@ function NotesForm({
   defaultContextSlug,
 }: {
   event: StagedCalendarEvent;
-  onSaved: () => void;
+  onSaved: (result: AcceptMeetingResponse) => void;
   onBack: () => void;
   defaultContextSlug?: string;
 }) {
@@ -203,11 +206,14 @@ function NotesForm({
   const selectedProject = allProjects.find((p) => p.id === projectId) ?? null;
 
   const saveNotesMutation = useMutation({
-    mutationFn: (payload: SaveNotesPayload) => saveStagedEventNotes(event.id, payload),
-    onSuccess: () => {
+    mutationFn: async (payload: SaveNotesPayload) => {
+      await saveStagedEventNotes(event.id, payload);
+      return acceptStagedEvent(event.id);
+    },
+    onSuccess: (acceptResult) => {
       queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
       queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
-      onSaved();
+      onSaved(acceptResult);
     },
   });
 
@@ -367,7 +373,7 @@ function NotesForm({
         disabled={!contextSlug || saveNotesMutation.isPending}
         className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
       >
-        {saveNotesMutation.isPending ? 'Saving...' : 'Save notes'}
+        {saveNotesMutation.isPending ? 'Saving...' : 'Save notes and accept'}
       </button>
 
       <button
@@ -382,6 +388,105 @@ function NotesForm({
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
+interface PostMeetingMoodPromptProps {
+  meetingId: number;
+  onDone: () => void;
+}
+
+function PostMeetingMoodPrompt({ meetingId, onDone }: PostMeetingMoodPromptProps) {
+  const [score, setScore] = React.useState<number | null>(null);
+  const [energy, setEnergy] = React.useState<number | null>(null);
+  const pendingRef = React.useRef<{ score: number | null; energy: number | null }>({ score: null, energy: null });
+
+  const save = useMutation({
+    mutationFn: (payload: { score: number | null; energy: number | null }) =>
+      createMood({
+        score: payload.score,
+        energy: payload.energy,
+        role: 'post',
+        meeting: meetingId,
+        source_kind: 'meeting_post_capture',
+      }),
+    onSuccess: () => onDone(),
+  });
+
+  function handlePillClick(kind: 'score' | 'energy', val: number) {
+    if (kind === 'score') {
+      setScore(val);
+      pendingRef.current.score = val;
+    } else {
+      setEnergy(val);
+      pendingRef.current.energy = val;
+    }
+    const { score: s, energy: e } = pendingRef.current;
+    if (s !== null && e !== null) {
+      save.mutate({ score: s, energy: e });
+    }
+  }
+
+  const pills = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <div className="border-t border-stone-100 px-4 py-4 bg-stone-50">
+      <div className="flex items-start justify-between mb-3">
+        <p className="text-xs font-semibold text-stone-800">How did that meeting feel?</p>
+        <button
+          onClick={onDone}
+          className="text-[10px] text-stone-400 hover:text-stone-600 transition-colors ml-2"
+        >
+          Skip
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <div>
+          <p className="text-[10px] text-stone-400 mb-1.5">Mood</p>
+          <div className="flex gap-1">
+            {pills.map((v) => (
+              <button
+                key={v}
+                onClick={() => handlePillClick('score', v)}
+                className={[
+                  'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
+                  score === v
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                ].join(' ')}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-[10px] text-stone-400 mb-1.5">Energy</p>
+          <div className="flex gap-1">
+            {pills.map((v) => (
+              <button
+                key={v}
+                onClick={() => handlePillClick('energy', v)}
+                className={[
+                  'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
+                  energy === v
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                ].join(' ')}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {save.isPending && (
+        <p className="text-[10px] text-stone-400 mt-2">Saving...</p>
+      )}
+    </div>
+  );
+}
+
 export function StagedEventDetailPanel({
   event: initialEvent,
   onClose,
@@ -395,6 +500,22 @@ export function StagedEventDetailPanel({
   // Track attendees locally so edits reflect immediately without a full refetch
   const [attendees, setAttendees] = useState(initialEvent.attendees_json);
   const [savedAsConfirmed, setSavedAsConfirmed] = useState(false);
+  const [acceptResult, setAcceptResult] = useState<AcceptMeetingResponse | null>(null);
+  const [showMoodPrompt, setShowMoodPrompt] = useState(false);
+  const queryClient = useQueryClient();
+
+  const acceptMutation = useMutation({
+    mutationFn: () => acceptStagedEvent(initialEvent.id),
+    onSuccess: (data) => {
+      setAcceptResult(data);
+      setSavedAsConfirmed(true);
+      queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
+      if (data.meeting_ended) {
+        setShowMoodPrompt(true);
+      }
+    },
+  });
 
   const event = { ...initialEvent, attendees_json: attendees };
 
@@ -504,14 +625,35 @@ export function StagedEventDetailPanel({
               onAttendeesChange={setAttendees}
             />
 
-            <div className="pt-2 border-t border-stone-100">
-              <button
-                onClick={() => setMode('notes')}
-                className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
-              >
-                Add notes
-              </button>
+            <div className="pt-2 border-t border-stone-100 space-y-2">
+              {acceptMutation.isError && (
+                <p className="text-[10px] text-red-500">
+                  {(acceptMutation.error as Error).message}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => acceptMutation.mutate()}
+                  disabled={acceptMutation.isPending}
+                  className="flex-1 rounded-lg border border-stone-300 text-stone-600 hover:bg-stone-50 text-xs font-semibold px-3 py-2.5 transition-colors disabled:opacity-50"
+                >
+                  {acceptMutation.isPending ? 'Accepting...' : 'Accept'}
+                </button>
+                <button
+                  onClick={() => setMode('notes')}
+                  className="flex-1 rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2.5 transition-colors"
+                >
+                  Add notes and accept
+                </button>
+              </div>
             </div>
+
+            {showMoodPrompt && acceptResult && (
+              <PostMeetingMoodPrompt
+                meetingId={acceptResult.id}
+                onDone={() => setShowMoodPrompt(false)}
+              />
+            )}
           </div>
         )}
 
@@ -520,9 +662,13 @@ export function StagedEventDetailPanel({
             event={event}
             defaultContextSlug={defaultContextSlug}
             onBack={() => setMode('detail')}
-            onSaved={() => {
+            onSaved={(acceptResult) => {
+              setAcceptResult(acceptResult);
               setSavedAsConfirmed(true);
               setMode('detail');
+              if (acceptResult.meeting_ended) {
+                setShowMoodPrompt(true);
+              }
             }}
           />
         )}

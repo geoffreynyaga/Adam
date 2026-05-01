@@ -2,19 +2,21 @@ import {
   Meeting,
   MeetingSuggestion,
   SavedContact,
+  acceptMeeting,
   addMeetingNotes,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
   getMeetingSuggestions,
+  markMeetingUnattended,
   patchMeetingAttendees,
   saveContact,
   updateContactEmail,
 } from '@/api/calendar.api';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { useState } from 'react';
 
 // ─── Suggestion item ──────────────────────────────────────────────────────────
 
@@ -390,11 +392,30 @@ export function EventDetailPanel({
   const [notesDraft, setNotesDraft] = useState('');
   const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
   const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
+  const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   function handleAttendeesUpdated(updated: typeof localAttendees) {
     setLocalAttendees(updated);
     qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
   }
+
+  const unattendedMutation = useMutation({
+    mutationFn: () => markMeetingUnattended(event.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      setUnattendedState('marked');
+      undoTimerRef.current = setTimeout(() => {
+        setUnattendedState('idle');
+      }, 4000);
+    },
+  });
 
   const saveNotes = useMutation({
     mutationFn: () => addMeetingNotes(event.id, notesDraft),
@@ -467,6 +488,39 @@ export function EventDetailPanel({
           {event.is_cancelled && (
             <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
               This event was cancelled.
+            </div>
+          )}
+
+          {/* I wasn't there link */}
+          {event.focus_session?.status === 'completed' && (
+            <div className="flex items-center gap-2">
+              {unattendedState === 'idle' && (
+                <button
+                  onClick={() => unattendedMutation.mutate()}
+                  disabled={unattendedMutation.isPending}
+                  className="text-[11px] text-stone-400 hover:text-stone-600 transition-colors disabled:opacity-50"
+                >
+                  I wasn't there
+                </button>
+              )}
+              {unattendedState === 'marked' && (
+                <>
+                  <span className="text-[11px] text-stone-500">Marked unattended</span>
+                  <span className="text-stone-300 text-[11px]">·</span>
+                  <button
+                    onClick={() => {
+                      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                      acceptMeeting(event.id).then(() => {
+                        qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+                      }).catch(() => {});
+                      setUnattendedState('idle');
+                    }}
+                    className="text-[11px] text-stone-500 hover:text-stone-800 underline transition-colors"
+                  >
+                    Undo
+                  </button>
+                </>
+              )}
             </div>
           )}
 

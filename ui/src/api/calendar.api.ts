@@ -28,6 +28,7 @@ export interface Meeting {
     matched_email: string;
     is_fuzzy: boolean;
   }[];
+  focus_session: { id: number; status: string } | null;
   source_event_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -155,6 +156,30 @@ export async function approveMeetingSuggestion(id: number): Promise<MeetingSugge
 
 export async function dismissMeetingSuggestion(id: number): Promise<MeetingSuggestion> {
   return post(`/api/calendar/meetings/suggestions/${id}/dismiss/`, {});
+}
+
+// ─── Meeting accept / unattended ──────────────────────────────────────────────
+
+export interface AcceptMeetingResponse extends Meeting {
+  focus_session_id: number;
+  meeting_ended: boolean;
+}
+
+export async function acceptMeeting(id: number): Promise<AcceptMeetingResponse> {
+  return post(`/api/calendar/meetings/${id}/accept/`, {});
+}
+
+export async function acceptStagedEvent(id: number): Promise<AcceptMeetingResponse> {
+  return post(`/api/calendar/staged-events/${id}/accept/`, {});
+}
+
+export interface UnattendedMeetingResponse extends Meeting {
+  focus_session_id: number;
+  focus_session_status: string;
+}
+
+export async function markMeetingUnattended(id: number): Promise<UnattendedMeetingResponse> {
+  return patch(`/api/calendar/meetings/${id}/unattended/`, {});
 }
 
 // ─── People / contacts ────────────────────────────────────────────────────────

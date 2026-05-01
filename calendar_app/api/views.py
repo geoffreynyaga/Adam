@@ -194,7 +194,7 @@ class MeetingDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return Meeting.objects.filter(user=self.request.user).select_related(
-            'job_context', 'project', 'linked_task'
+            'job_context', 'project', 'linked_task', 'focus_session'
         )
 
 
@@ -490,6 +490,229 @@ def _format_note_block(meeting: Meeting, notes_markdown: str) -> str:
     header = f'## {meeting_day} {meeting.title}\n'
     metadata = f'<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n'
     return f'\n{header}{metadata}{notes_markdown}\n'
+
+
+class StagedEventAcceptView(APIView):
+    """
+    POST /api/calendar/staged-events/<pk>/accept/
+
+    Accepts a staged event without requiring notes. Creates a Meeting row (if
+    none exists for this staged event) and creates or updates the linked
+    FocusSession. This is the lightweight accept path; saving notes is
+    optional and handled separately via the /notes/ endpoint.
+
+    Returns the resulting Meeting detail + focus_session_id + meeting_ended.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Accept a staged event (create Meeting + FocusSession without notes)',
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        from focus.models import FocusSession
+
+        staged_event = _get_staged_event_or_404(request, pk)
+
+        with transaction.atomic():
+            meeting, _created = Meeting.objects.get_or_create(
+                source_event=staged_event,
+                defaults={
+                    'user': request.user,
+                    'device_event_id': staged_event.device_event_id,
+                    'device_calendar_id': staged_event.device_calendar_id,
+                    'title': staged_event.title,
+                    'starts_at': staged_event.starts_at,
+                    'ends_at': staged_event.ends_at,
+                    'starts_on_date': staged_event.starts_on_date,
+                    'location': staged_event.location,
+                    'organizer_email': staged_event.organizer_email,
+                    'attendees_json': staged_event.attendees_json,
+                    'meeting_url': staged_event.meeting_url,
+                    'recurrence_series_id': staged_event.recurrence_series_id,
+                    'is_cancelled': staged_event.is_cancelled,
+                },
+            )
+
+            now = timezone.now()
+            duration_seconds = int((meeting.ends_at - meeting.starts_at).total_seconds())
+            planned_minutes = max(1, round(duration_seconds / 60))
+
+            if now >= meeting.ends_at:
+                session_status = FocusSession.Status.COMPLETED
+                elapsed_seconds = duration_seconds
+                ended_at = meeting.ends_at
+            else:
+                session_status = FocusSession.Status.RUNNING
+                elapsed_seconds = 0
+                ended_at = None
+
+            session, created_session = FocusSession.objects.get_or_create(
+                meeting=meeting,
+                defaults={
+                    'user': request.user,
+                    'kind': FocusSession.Kind.MEETING,
+                    'planned_minutes': planned_minutes,
+                    'started_at': meeting.starts_at,
+                    'ended_at': ended_at,
+                    'status': session_status,
+                    'elapsed_seconds': elapsed_seconds,
+                    'source': FocusSession.Source.MEETING_ACCEPT,
+                },
+            )
+
+            if not created_session and session.status != FocusSession.Status.CANCELLED:
+                session.planned_minutes = planned_minutes
+                session.started_at = meeting.starts_at
+                session.status = session_status
+                session.elapsed_seconds = elapsed_seconds
+                session.ended_at = ended_at
+                session.save(
+                    update_fields=[
+                        'planned_minutes',
+                        'started_at',
+                        'status',
+                        'elapsed_seconds',
+                        'ended_at',
+                        'updated_at',
+                    ]
+                )
+
+        data = MeetingDetailSerializer(meeting).data
+        data['focus_session_id'] = session.pk
+        data['meeting_ended'] = now >= meeting.ends_at
+        return Response(data, status=status.HTTP_200_OK)
+
+
+class MeetingAcceptView(APIView):
+    """
+    POST /api/calendar/meetings/<pk>/accept/
+
+    Creates or updates the FocusSession linked to this Meeting.
+    Returns the Meeting detail + the session id (so the UI can decide whether
+    to show the post-meeting mood prompt).
+
+    Status rules:
+      - meeting.ends_at <= now  →  session is created as completed with
+        elapsed_seconds = full meeting duration
+      - meeting.ends_at >  now  →  session is created as running
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Accept a meeting and create a linked FocusSession',
+        responses={200: MeetingDetailSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+        from focus.models import FocusSession
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project', 'linked_task'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        now = timezone.now()
+        duration_seconds = int((meeting.ends_at - meeting.starts_at).total_seconds())
+        planned_minutes = max(1, round(duration_seconds / 60))
+
+        if now >= meeting.ends_at:
+            session_status = FocusSession.Status.COMPLETED
+            elapsed_seconds = duration_seconds
+            ended_at = meeting.ends_at
+        else:
+            session_status = FocusSession.Status.RUNNING
+            elapsed_seconds = 0
+            ended_at = None
+
+        with transaction.atomic():
+            session, created = FocusSession.objects.get_or_create(
+                meeting=meeting,
+                defaults={
+                    'user': request.user,
+                    'kind': FocusSession.Kind.MEETING,
+                    'planned_minutes': planned_minutes,
+                    'started_at': meeting.starts_at,
+                    'ended_at': ended_at,
+                    'status': session_status,
+                    'elapsed_seconds': elapsed_seconds,
+                    'source': FocusSession.Source.MEETING_ACCEPT,
+                },
+            )
+
+            if not created and session.status != FocusSession.Status.CANCELLED:
+                # Re-derive on re-accept (meeting time may have changed)
+                session.planned_minutes = planned_minutes
+                session.started_at = meeting.starts_at
+                session.status = session_status
+                session.elapsed_seconds = elapsed_seconds
+                session.ended_at = ended_at
+                session.save(
+                    update_fields=[
+                        'planned_minutes',
+                        'started_at',
+                        'status',
+                        'elapsed_seconds',
+                        'ended_at',
+                        'updated_at',
+                    ]
+                )
+
+        meeting.refresh_from_db()
+        data = MeetingDetailSerializer(meeting).data
+        data['focus_session_id'] = session.pk
+        data['meeting_ended'] = now >= meeting.ends_at
+        return Response(data)
+
+
+class MeetingUnattendedView(APIView):
+    """
+    PATCH /api/calendar/meetings/<pk>/unattended/
+
+    Flips the linked FocusSession to cancelled + zeros elapsed_seconds.
+    Idempotent: if already cancelled, returns 200 unchanged.
+    404 if no FocusSession exists for the meeting.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Mark a meeting as unattended (cancel its FocusSession)',
+        responses={200: MeetingDetailSerializer},
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+        from focus.models import FocusSession
+
+        try:
+            meeting = Meeting.objects.select_related(
+                'user', 'job_context', 'project', 'linked_task'
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404
+
+        try:
+            session = FocusSession.objects.get(meeting=meeting)
+        except FocusSession.DoesNotExist:
+            return Response(
+                {'detail': 'No FocusSession linked to this meeting.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        session.status = FocusSession.Status.CANCELLED
+        session.elapsed_seconds = 0
+        session.save(update_fields=['status', 'elapsed_seconds', 'updated_at'])
+
+        data = MeetingDetailSerializer(meeting).data
+        data['focus_session_id'] = session.pk
+        data['focus_session_status'] = session.status
+        return Response(data)
 
 
 class MeetingSuggestionListView(APIView):

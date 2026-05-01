@@ -163,6 +163,16 @@ class MeetingListSerializer(serializers.ModelSerializer):
 class MeetingDetailSerializer(MeetingListSerializer):
     source_event_id = serializers.IntegerField(read_only=True)
     counterparties = serializers.SerializerMethodField()
+    focus_session = serializers.SerializerMethodField()
+
+    def get_focus_session(self, obj):
+        try:
+            session = obj.focus_session
+        except Exception:
+            return None
+        if session is None:
+            return None
+        return {'id': session.pk, 'status': session.status}
 
     def get_counterparties(self, obj):
         attendees = obj.attendees_json or []
@@ -193,7 +203,7 @@ class MeetingDetailSerializer(MeetingListSerializer):
         ]
 
     class Meta(MeetingListSerializer.Meta):
-        fields = MeetingListSerializer.Meta.fields + ['counterparties', 'source_event_id', 'created_at', 'updated_at']
+        fields = MeetingListSerializer.Meta.fields + ['counterparties', 'focus_session', 'source_event_id', 'created_at', 'updated_at']
 
 
 class MeetingNotesSerializer(serializers.Serializer):
