@@ -163,14 +163,15 @@ Replace localStorage with API. Form stays identical. Add the energy row.
 
 The existing `Transaction.mood` field becomes a `Mood` row.
 
-- [ ] [Sonnet, Opus review] Add a `create_mood` tool call schema to `intelligence/tools.py`. Inputs: `score`, `energy`, `labels[]`, `note`, `role`, `source_kind`, plus exactly one of `transaction_id` / `focus_session_id` / `meeting_id` / `task_id` (or none for standalone). Validates server-side via DRF.
-- [ ] [Opus] Update `media/skills/expenditure_capture.md`. Replace the "Mood inference" table section. New behaviour: if mood is detected, emit a SECOND tool call `create_mood` after the `create_transaction` call, with `role='spend'`, `transaction_id` from the just-created transaction, `labels=[<inferred>]`. Drop the `mood` field from the transaction tool call. Add a clear "Why this changed" paragraph at the top of the section pointing at locked decision 3.
-- [ ] [Sonnet] Modify the finance capture handler that processes the agent output to handle the second tool call (chained tool use). The transaction must be created first (so `transaction_id` exists for the mood call). If the mood call fails validation, log warning, continue (transaction still saved).
-- [ ] [Sonnet] Wire `post_save(Transaction)` signal to NOT do anything new. The mood comes from the chained tool call, not from a signal.
-- [ ] [Sonnet] Write `finance/management/commands/backfill_transaction_mood.py`. For each Transaction with a non-null `mood` value, create a Mood row with `role='spend'`, `transaction=t`, `labels=[mood]`, `score=null`, `energy=null`, `source_kind='finance_capture'`, `captured_at=transaction.occurred_at`. Idempotent. Dry-run flag.
-- [ ] [Sonnet] Run `python manage.py backfill_transaction_mood --dry-run` (ask user first). Show counts. If user approves, run for real.
-- [ ] [Sonnet] After backfill verified, add `Transaction.mood` to a "fields to drop next PR" comment block at the bottom of `finance/models.py`. Do not drop now. Drop in a follow-up.
-- [ ] [Sonnet] Update finance API serializers to include the related Mood (one-to-many: a transaction may have several moods over time, but at creation we expect zero or one with role='spend').
+- [x] [Sonnet, Opus review] Add a `create_mood` tool call schema to `intelligence/tools.py`. Inputs: `score`, `energy`, `labels[]`, `note`, `role`, `source_kind`, plus exactly one of `transaction_id` / `focus_session_id` / `meeting_id` / `task_id` (or none for standalone). Validates server-side via DRF.
+- [x] [Opus] Update `media/skills/expenditure_capture.md`. Replace the "Mood inference" table section. New behaviour: if mood is detected, emit a SECOND tool call `create_mood` after the `create_transaction` call, with `role='spend'`, `transaction_id` from the just-created transaction, `labels=[<inferred>]`. Drop the `mood` field from the transaction tool call. Add a clear "Why this changed" paragraph at the top of the section pointing at locked decision 3.
+- [x] [Sonnet] Modify the finance capture handler that processes the agent output to handle the second tool call (chained tool use). The transaction must be created first (so `transaction_id` exists for the mood call). If the mood call fails validation, log warning, continue (transaction still saved).
+- [x] [Sonnet] Wire `post_save(Transaction)` signal to NOT do anything new. The mood comes from the chained tool call, not from a signal.
+- [x] [Sonnet] Write `finance/management/commands/backfill_transaction_mood.py`. For each Transaction with a non-null `mood` value, create a Mood row with `role='spend'`, `transaction=t`, `labels=[mood]`, `score=null`, `energy=null`, `source_kind='finance_capture'`, `captured_at=transaction.occurred_at`. Idempotent. Dry-run flag.
+- [x] [Sonnet] Run `python manage.py backfill_transaction_mood --dry-run` (ask user first). Show counts. If user approves, run for real.
+  - Dry-run before write: `scanned=4 created=4 skipped_existing=0`. Real run: `scanned=4 created=4 skipped_existing=0`. Dry-run after write: `scanned=4 created=0 skipped_existing=4`.
+- [x] [Sonnet] After backfill verified, add `Transaction.mood` to a "fields to drop next PR" comment block at the bottom of `finance/models.py`. Do not drop now. Drop in a follow-up.
+- [x] [Sonnet] Update finance API serializers to include the related Mood (one-to-many: a transaction may have several moods over time, but at creation we expect zero or one with role='spend').
 - [ ] [Opus] After Slice 3 lands, manually inspect 10 backfilled rows and 10 fresh agent captures to confirm parity.
 
 ---

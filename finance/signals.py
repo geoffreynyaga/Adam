@@ -16,6 +16,7 @@ from .models import (
 
 @receiver(post_save, sender=Transaction)
 def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
+    # Mood rows come from the capture handler, not a post-save signal. See opus-mood.md locked decision 3.
     if not created:
         return
 

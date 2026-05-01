@@ -900,6 +900,10 @@ class FinanceAnalysis(models.Model):
         return f'{self.kind} analysis user={self.user_id} {self.context_id} {self.period_start}'
 
 
+# Fields to drop next PR after Mood backfill verification:
+# - Transaction.mood, deprecated by locked decision 3 in opus-mood.md.
+
+
 __all__ = [
     'CashDropStatus',
     'CommitmentKind',

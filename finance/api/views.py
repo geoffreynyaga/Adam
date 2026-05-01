@@ -478,10 +478,14 @@ class TransactionListView(APIView):
         if cycle_id:
             qs = Transaction.objects.filter(
                 cycle_id=cycle_id, cycle__user=request.user
-            ).order_by('-occurred_at')
+            ).prefetch_related('moods').order_by('-occurred_at')
         else:
             cycle = cycle_service.current_cycle(request.user)
-            qs = Transaction.objects.filter(cycle=cycle).order_by('-occurred_at') if cycle else Transaction.objects.none()
+            qs = (
+                Transaction.objects.filter(cycle=cycle).prefetch_related('moods').order_by('-occurred_at')
+                if cycle
+                else Transaction.objects.none()
+            )
 
         ser = TransactionSerializer(qs, many=True)
         return Response(ser.data)

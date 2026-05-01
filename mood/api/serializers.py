@@ -16,6 +16,7 @@ class MoodSerializer(serializers.ModelSerializer):
         model = Mood
         fields = [
             'id',
+            'context',
             'captured_at',
             'score',
             'energy',

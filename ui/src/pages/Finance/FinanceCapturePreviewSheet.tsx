@@ -222,6 +222,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
       confidence: preview.confidence,
       trigger_kinds: preview.trigger_kinds,
       transaction: tx,
+      mood: preview.mood,
     };
 
     if (preview.debt_action === 'new_debt' && !skipDebt) {
