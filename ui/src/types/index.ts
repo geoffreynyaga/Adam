@@ -14,20 +14,20 @@ export type MoodLabel =
   | 'tired' | 'hungry'
   | 'clear' | 'grounded';
 // Kept for backwards compat with any remaining references; prefer MoodLabel
-export type MoodFactor = MoodLabel;
+type MoodFactor = MoodLabel;
 export type DistractionType =
   | 'mattermost' | 'phone' | 'email' | 'social_media' | 'person'
   | 'hunger' | 'fatigue' | 'anxiety' | 'hyperfocus_drift' | 'environment' | 'other';
-export type FocusStep = 'select' | 'active' | 'complete';
-export type ChatRole = 'user' | 'ai';
-export type NoteTab = string;
+type FocusStep = 'select' | 'active' | 'complete';
+type ChatRole = 'user' | 'ai';
+type NoteTab = string;
 export type AchievementStatus = 'earned' | 'locked';
-export type IntegrationStatus = 'connected' | 'disconnected';
+type IntegrationStatus = 'connected' | 'disconnected';
 export type RelationshipStrength = 'green' | 'amber' | 'red';
 export type ContactChannel = 'email' | 'whatsapp' | 'meet' | 'mattermost' | 'call' | 'sms';
 export type UrgencyLevel = 'critical' | 'overdue' | 'due-today' | 'urgent' | 'soon' | 'normal';
 export type TaskSource = 'github' | 'gmail' | 'meet' | 'mattermost' | 'calendar' | 'manual' | 'ai_meeting_extract';
-export type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
+type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
 
 export interface CaptureMetadata {
   contextHint?: JobContext;
@@ -35,7 +35,7 @@ export interface CaptureMetadata {
   mentions: string[];  // contact ids
 }
 
-export interface PendingCapture {
+interface PendingCapture {
   id: string;
   raw: string;
   meta: CaptureMetadata;
@@ -189,7 +189,7 @@ export interface WeeklyMetrics {
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────
 
-export interface CalendarEvent {
+interface CalendarEvent {
   id: string;
   title: string;
   startTime: string;
@@ -199,13 +199,13 @@ export interface CalendarEvent {
 
 // ─── Chat ─────────────────────────────────────────────────────────────────────
 
-export interface ActionCardData {
+interface ActionCardData {
   type: 'task_created' | 'draft_message';
   task?: Task;
   draftText?: string;
 }
 
-export interface ChatMessageType {
+interface ChatMessageType {
   id: string;
   role: ChatRole;
   content: string;
@@ -215,7 +215,7 @@ export interface ChatMessageType {
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
 
-export interface Note {
+interface Note {
   id: string;
   title: string;
   preview: string;
@@ -236,7 +236,7 @@ export interface JobContextSetting {
   colorHex: string;
 }
 
-export interface Integration {
+interface Integration {
   name: string;
   status: IntegrationStatus;
   lastSyncAt?: string;

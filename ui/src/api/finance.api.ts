@@ -171,13 +171,13 @@ export interface InterContextTransfer {
   outstanding_amount_kes: string;
 }
 
-export interface FinanceCaptureResult {
+interface FinanceCaptureResult {
   capture_type: 'transaction' | 'prespent';
   transaction?: Transaction;
   prespent?: PreSpentItem;
 }
 
-export interface Debt {
+interface Debt {
   id: number;
   name: string;
   kind: string;
@@ -256,7 +256,7 @@ export interface ConfirmPayload {
   create_debt?: { name: string; kind: string } | null;
 }
 
-export interface RegulationSubstitute {
+interface RegulationSubstitute {
   id: number;
   name: string;
   category: string;

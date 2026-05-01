@@ -2,7 +2,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   HOUR_OPTIONS,
   MOOD_LABEL_OPTIONS,
-  formatLoggedMoment,
   formatMoodTime,
   getEnergyMeta,
   getMoodMeta,

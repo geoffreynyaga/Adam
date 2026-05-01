@@ -39,7 +39,7 @@ interface CapturePreviewCardProps {
   onDismiss: () => void;
 }
 
-export function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePreviewCardProps) {
+function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePreviewCardProps) {
   const queryClient = useQueryClient();
   const { data: jobContexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
   const ctxMeta = (jobContexts as JobContextSetting[]).find(c => c.slug === job_context);

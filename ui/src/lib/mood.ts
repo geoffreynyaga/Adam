@@ -43,7 +43,7 @@ export const MOOD_LABEL_OPTIONS: Array<{ value: MoodLabel; label: string }> = [
 ];
 
 // Keep for backwards compat with any component still reading MOOD_FACTOR_OPTIONS
-export const MOOD_FACTOR_OPTIONS = MOOD_LABEL_OPTIONS;
+const MOOD_FACTOR_OPTIONS = MOOD_LABEL_OPTIONS;
 
 export function getMoodMeta(score: MoodScore) {
   const meta: Record<MoodScore, { label: string; hint: string; color: string }> = {
@@ -78,7 +78,7 @@ export function formatMoodTime(entry: MoodEntry) {
   return formatLoggedMoment(entry.capturedAt);
 }
 
-export function formatLoggedAt(iso: string) {
+function formatLoggedAt(iso: string) {
   return new Date(iso).toLocaleString('en-GB', {
     weekday: 'short',
     day: 'numeric',
@@ -88,17 +88,17 @@ export function formatLoggedAt(iso: string) {
   });
 }
 
-export function formatLoggedMoment(iso: string) {
+function formatLoggedMoment(iso: string) {
   return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function getAverageMood(entries: MoodEntry[]) {
+function getAverageMood(entries: MoodEntry[]) {
   const scored = entries.filter(e => e.score !== null);
   if (scored.length === 0) return 0;
   return scored.reduce((sum, e) => sum + (e.score ?? 0), 0) / scored.length;
 }
 
-export function getDefaultPeriodLabel(date = new Date()) {
+function getDefaultPeriodLabel(date = new Date()) {
   const hour = date.getHours();
   if (hour < 8)  return 'Early morning';
   if (hour < 12) return 'Morning';
@@ -110,7 +110,7 @@ export function getDefaultPeriodLabel(date = new Date()) {
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 
-export const moodKeys = {
+const moodKeys = {
   all:        ['moods'] as const,
   list:       () => [...moodKeys.all, 'list'] as const,
   timeline:   (days: number) => [...moodKeys.all, 'timeline', days] as const,
@@ -126,14 +126,14 @@ export function useMoods() {
   });
 }
 
-export function useMoodTimeline(days = 7) {
+function useMoodTimeline(days = 7) {
   return useQuery({
     queryKey: moodKeys.timeline(days),
     queryFn:  () => getMoodTimeline(days),
   });
 }
 
-export function useMoodAggregates(days = 7) {
+function useMoodAggregates(days = 7) {
   return useQuery<MoodAggregates>({
     queryKey: moodKeys.aggregates(days),
     queryFn:  () => getMoodAggregates(days),

@@ -1,4 +1,3 @@
-import { LevelBadge } from '@/components/ui/LevelBadge';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { getMe } from '@/api/accounts.api';
