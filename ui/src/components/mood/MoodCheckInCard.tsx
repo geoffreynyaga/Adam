@@ -10,14 +10,28 @@ import {
   useMoods,
 } from '@/lib/mood';
 import { MoodLabel, MoodScore } from '@/types';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { Player } from '@lottiefiles/react-lottie-player';
-import { resolveStaticAssetUrl } from '@/utils';
 
-const LOTTIE_URL = resolveStaticAssetUrl('/static/ui/lottie/feeling.json');
-const REPLAY_PAUSE_MS = 5000;
+function MoodPulse() {
+  return (
+    <svg
+      width="64"
+      height="64"
+      viewBox="0 0 100 100"
+      className="mood-pulse"
+      aria-hidden="true"
+    >
+      <circle cx="50" cy="50" r="22" fill="#EA580C" className="mood-pulse-core" />
+      <circle cx="50" cy="50" r="22" fill="none" stroke="#EA580C" strokeWidth="2.5" className="mood-pulse-ring" />
+      <path
+        d="M39 48c0-4.3 3.1-7.3 7-7.3 2.2 0 4.1 1.1 5.2 2.8 1.1-1.7 3-2.8 5.2-2.8 3.9 0 7 3 7 7.3 0 7.4-12.2 14.2-12.2 14.2S39 55.4 39 48Z"
+        fill="#FFF7ED"
+      />
+    </svg>
+  );
+}
 
 // ─── Score picker ─────────────────────────────────────────────────────────────
 
@@ -93,7 +107,6 @@ export function MoodCheckInCard({
   initialState = 'idle',
 }: MoodCheckInCardProps = {}) {
   const [cardState, setCardState] = useState<CardState>(initialState);
-  const [animPlaying, setAnimPlaying] = useState(false);
 
   const { data: entries = [] } = useMoods();
   const createMood = useCreateMood();
@@ -106,29 +119,8 @@ export function MoodCheckInCard({
   const [startHour, setStartHour] = useState('09:00');
   const [endHour, setEndHour] = useState('11:00');
 
-  const playerRef = useRef<Player>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
   const selectedMeta = getMoodMeta(score);
   const latestEntry = entries[0];
-
-  useEffect(() => () => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-  }, []);
-
-  function startReplayLoop() {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    playerRef.current?.play();
-    intervalRef.current = setInterval(() => {
-      playerRef.current?.stop();
-      playerRef.current?.play();
-    }, REPLAY_PAUSE_MS);
-  }
-
-  function handlePlayerReady() {
-    setAnimPlaying(true);
-    startReplayLoop();
-  }
 
   function handleSave() {
     const now = new Date();
@@ -155,7 +147,6 @@ export function MoodCheckInCard({
             onSaved();
           } else {
             setCardState('done');
-            startReplayLoop();
           }
         },
       }
@@ -195,15 +186,7 @@ export function MoodCheckInCard({
               )}
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <Player
-                ref={playerRef}
-                src={LOTTIE_URL}
-                style={{ width: '64px', height: '64px' }}
-                autoplay={true}
-                loop={false}
-                keepLastFrame
-                onEvent={event => { if (event === 'load') handlePlayerReady(); }}
-              />
+              <MoodPulse />
               <Button size="sm" onClick={() => setCardState('form')}>
                 Check in
               </Button>
