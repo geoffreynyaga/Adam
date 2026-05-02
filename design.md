@@ -79,8 +79,8 @@ Each step is one commit. Do not commit until user reviews.
 - [x] **3. PageWrapper + WarRoom morning header.** Move title out of `PageWrapper` border-stroked header into a transparent header. `WarRoom` gets a `Morning` block: Fraunces greeting with italic orange last word, mono date eyebrow, Caveat sub ("the deck is stacked. let's clear it."), notification + quick-capture icon buttons. No weather, no XP pill.
   - Notes: WarRoom drops `PageWrapper` and builds its own shell. New `MorningHeader` + `IconBtn` components inline. Squiggle underline on the italic-orange first name via inline SVG bg. Notification button → `/ui/suggestions/`, plus → `/ui/tasks/` (real wiring later). `Up next` and `This week` labels migrated to `.eyebrow` utility class. Other pages still use `PageWrapper` until step 11; will revisit then.
 
-- [ ] **4. BriefingCard restyled as Threat brief.** Frosted card, mono eyebrow with breathing dot, Fraunces title with italic orange tail, Caveat foot line. Keep expand/collapse + status logic. Drop dot-color triplet; status shows in eyebrow text only.
-  - Notes:
+- [x] **4. BriefingCard restyled as Threat brief.** Frosted card, mono eyebrow with breathing dot, Fraunces title with italic orange tail, Caveat foot line. Keep expand/collapse + status logic. Drop dot-color triplet; status shows in eyebrow text only.
+  - Notes: Eyebrow `Threat brief · HH:MM · <status>` with subtle pip + Caveat "read me first" tilt. Body unchanged (BriefingContent). Mono expand/collapse. `briefingDotColor` map dropped. Briefing has no separate title field so no Fraunces display title was needed; the briefing text body itself is the content.
 
 - [ ] **5. BossAlertCard.** Calm midnight `#1F1D38` bg, two soft radial overlays on 8s `bossBreath` cycle. Fraunces 50px boss name, italic orange villain word. Derived HP bar (rule above; hide if no deadline). Time-exceeded vs time-remaining mono digits with blinking colons. Orange "Attack this villain" CTA with shimmer sweep.
   - Notes:

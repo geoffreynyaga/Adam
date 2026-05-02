@@ -231,12 +231,6 @@ const briefingStatusLabel: Record<'normal' | 'heavy' | 'critical', string> = {
   critical: 'Packed schedule',
 };
 
-const briefingDotColor: Record<'normal' | 'heavy' | 'critical', string> = {
-  normal: 'bg-stone-300',
-  heavy: 'bg-stone-500',
-  critical: 'bg-stone-700',
-};
-
 function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heavy' | 'critical' }) {
   const [expanded, setExpanded] = useState<boolean>(() => {
     try {
@@ -256,27 +250,40 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
     }
   }
 
+  const time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+
   return (
-    <div className="rounded-xl bg-white border border-stone-200">
-      {/* Status indicator: dot + label in the card header */}
-      <div className="flex items-center gap-2 px-4 pt-3 pb-1">
-        <span className={`inline-block w-1.5 h-1.5 rounded-full ${briefingDotColor[status]}`} />
+    <div
+      className="card-frost px-6 py-5 shadow-[0_10px_30px_-20px_rgba(42,36,64,.18)]"
+      style={{ borderRadius: 22 }}
+    >
+      <div className="flex items-center gap-2.5 mb-3">
+        <span className="inline-block w-1.5 h-1.5 rounded-full bg-mute opacity-60" />
+        <span className="eyebrow">
+          Threat brief · {time} · {briefingStatusLabel[status]}
+        </span>
         <span
-          className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-          style={{ fontFamily: 'Syne, ui-sans-serif' }}
+          className="ml-auto text-primary"
+          style={{
+            fontFamily: 'Caveat, cursive',
+            fontSize: 19,
+            fontWeight: 500,
+            transform: 'rotate(-2deg)',
+            display: 'inline-block',
+          }}
         >
-          {briefingStatusLabel[status]}
+          read me first
         </span>
       </div>
 
-      <div className={`px-4 pt-1 ${expanded ? 'pb-1' : 'pb-3'} overflow-hidden`}>
-        <div className={expanded ? '' : 'max-h-[6.5rem] overflow-hidden line-clamp-5'}>
-          <BriefingContent text={text} />
-        </div>
+      <div className={`overflow-hidden ${expanded ? '' : 'max-h-[7rem] line-clamp-5'}`}>
+        <BriefingContent text={text} />
       </div>
+
       <button
         onClick={toggle}
-        className="w-full flex items-center justify-center gap-1 px-4 py-2 text-[11px] font-medium text-stone-400 hover:text-stone-600 transition-colors"
+        className="mt-3 flex items-center gap-1 text-[11px] text-mute hover:text-ink transition-colors"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', letterSpacing: '.08em' }}
       >
         <svg
           width="12"
@@ -287,7 +294,7 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
         >
           <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        {expanded ? 'Collapse' : 'Expand'}
+        {expanded ? 'COLLAPSE' : 'EXPAND'}
       </button>
     </div>
   );
