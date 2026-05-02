@@ -12,10 +12,10 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
 import type { JobContext, JobContextSetting } from '@/types';
-import { WikiLinkAnchor, applyWikilinks } from '@/components/WikiLink';
+import { applyWikilinks } from '@/components/WikiLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import ReactMarkdown from 'react-markdown';
+import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
 import { useState } from 'react';
@@ -184,10 +184,13 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
             <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
               AI notes
             </label>
-            <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-600 prose prose-xs max-w-none prose-p:my-0.5 prose-li:my-0 prose-headings:text-stone-700 prose-headings:text-xs prose-code:text-[11px]">
-              <ReactMarkdown components={{ a: WikiLinkAnchor }}>
+            <div className="rounded-md border border-stone-200 bg-stone-50 px-3 py-2.5 text-xs text-stone-600">
+              <Markdown
+                enableWikiLinks
+                className="prose prose-xs max-w-none prose-p:my-0.5 prose-li:my-0 prose-headings:text-stone-700 prose-headings:text-xs prose-code:text-[11px] [&_a[href^='#wiki:']]:font-medium [&_a[href^='#wiki:']]:text-orange-600 hover:[&_a[href^='#wiki:']]:text-orange-800 hover:[&_a[href^='#wiki:']]:underline"
+              >
                 {applyWikilinks(item.task.ai_description)}
-              </ReactMarkdown>
+              </Markdown>
             </div>
           </div>
         )}

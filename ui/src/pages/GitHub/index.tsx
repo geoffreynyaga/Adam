@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import {
   getGitHubActivity,
   getGitHubPRComments,
@@ -10,6 +8,7 @@ import {
   type GitHubPRItem,
   type GitHubIssueItem,
 } from '@/api/integrations.api';
+import { Markdown } from '@/components/ui/Markdown';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 
 const COMMENTS_STALE_MS = 2 * 60 * 1000; // 2 min in-memory cache — free re-click speed
@@ -127,9 +126,9 @@ const proseClasses =
 
 function Md({ children }: { children: string }) {
   return (
-    <div className={proseClasses} style={{ fontFamily: 'Fraunces, serif' }}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
-    </div>
+    <Markdown className={proseClasses} style={{ fontFamily: 'Fraunces, serif' }}>
+      {children}
+    </Markdown>
   );
 }
 

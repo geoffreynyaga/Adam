@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Markdown } from '@/components/ui/Markdown';
 
 interface NoteFile {
   path: string;
@@ -121,11 +120,9 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
         />
       ) : (
         <div className="flex-1 overflow-y-auto px-8 py-6">
-          <div className="prose prose-stone prose-sm max-w-none">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-              {stripFrontmatter(note.content)}
-            </ReactMarkdown>
-          </div>
+          <Markdown className="prose prose-stone prose-sm max-w-none">
+            {stripFrontmatter(note.content)}
+          </Markdown>
         </div>
       )}
     </div>
