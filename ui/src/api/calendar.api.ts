@@ -63,13 +63,17 @@ export interface CalendarRangeParams {
 
 export type MeetingListParams = CalendarRangeParams;
 
-export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
+function buildRangeQuery(params: CalendarRangeParams): string {
   const query = new URLSearchParams();
   if (params.start) query.set('start', params.start);
   if (params.end) query.set('end', params.end);
   if (params.include_cancelled) query.set('include_cancelled', 'true');
   const qs = query.toString();
-  return get(`/api/calendar/meetings/${qs ? '?' + qs : ''}`);
+  return qs ? `?${qs}` : '';
+}
+
+export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
+  return get(`/api/calendar/meetings/${buildRangeQuery(params)}`);
 }
 
 export async function getMeetingDetail(id: number): Promise<Meeting> {
@@ -77,12 +81,7 @@ export async function getMeetingDetail(id: number): Promise<Meeting> {
 }
 
 export async function getStagedEvents(params: CalendarRangeParams = {}): Promise<StagedCalendarEvent[]> {
-  const query = new URLSearchParams();
-  if (params.start) query.set('start', params.start);
-  if (params.end) query.set('end', params.end);
-  if (params.include_cancelled) query.set('include_cancelled', 'true');
-  const qs = query.toString();
-  return get(`/api/calendar/staged-events/${qs ? '?' + qs : ''}`);
+  return get(`/api/calendar/staged-events/${buildRangeQuery(params)}`);
 }
 
 export interface SaveNotesPayload {
