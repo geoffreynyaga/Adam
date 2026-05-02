@@ -30,6 +30,7 @@ import {
 } from '@/components/capture/captureHelpers';
 import { ContextPill } from '@/components/capture/ContextPill';
 import { AutocompleteDropdown } from '@/components/capture/AutocompleteDropdown';
+import { slugify } from '@/pages/Finance/settings/_shared';
 
 // ─── Payload ──────────────────────────────────────────────────────────────────
 
@@ -44,7 +45,7 @@ export interface FinanceCapturePayload {
 const ENVELOPE_COLOR = '#EA580C';
 
 function envelopeToCommand(e: Envelope): CommandOption {
-  return { slug: e.name, label: e.category, color: ENVELOPE_COLOR, contextSlug: e.context_slug ?? null };
+  return { slug: slugify(e.name), label: e.name, color: ENVELOPE_COLOR, contextSlug: e.context_slug ?? null };
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
