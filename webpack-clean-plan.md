@@ -358,6 +358,9 @@ The `unified`/`micromark`/`mdast-util-*` deps are transitive — they drop autom
 
 ## Step 6 — Replace `@xyflow/react` mind map with `d3-force` + custom SVG
 
+**Status:** Done.
+**Measured:** before `628K`; after `628K` for initial `main.js` because People is already lazy-loaded. Total emitted JS dropped from about `1.29 MiB` to `1.14 MiB`; the old `xyflow` vendor chunk was removed and the new `d3-force` vendor chunk is `14.9 KiB`. Build passed. Tests passed `46/46`. Generated JS grep for `@xyflow`/`ReactFlow`/`xyflow`: `0`.
+
 **Why:** 412KB total (`@xyflow/react` + `@xyflow/system`) for one component (`RelationshipGraph`). `d3-force` alone is ~25KB minified; pair with a few hundred lines of SVG rendering for an Obsidian-style mind map.
 
 **Files involved:**
