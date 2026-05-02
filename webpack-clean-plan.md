@@ -469,6 +469,22 @@ export function RelationshipGraph({ contacts }: Props) {
 
 ## Step 7 — Replace `react-big-calendar` with custom day/week view
 
+**Status:** Implemented on 2026-05-02.
+
+**What landed:**
+- Added a custom `CalendarGrid` component for the day/week time-grid layout.
+- Rewired `src/pages/Calendar/index.tsx` to use `CalendarGrid` and the custom `CalendarToolbar` instead of `react-big-calendar`.
+- Removed the old `react-big-calendar` CSS overrides from `src/input.css`.
+- Removed `react-big-calendar` and `@types/react-big-calendar` from the UI dependencies and refreshed `pnpm-lock.yaml`.
+- Added `src/components/calendar/__tests__/CalendarGrid.test.tsx` covering event positioning, click selection, and week headers.
+
+**Validation:**
+- `pnpm run build` passes.
+- `pnpm test -- --runInBand src/components/calendar/__tests__/CalendarGrid.test.tsx` passes.
+- No `react-big-calendar` references remain in `ui/` source or package metadata.
+
+**Observed outcome:** the custom calendar is in place and the dependency surface is lower, but the final webpack output still reports the same `main` entrypoint size (`625 KiB` JS / `705 KiB` total entrypoint). That suggests the old calendar package was not materially affecting the initial main entrypoint after the route-splitting work, even though it is now removed from the repo.
+
 **Why:** 540KB total (262 lib + 150 lodash + 65 popper + 62 react-overlays + small misc) for what we use: only `day` and `week` views. The lodash/popper transitives drop entirely with rbc.
 
 **Files involved:**
@@ -567,6 +583,16 @@ export function CalendarGrid({ view, date, events, onSelectEvent }: Props) {
 
 ## Step 8 — Framer-motion audit (optional / deferred)
 
+**Status:** Audited on 2026-05-02. Kept deferred for code changes.
+
+**Audit result:**
+- `framer-motion` is still used across 12 UI files.
+- Low-risk CSS/Tailwind replacements were identified for: `AutocompleteDropdown`, `Tasks/CaptureInput`, `FinanceCaptureInput`, `CapturePreview`, `MoodCheckInCard`, and `RecentTransactions`.
+- Mixed but still replaceable usages exist in: `TaskTable`, `WarRoom`, and `Tasks/index`.
+- Two usages should stay on `framer-motion` for now: `CountdownTimer` and `Singularity/index`, because they rely on layout-style digit transitions or spring-style motion that would be expensive to recreate cleanly with CSS.
+
+**Decision:** finish this cleanup pass without touching `framer-motion` code. The best next low-risk follow-up is to replace the simple dropdown/card/error-panel animations first, while keeping the timer and Singularity motion on `framer-motion`.
+
 **Why:** `framer-motion` + `motion-dom` = 665KB combined, used in 13 files. Most usage is simple enter/exit fade or slide animations that CSS can handle.
 
 **Approach:** audit each usage, classify:
@@ -582,6 +608,15 @@ export function CalendarGrid({ view, date, events, onSelectEvent }: Props) {
 ---
 
 ## Final cleanup
+
+**Status:** Completed on 2026-05-02, except for manual browser smoke testing.
+
+**Results:**
+- `pnpm install` equivalent refresh happened while removing the old calendar packages.
+- `npx fallow health` => `Health score: 89 A`.
+- `pnpm run build` passes with the existing asset-size warnings only.
+- `pnpm test` passes: `5` suites, `51` tests.
+- Manual smoke testing was not run in this CLI session.
 
 After all completed steps:
 
