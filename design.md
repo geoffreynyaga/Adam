@@ -91,8 +91,8 @@ Each step is one commit. Do not commit until user reviews.
 - [x] **7. Right rail cards.** `MoodCheckInCard` → peach gradient + soft orange glow shadow. `CalendarPreview` ("Today") → sky gradient. `This week` stats → mist gradient. AI coach card stays hidden (defer). Right rail sticky on >=1280px viewport.
   - Notes: Mood: peach gradient + `0 16px 40px -24px rgba(232,84,13,.35)` glow + 18r. Faint stone-* labels bumped to `text-ink-2` font-semibold (eyebrows) and chip pills moved to `border-ink/15 text-ink-2` for contrast. Calendar: sky gradient frosted card; meeting buttons `bg-white/55 → bg-white` with mono time and Fraunces italic empty state; `SectionHeader` import dropped. This-week: mist gradient frosted wrapper, `StatCard` rebuilt as frosted Fraunces 30px value + mono eyebrow + mono sub, 3-col grid. Sticky-on-1280px not done — defer to Step 11 layout pass. AI coach hidden as planned.
 
-- [ ] **8. StaleItemsSection.** Sage band background, Caveat tagline ("they want a verdict"), mono item count. Existing reschedule/archive actions kept.
-  - Notes:
+- [x] **8. StaleItemsSection.** Sage band background, Caveat tagline ("they want a verdict"), mono item count. Existing reschedule/archive actions kept.
+  - Notes: Sage gradient band wrapper (rgba 229,237,223 .65→.85, sage border, 20r, blur 10). Fraunces 24 light "Going _stale_." with italic-sage tail + Caveat tilted "they want a verdict". Mono `N ITEMS` count on right. `StaleItemRow` stripped of white card chrome — dust glyph + title + mono `untouched · Nd` + sage-bordered Reactivate / muted Dismiss. Big day-counter "scream" replaced with calmer mono meta (amber tint at 7+ days).
 
 - [ ] **9. PeopleToPing avatar row.** Horizontal scroll row of circular initials, overdue dot indicator, Geist names + mono "last contact" meta. Derive overdue from existing relationship data.
   - Notes:
