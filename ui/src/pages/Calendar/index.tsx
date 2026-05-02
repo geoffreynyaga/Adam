@@ -2,7 +2,7 @@ import 'react-big-calendar/lib/css/react-big-calendar.css';
 
 import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
 import { addDays, endOfWeek, format, getDay, parse, startOfWeek, subDays } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import { enUS } from 'date-fns/locale/en-US';
 import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 
