@@ -18,6 +18,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { PanelCloseButton } from '@/components/ui/PanelCloseButton';
 
 function useIsMobile(breakpoint = 640) {
   const [isMobile, setIsMobile] = useState(false);
@@ -85,16 +86,7 @@ export function ResponsiveOverlayPanel({
                 {description ?? title}
               </SheetDescription>
             </SheetHeader>
-            <button
-              onClick={onClose}
-              className="p-1 -mr-1 text-stone-400 transition-colors hover:text-stone-700"
-              aria-label={`Close ${title}`}
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <PanelCloseButton onClick={onClose} ariaLabel={`Close ${title}`} />
           </div>
           <div className={cn('flex-1 overflow-y-auto px-6 py-5', bodyClassName)}>{children}</div>
           {footer && <SheetFooter className="border-t border-stone-100 px-6 py-4">{footer}</SheetFooter>}

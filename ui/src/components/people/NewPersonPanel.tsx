@@ -6,6 +6,7 @@ import type { JobContextSetting } from '@/types';
 import { cn } from '@/lib/utils';
 import { createPerson } from '@/api/people.api';
 import { getJobContexts } from '@/api/contexts.api';
+import { PanelCloseButton } from '@/components/ui/PanelCloseButton';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -119,14 +120,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
               <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
                 New Person
               </p>
-              <button
-                onClick={handleClose}
-                className="p-1 -mr-1 transition-colors text-stone-400 hover:text-stone-700"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+              <PanelCloseButton onClick={handleClose} ariaLabel="Close new person panel" />
             </div>
 
             {/* Form */}
