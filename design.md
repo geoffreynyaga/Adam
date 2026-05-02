@@ -76,8 +76,8 @@ Each step is one commit. Do not commit until user reviews.
 - [x] **2. Sidebar.** Restyle `components/layout/Sidebar.tsx` to frosted panel, breathing brand dot (4s pulse), Geist labels, mono level/xp line removed (replace with name only). Keep existing nav items + routes.
   - Notes: Frosted gradient panel (`rgba(255,255,255,.45→.20)` + `backdrop-blur-md`). Tried `adam_logo.png` brand image; reverted to Fraunces "ADAM" wordmark (logo too small at sidebar scale). Brand-breathe keyframe added in `input.css`. Active nav = `bg-white/78` + 3px orange left bar via `::before`. Footer: gradient lilac→peach avatar with first initial in Fraunces, name only, no XP/level. Dashed top border on footer. Geist on all labels.
 
-- [ ] **3. PageWrapper + WarRoom morning header.** Move title out of `PageWrapper` border-stroked header into a transparent header. `WarRoom` gets a `Morning` block: Fraunces greeting with italic orange last word, mono date eyebrow, Caveat sub ("the deck is stacked. let's clear it."), notification + quick-capture icon buttons. No weather, no XP pill.
-  - Notes:
+- [x] **3. PageWrapper + WarRoom morning header.** Move title out of `PageWrapper` border-stroked header into a transparent header. `WarRoom` gets a `Morning` block: Fraunces greeting with italic orange last word, mono date eyebrow, Caveat sub ("the deck is stacked. let's clear it."), notification + quick-capture icon buttons. No weather, no XP pill.
+  - Notes: WarRoom drops `PageWrapper` and builds its own shell. New `MorningHeader` + `IconBtn` components inline. Squiggle underline on the italic-orange first name via inline SVG bg. Notification button → `/ui/suggestions/`, plus → `/ui/tasks/` (real wiring later). `Up next` and `This week` labels migrated to `.eyebrow` utility class. Other pages still use `PageWrapper` until step 11; will revisit then.
 
 - [ ] **4. BriefingCard restyled as Threat brief.** Frosted card, mono eyebrow with breathing dot, Fraunces title with italic orange tail, Caveat foot line. Keep expand/collapse + status logic. Drop dot-color triplet; status shows in eyebrow text only.
   - Notes:

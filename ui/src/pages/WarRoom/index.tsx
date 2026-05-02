@@ -3,7 +3,6 @@ import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { CalendarPreview } from './CalendarPreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MoodCheckInCard } from '@/components/mood/MoodCheckInCard';
-import { PageWrapper } from '@/components/layout/PageWrapper';
 import { PeopleToPing } from './PeopleToPing';
 import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
@@ -16,10 +15,9 @@ import { getTasks } from '@/api/tasks.api';
 import { getTodayBriefing } from '@/api/intelligence.api';
 import { getWeeklyStats } from '@/api/tasks.api';
 import { motion } from 'framer-motion';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 
 // ─── Up Next grid ─────────────────────────────────────────────────────────────
 
@@ -65,13 +63,104 @@ function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick
 }
 
 function RightSideLabel({ children }: { children: string }) {
+  return <p className="eyebrow mb-2">{children}</p>;
+}
+
+// ─── Morning header ──────────────────────────────────────────────────────────
+
+const SQUIGGLE_BG =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12'><path d='M2 8 Q 50 1 100 6 T 198 5' stroke='%23E8540D' stroke-width='2.2' fill='none' stroke-linecap='round'/></svg>\") no-repeat center/100% 100%";
+
+function MorningHeader({ firstName }: { firstName?: string }) {
+  const navigate = useNavigate();
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const emphasized = firstName ?? 'morning';
+  const prefix = firstName ? 'Good morning, ' : 'Good ';
+
   return (
-    <p
-      className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-2"
-      style={{ fontFamily: 'Syne, ui-sans-serif' }}
+    <header className="flex flex-shrink-0 items-start justify-between gap-6 px-4 pt-7 pb-3 md:px-12 md:pt-8">
+      <div className="flex flex-col min-w-0">
+        <span className="eyebrow mb-2">{today}</span>
+        <h1
+          className="text-ink leading-[1.05] tracking-[-0.015em]"
+          style={{
+            fontFamily: 'Fraunces, ui-serif',
+            fontWeight: 300,
+            fontSize: 'clamp(28px, 4.2vw, 40px)',
+            fontVariationSettings: '"opsz" 144, "SOFT" 80',
+          }}
+        >
+          {prefix}
+          <span className="relative inline-block text-primary italic font-normal">
+            {emphasized}
+            <span
+              aria-hidden="true"
+              className="absolute left-[-2%] right-[-4%] -bottom-2 h-[11px] pointer-events-none"
+              style={{ background: SQUIGGLE_BG }}
+            />
+          </span>
+          .
+        </h1>
+        <span
+          className="mt-2 text-primary self-start"
+          style={{
+            fontFamily: 'Caveat, cursive',
+            fontSize: 20,
+            fontWeight: 500,
+            transform: 'rotate(-1.2deg)',
+            display: 'inline-block',
+          }}
+        >
+          the deck is stacked. let's clear it.
+        </span>
+      </div>
+
+      <div className="flex flex-shrink-0 items-center gap-3">
+        <IconBtn label="Notifications" onClick={() => navigate('/ui/suggestions/')}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
+        </IconBtn>
+        <IconBtn label="Quick capture" onClick={() => navigate('/ui/tasks/')}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+        </IconBtn>
+      </div>
+    </header>
+  );
+}
+
+function IconBtn({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="flex items-center justify-center w-[38px] h-[38px] rounded-full border border-ink/10 text-ink transition-all duration-200 hover:-translate-y-px hover:bg-white hover:shadow-[0_6px_14px_-8px_rgba(42,36,64,.2)]"
+      style={{
+        background: 'rgba(255,255,255,.62)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+      }}
     >
       {children}
-    </p>
+    </button>
   );
 }
 
@@ -265,11 +354,11 @@ export function WarRoom() {
     .filter(t => t.id !== bossAlertTask?.id)
     .slice(0, 9);
 
-  const greeting = me?.first_name ? `Good morning, ${me.first_name}.` : 'Good morning.';
-
   return (
     <>
-    <PageWrapper title={greeting}>
+    <div className="flex flex-col h-full">
+      <MorningHeader firstName={me?.first_name} />
+      <main className="flex-1 overflow-y-auto px-4 pt-3 pb-10 md:px-12">
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 
         {/* ── Main column ──────────────────────────────── */}
@@ -296,12 +385,7 @@ export function WarRoom() {
 
           {!isLoading && upNext.length > 0 && (
             <div>
-              <p
-                className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3"
-                style={{ fontFamily: 'Syne, ui-sans-serif' }}
-              >
-                Up next
-              </p>
+              <p className="eyebrow mb-3">Up next</p>
               <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
             </div>
           )}
@@ -342,7 +426,8 @@ export function WarRoom() {
         </div>
 
       </div>
-    </PageWrapper>
+      </main>
+    </div>
     <EditTaskPanel task={editingTask} onClose={() => setEditingTask(null)} />
     </>
   );
