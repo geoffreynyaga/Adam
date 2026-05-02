@@ -11,6 +11,7 @@ import { CalendarToolbar } from '@/components/calendar/CalendarToolbar';
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
 import { StagedEventDetailPanel } from '@/components/calendar/StagedEventDetailPanel';
 import { Button } from '@/components/ui/Button';
+import { CalendarGlyph } from '@/components/ui/CalendarGlyph';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { CalendarSettings, Meeting, StagedCalendarEvent, getCalendarSettings, getMeetingDetail, getMeetings, getStagedEvents } from '@/api/calendar.api';
 
@@ -251,12 +252,7 @@ export function Calendar() {
                 label: format(date, 'EEE d MMM'),
               })}
               <div className="flex flex-col items-center justify-center py-20 text-stone-400">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mb-3 opacity-40">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
+                <CalendarGlyph width={32} height={32} strokeWidth={1.5} className="mb-3 opacity-40" />
                 <p className="text-sm font-medium">Nothing on this day</p>
                 <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
               </div>
@@ -306,4 +302,3 @@ export function Calendar() {
     </>
   );
 }
-
