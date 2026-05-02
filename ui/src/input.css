@@ -146,6 +146,16 @@ body::before {
   }
 }
 
+/* ─── Brand pulse ─────────────────────────────────────────────────────── */
+@keyframes brand-breathe {
+  0%, 100% { transform: scale(1);    opacity: .95; }
+  50%      { transform: scale(1.25); opacity: .7; }
+}
+
+.brand-dot {
+  animation: brand-breathe 4s ease-in-out infinite;
+}
+
 /* ─── Existing keyframes (kept) ─────────────────────────────────────────── */
 @keyframes mood-pulse-core {
   0%, 100% { transform: scale(1); }
