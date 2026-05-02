@@ -4,43 +4,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IncomeSourceOption } from '@/api/finance.api';
 import { financeApi } from '@/api/finance.api';
 import { useState } from 'react';
-
-function slugify(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
+import { useSlugDraft } from './_shared';
 
 function NewIncomeSourceForm({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
-  const [label, setLabel] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugDirty, setSlugDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { label, slug, error, setError, onLabelChange, onSlugChange, reset } = useSlugDraft();
 
   const mutation = useMutation({
     mutationFn: (payload: Partial<IncomeSourceOption>) => financeApi.createIncomeSource(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['finance', 'income-sources'] });
-      setLabel('');
-      setSlug('');
-      setSlugDirty(false);
+      reset();
       onDone();
     },
     onError: (err: Error) => setError(err.message),
   });
-
-  const onLabelChange = (v: string) => {
-    setLabel(v);
-    if (!slugDirty) setSlug(slugify(v));
-  };
-
-  const onSlugChange = (v: string) => {
-    setSlug(slugify(v));
-    setSlugDirty(true);
-  };
 
   const submit = () => {
     setError(null);
