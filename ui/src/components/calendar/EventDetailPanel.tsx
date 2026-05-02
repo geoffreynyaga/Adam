@@ -17,6 +17,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
+import { validateAttendeeInput } from './attendeeHelpers';
+import { getEventTimeRange } from './eventTimeRange';
 import { format } from 'date-fns';
 
 // ─── Suggestion item ──────────────────────────────────────────────────────────
@@ -321,13 +323,8 @@ function AttendeeAdder({
   });
 
   function handleAdd() {
-    const name = newName.trim();
-    const email = newEmail.trim().toLowerCase();
-    if (!name && !email) { setAddError('Enter a name or email.'); return; }
-    const dup = attendees.some(
-      a => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
-    );
-    if (dup) { setAddError('Already in the list.'); return; }
+    const { name, email, error } = validateAttendeeInput(newName, newEmail, attendees);
+    if (error) { setAddError(error); return; }
     setAddError('');
     setContactNote('');
 
@@ -406,15 +403,7 @@ export function EventDetailPanel({
   isLoading: boolean;
   onClose: () => void;
 }) {
-  const startDate = event.starts_at ? new Date(event.starts_at) : null;
-  const endDate = event.ends_at ? new Date(event.ends_at) : null;
-  const startFmt = startDate && !isNaN(startDate.getTime()) ? format(startDate, 'EEE d MMM, HH:mm') : '';
-  const endFmt = endDate && !isNaN(endDate.getTime()) ? format(endDate, 'HH:mm') : '';
-  const durationMs = startDate && endDate ? endDate.getTime() - startDate.getTime() : 0;
-  const durationMin = Math.round(durationMs / 60000);
-  const durationLabel = durationMin < 60
-    ? `${durationMin}m`
-    : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
+  const { startFmt, endFmt, durationLabel } = getEventTimeRange(event.starts_at, event.ends_at);
 
   const dotColor = event.job_context?.color_hex ?? '#78716c';
   const qc = useQueryClient();

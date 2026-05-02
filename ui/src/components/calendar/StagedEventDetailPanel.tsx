@@ -10,9 +10,10 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { createMood } from '@/api/mood.api';
-import { format } from 'date-fns';
 import { getJobContexts } from '@/api/contexts.api';
 import { getProjects } from '@/api/tasks.api';
+import { validateAttendeeInput } from './attendeeHelpers';
+import { getEventTimeRange } from './eventTimeRange';
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -79,19 +80,9 @@ function AttendeeEditor({
   });
 
   function handleAdd() {
-    const name = newName.trim();
-    const email = newEmail.trim().toLowerCase();
-
-    if (!name && !email) {
-      setAddError('Enter a name or email.');
-      return;
-    }
-
-    const duplicate = attendees.some(
-      (a) => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
-    );
-    if (duplicate) {
-      setAddError('Already in the list.');
+    const { name, email, error } = validateAttendeeInput(newName, newEmail, attendees);
+    if (error) {
+      setAddError(error);
       return;
     }
 
@@ -519,16 +510,7 @@ export function StagedEventDetailPanel({
 
   const event = { ...initialEvent, attendees_json: attendees };
 
-  const startDate = event.starts_at ? new Date(event.starts_at) : null;
-  const endDate = event.ends_at ? new Date(event.ends_at) : null;
-  const startFmt = startDate && !isNaN(startDate.getTime()) ? format(startDate, 'EEE d MMM, HH:mm') : '';
-  const endFmt = endDate && !isNaN(endDate.getTime()) ? format(endDate, 'HH:mm') : '';
-  const durationMs = startDate && endDate ? endDate.getTime() - startDate.getTime() : 0;
-  const durationMin = Math.round(durationMs / 60000);
-  const durationLabel =
-    durationMin < 60
-      ? `${durationMin}m`
-      : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
+  const { startFmt, endFmt, durationLabel } = getEventTimeRange(event.starts_at, event.ends_at);
 
   return (
     <>
