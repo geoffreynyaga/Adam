@@ -94,8 +94,8 @@ Each step is one commit. Do not commit until user reviews.
 - [x] **8. StaleItemsSection.** Sage band background, Caveat tagline ("they want a verdict"), mono item count. Existing reschedule/archive actions kept.
   - Notes: Sage gradient band wrapper (rgba 229,237,223 .65→.85, sage border, 20r, blur 10). Fraunces 24 light "Going _stale_." with italic-sage tail + Caveat tilted "they want a verdict". Mono `N ITEMS` count on right. `StaleItemRow` stripped of white card chrome — dust glyph + title + mono `untouched · Nd` + sage-bordered Reactivate / muted Dismiss. Big day-counter "scream" replaced with calmer mono meta (amber tint at 7+ days).
 
-- [ ] **9. PeopleToPing avatar row.** Horizontal scroll row of circular initials, overdue dot indicator, Geist names + mono "last contact" meta. Derive overdue from existing relationship data.
-  - Notes:
+- [x] **9. PeopleToPing avatar row.** Horizontal scroll row of circular initials, overdue dot indicator, Geist names + mono "last contact" meta. Derive overdue from existing relationship data.
+  - Notes: Frosted card wrapper, eyebrow + mono `N overdue` count. 108px wide person buttons in horizontal scroll. 48px Fraunces-initial avatar with 4-tone gradient picked by jobContext (personal→green, precision_drones→cool, canonical→warm) with name-hash fallback. Amber/red overdue dot top-right (amber ≤2d late or due-today, red 3d+). Mono meta: `2d late` / `today` / `tomorrow` / `in Nd` / `no date`. Dropped PingCard / DueDisplay / CountdownTimer / SectionHeader / org-row / interaction-type pill / summary.
 
 - [ ] **10. Dual-job balance.** New section above stale (or below up-next) reading from `weeklyStats.context_breakdown`. Three bars, swatch + mono percent. Caveat tilt headline ("tilt: 64% canonical, 18% personal") computed live.
   - Notes:
