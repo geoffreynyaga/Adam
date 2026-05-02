@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-type PeopleView = 'list' | 'map';
+type PeopleView = 'list' | 'graph';
 
 interface ViewToggleProps {
   active: PeopleView;
@@ -10,7 +10,7 @@ interface ViewToggleProps {
 export function ViewToggle({ active, onChange }: ViewToggleProps) {
   return (
     <div className="flex items-center bg-stone-100 rounded-md p-0.5">
-      {(['list', 'map'] as PeopleView[]).map(v => (
+      {(['list', 'graph'] as PeopleView[]).map(v => (
         <button
           key={v}
           onClick={() => onChange(v)}

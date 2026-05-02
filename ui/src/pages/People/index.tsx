@@ -59,7 +59,7 @@ function adaptContact(c: ApiContact): Contact {
   };
 }
 
-type PeopleView = 'list' | 'map';
+type PeopleView = 'list' | 'graph';
 
 function strengthColor(score: number) {
   if (score >= 70) return '#16A34A';
@@ -325,7 +325,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
 export function People() {
   const [selected, setSelected] = useState<ApiContact | null>(null);
   const [contextFilter, setContextFilter] = useState<number | null>(null);
-  const [view, setView] = useState<PeopleView>('list');
+  const [view, setView] = useState<PeopleView>('graph');
   const [createOpen, setCreateOpen] = useState(false);
 
   const { data: apiContacts = [] as ApiContact[], isLoading, isError } = useQuery<ApiContact[]>({
@@ -362,7 +362,7 @@ export function People() {
     <PageWrapper
       title="People"
       subtitle={isLoading ? 'Loading...' : `${filtered.length} contacts`}
-      mainClassName={view === 'map' ? 'p-0 overflow-hidden flex flex-col' : ''}
+      mainClassName={view === 'graph' ? 'p-0 overflow-hidden flex flex-col' : ''}
       action={
         <div className="flex items-center gap-2">
           <ViewToggle active={view} onChange={setView} />
@@ -439,7 +439,7 @@ export function People() {
         </div>
       )}
 
-      {!isLoading && !isError && view === 'map' && (
+      {!isLoading && !isError && view === 'graph' && (
         <div className="h-full min-h-0">
           <RelationshipGraph
             contacts={graphContacts}
