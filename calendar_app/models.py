@@ -13,7 +13,9 @@ class StagedCalendarEvent(models.Model):
     title = models.CharField(max_length=500)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
-    starts_on_date = models.DateField()
+    # Derived from starts_at by save(); kept as a real column for index-only
+    # day-bucket queries and timezone-stable day grouping. Never edit directly.
+    starts_on_date = models.DateField(editable=False)
     location = models.CharField(max_length=500, blank=True, default='')
     organizer_email = models.EmailField(blank=True, default='')
     attendees_json = models.JSONField(default=list)
@@ -32,6 +34,11 @@ class StagedCalendarEvent(models.Model):
             models.Index(fields=['user', 'starts_on_date']),
             models.Index(fields=['user', 'device_calendar_id']),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.starts_at:
+            self.starts_on_date = self.starts_at.date()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f'{self.title} ({self.starts_at:%Y-%m-%d %H:%M})'
@@ -55,7 +62,8 @@ class Meeting(models.Model):
     title = models.CharField(max_length=500)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
-    starts_on_date = models.DateField()
+    # Derived from starts_at by save(); see StagedCalendarEvent.starts_on_date.
+    starts_on_date = models.DateField(editable=False)
     location = models.CharField(max_length=500, blank=True, default='')
     organizer_email = models.EmailField(blank=True, default='')
     attendees_json = models.JSONField(default=list)
@@ -107,6 +115,11 @@ class Meeting(models.Model):
             models.Index(fields=['user', 'starts_on_date']),
             models.Index(fields=['user', 'device_calendar_id']),
         ]
+
+    def save(self, *args, **kwargs):
+        if self.starts_at:
+            self.starts_on_date = self.starts_at.date()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f'{self.title} ({self.starts_at:%Y-%m-%d %H:%M})'

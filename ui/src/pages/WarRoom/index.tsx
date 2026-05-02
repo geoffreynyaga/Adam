@@ -407,23 +407,30 @@ export function WarRoom() {
           <CalendarPreview />
           <PendingSuggestionsCard />
 
-          <div>
+          <div
+            className="relative overflow-hidden border border-ink/10 rounded-[18px] p-4"
+            style={{
+              background: 'linear-gradient(160deg, rgba(239,230,240,.85), rgba(255,255,255,.55))',
+              backdropFilter: 'blur(14px)',
+              WebkitBackdropFilter: 'blur(14px)',
+            }}
+          >
             <RightSideLabel>This week</RightSideLabel>
-            <div className="space-y-2">
+            <div className="grid grid-cols-3 gap-2.5">
               <StatCard
-                label="Tasks completed"
+                label="Done"
                 value={weeklyStats?.tasks_completed ?? '—'}
                 sub="this week"
               />
               <StatCard
                 label="On time"
                 value={weeklyStats ? `${weeklyStats.on_time_rate}%` : '—'}
-                sub="completed on time"
+                sub="of done"
               />
               <StatCard
                 label="Overdue"
                 value={weeklyStats?.tasks_overdue ?? '—'}
-                sub="lower is better"
+                sub="lower better"
               />
             </div>
             {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (

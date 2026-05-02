@@ -54,7 +54,7 @@ function ScoreButton({ score, selected, onSelect }: { score: MoodScore; selected
       >
         <span className="text-xs font-semibold text-stone-900">{score}</span>
       </div>
-      <span className={`text-[10px] ${selected ? 'text-stone-700' : 'text-stone-400'}`}>{meta.label}</span>
+      <span className={`text-[10px] ${selected ? 'text-ink' : 'text-ink-2'}`}>{meta.label}</span>
     </button>
   );
 }
@@ -78,7 +78,7 @@ function EnergyButton({ value, selected, onSelect }: { value: number; selected: 
       >
         <span className="text-xs font-semibold text-stone-700">{value}</span>
       </div>
-      <span className={`text-[10px] ${selected ? 'text-stone-600' : 'text-stone-400'}`}>{meta.label}</span>
+      <span className={`text-[10px] ${selected ? 'text-ink' : 'text-ink-2'}`}>{meta.label}</span>
     </button>
   );
 }
@@ -160,7 +160,16 @@ export function MoodCheckInCard({
   }
 
   return (
-    <div className="overflow-hidden bg-white border border-stone-200 rounded-xl">
+    <div
+      className="relative overflow-hidden border border-ink/10 rounded-[18px]"
+      style={{
+        background:
+          'linear-gradient(160deg, rgba(251,228,210,.95), rgba(247,201,168,.4) 60%, rgba(255,255,255,.55))',
+        backdropFilter: 'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        boxShadow: '0 16px 40px -24px rgba(232,84,13,.35)',
+      }}
+    >
       <AnimatePresence mode="wait">
 
         {cardState !== 'form' && (
@@ -212,7 +221,7 @@ export function MoodCheckInCard({
               </p>
               <button
                 onClick={() => setCardState('idle')}
-                className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+                className="text-xs text-ink-2 hover:text-ink transition-colors"
               >
                 Cancel
               </button>
@@ -220,7 +229,7 @@ export function MoodCheckInCard({
 
             {/* Mood score row */}
             <div>
-              <span className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-stone-400">Mood</span>
+              <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-ink-2">Mood</span>
               <div className="flex items-start justify-between gap-1">
                 {[0, 1, 2, 3, 4, 5].map(v => (
                   <ScoreButton key={v} score={v as MoodScore} selected={score === v} onSelect={setScore} />
@@ -233,11 +242,11 @@ export function MoodCheckInCard({
 
             <div>
               <span
-                className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-stone-400"
+                className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-ink-2"
                 title="How activated, not how good"
               >
                 Energy
-                <span className="ml-1 normal-case font-normal text-stone-300">Low/calm to High/wired</span>
+                <span className="ml-1 normal-case font-normal text-ink-2/70">Low/calm to High/wired</span>
               </span>
               <div className="flex items-start justify-between gap-1">
                 {[0, 1, 2, 3, 4, 5].map(v => (
@@ -253,7 +262,7 @@ export function MoodCheckInCard({
                   key={m}
                   onClick={() => setMode(m)}
                   className={`px-3 py-1 text-[11px] font-medium rounded-full transition-colors ${
-                    mode === m ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'
+                    mode === m ? 'bg-white text-ink shadow-sm' : 'text-ink-2'
                   }`}
                 >
                   {m === 'now' ? 'Now' : 'Window'}
@@ -265,7 +274,7 @@ export function MoodCheckInCard({
               <div className="grid grid-cols-2 gap-3">
                 {([['Start', startHour, setStartHour], ['End', endHour, setEndHour]] as const).map(([label, val, setter]) => (
                   <label key={label} className="block">
-                    <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-stone-400">{label}</span>
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-ink-2">{label}</span>
                     <select
                       value={val}
                       onChange={e => setter(e.target.value)}
@@ -280,7 +289,7 @@ export function MoodCheckInCard({
 
             {/* Labels */}
             <div>
-              <span className="mb-2 block text-[11px] font-medium uppercase tracking-wide text-stone-400">What is shaping it?</span>
+              <span className="mb-2 block text-[11px] font-semibold uppercase tracking-wide text-ink-2">What is shaping it?</span>
               <div className="flex flex-wrap gap-1.5">
                 {MOOD_LABEL_OPTIONS.map(opt => (
                   <button
@@ -289,7 +298,7 @@ export function MoodCheckInCard({
                     className={`rounded-full border px-3 py-1 text-xs transition-colors ${
                       labels.includes(opt.value)
                         ? 'border-orange-200 bg-orange-50 text-[#EA580C]'
-                        : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
+                        : 'border-ink/15 bg-white/80 text-ink-2 hover:border-ink/30'
                     }`}
                   >
                     {opt.label}
