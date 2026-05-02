@@ -3,70 +3,52 @@ import { cn } from '@/lib/utils';
 import { daysFromNow, formatMinutes } from '@/lib/datetime';
 import { getUrgencyLevel } from '@/lib/urgency';
 
-import { BossIndicator } from '@/components/ui/BossIndicator';
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
-import { CountdownTimer } from '@/components/ui/CountdownTimer';
 
-// ─── Urgency label ───────────────────────────────────────────────────────────
-// Plain text label, no boxes or borders. Overdue gets darker text.
+// ─── Context palette ─────────────────────────────────────────────────────────
+// 2px top accent line + ctx-tinted text label. Never a left border, never a
+// tinted card background.
 
-function UrgencyLabel({ label, urgency }: { label: string; urgency: UrgencyLevel }) {
-  const isOverdue = urgency === 'critical' || urgency === 'overdue';
-  return (
-    <span
-      className={cn(
-        'text-[10px] font-medium tracking-wide',
-        isOverdue ? 'text-stone-700' : 'text-stone-500',
-      )}
-      style={{ fontFamily: 'Syne, ui-sans-serif' }}
-    >
-      {label}
-    </span>
-  );
+const CTX_COLOR: Record<string, string> = {
+  canonical: '#E8540D',
+  precision_drones: '#6E66C9',
+  personal: '#5A8A6E',
+};
+
+function ctxColor(slug?: string): string {
+  return (slug && CTX_COLOR[slug]) || '#8A8499';
 }
 
-// ─── Urgency metadata ─────────────────────────────────────────────────────────
+// ─── Lateness label ──────────────────────────────────────────────────────────
 
-interface UrgencyMeta {
-  labelText: string;
-}
-
-function getMeta(urgency: UrgencyLevel, deadline?: string): UrgencyMeta {
-  const days = deadline ? daysFromNow(deadline) : 0;
-  const absDays = Math.abs(days);
-
+function getLateLabel(urgency: UrgencyLevel, deadline?: string): string {
+  if (!deadline) return '';
+  const days = daysFromNow(deadline);
+  const abs = Math.abs(days);
   switch (urgency) {
     case 'critical':
     case 'overdue':
-      return { labelText: `overdue · ${absDays}d` };
+      return `overdue · ${abs}d`;
     case 'due-today':
-      return { labelText: 'due today' };
+      return 'due today';
     case 'urgent':
-      return { labelText: 'tomorrow' };
+      return 'tomorrow';
     default:
-      return { labelText: '' };
+      return '';
   }
 }
 
-// ─── Hourglass icon — effort estimate ─────────────────────────────────────────
-
-function HourglassIcon() {
-  return (
-    <svg width="11" height="11" viewBox="0 0 16 16" fill="none"
-         stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 2h8M4 14h8" />
-      <path d="M5 2v2.5L8 8l3-3.5V2" />
-      <path d="M5 14v-2.5L8 8l3 3.5V14" />
-    </svg>
-  );
+function formatDeadline(deadline?: string): string {
+  if (!deadline) return '';
+  const days = daysFromNow(deadline);
+  if (days < 0) return `+ ${Math.abs(days)}d`;
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return `in ${days}d`;
+  return `in ${days}d`;
 }
 
-// ─── Card ─────────────────────────────────────────────────────────────────────
-// Design approach: all cards share the same white background. Urgency is
-// communicated through typography (weight, size, tracking) and a small
-// pulsing dot for overdue items. This follows the pattern used by Calm and
-// Nike Training Club where intensity is felt through density and weight,
-// not background color fills.
+// ─── Card ────────────────────────────────────────────────────────────────────
 
 interface UrgentTaskCardProps {
   task: Task;
@@ -76,88 +58,110 @@ interface UrgentTaskCardProps {
   onClick?: () => void;
 }
 
-export function UrgentTaskCard({ task, size = 'normal', rotation, isHero = false, onClick }: UrgentTaskCardProps) {
-  const urgency    = getUrgencyLevel(task.deadline);
-  const meta       = getMeta(urgency, task.deadline);
-  const isBoss     = task.villainLevel === 'boss';
-  const isCritical = urgency === 'critical';
-  const isLarge    = size === 'large';
+export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: UrgentTaskCardProps) {
+  const urgency = getUrgencyLevel(task.deadline);
+  const lateLabel = getLateLabel(urgency, task.deadline);
+  const isOverdue = urgency === 'critical' || urgency === 'overdue';
+  const isLarge = size === 'large';
 
   const currentSubtask = task.subtasks?.find(
     s => s.id === task.currentSubtaskId && s.status === 'active'
   );
 
   const tilt = rotation ?? (isLarge ? '-rotate-1' : 'rotate-1');
+  const accent = ctxColor(task.jobContext);
+  const ctxLabel = task.jobContext.replace('_', ' ');
 
   return (
     <div
       onClick={onClick}
-      style={{ fontFamily: 'Inter, ui-sans-serif' }}
       className={cn(
-        'relative rounded-2xl border cursor-pointer transition-all duration-300 group',
-        'hover:rotate-0 hover:-translate-y-1 hover:shadow-md',
+        'card-frost relative cursor-pointer transition-all duration-300 group flex flex-col gap-2.5 overflow-hidden',
+        'hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_18px_30px_-20px_rgba(42,36,64,.18)] hover:bg-white/80',
         tilt,
-        // All cards: white bg, stone border. Critical gets a heavier border.
-        isCritical
-          ? 'bg-white border-stone-400 shadow-sm'
-          : 'bg-white border-stone-200 shadow-sm',
-        isLarge ? 'p-7' : 'p-5',
+        isLarge ? 'p-5 min-h-[180px]' : 'p-4 min-h-[160px]',
       )}
+      style={{ borderRadius: 16 }}
     >
-      {/* Row 1 -- source icon + urgency badge + optional pulsing dot */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <TaskSourceIcon source={task.source} size={isLarge ? 22 : 18} />
-          {isCritical && (
-            <span className="inline-block w-1.5 h-1.5 rounded-full bg-stone-900 animate-pulse" />
-          )}
-          {meta.labelText && <UrgencyLabel label={meta.labelText} urgency={urgency} />}
-          {isBoss && <BossIndicator />}
-        </div>
-        <span className="text-[11px] text-stone-400">
-          {task.jobContext.replace('_', ' ')}
+      {/* Top accent line — ctx color, opacity .6 */}
+      <span
+        aria-hidden="true"
+        className="absolute left-0 right-0 top-0 h-[2px] pointer-events-none"
+        style={{ background: accent, opacity: 0.6 }}
+      />
+
+      {/* Priority dot top-right */}
+      {task.priority >= 4 && (
+        <span
+          aria-hidden="true"
+          className="absolute top-3.5 right-3.5 w-2 h-2 rounded-full"
+          style={{ background: task.priority >= 5 ? '#DC2626' : '#D97706' }}
+        />
+      )}
+
+      {/* Eyebrow row */}
+      <div
+        className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.1em] text-mute font-medium"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+      >
+        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] bg-ink/[0.06] text-ink-2 flex-shrink-0">
+          <TaskSourceIcon source={task.source} size={9} />
         </span>
+        {lateLabel && (
+          <>
+            <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>{lateLabel}</span>
+            <span className="w-1 h-1 rounded-full bg-current opacity-60" />
+          </>
+        )}
+        <span style={{ color: accent }}>{ctxLabel}</span>
       </div>
 
-      {/* Title -- critical tasks get heavier weight and tighter tracking */}
-      <p
-        className={cn(
-          'leading-snug text-stone-900',
-          isLarge
-            ? isCritical
-              ? 'text-xl font-semibold'
-              : 'text-lg font-medium'
-            : isCritical
-              ? 'text-sm font-semibold'
-              : 'text-sm font-medium',
-        )}
+      {/* Title */}
+      <h4
+        className="m-0 leading-[1.35] text-ink"
+        style={{
+          fontFamily: 'Geist, ui-sans-serif',
+          fontWeight: task.priority >= 5 ? 600 : 500,
+          fontSize: isLarge ? 18 : 15.5,
+          letterSpacing: '-0.005em',
+        }}
       >
         {task.title}
-      </p>
+      </h4>
 
-      {/* Project -- zsh-style indent under title */}
+      {/* Project / subtask sub-line, kept low-key */}
       {task.project && (
-        <div className="flex items-center gap-1.5 mt-1">
-          <span className="select-none text-xs font-mono text-stone-300">└</span>
-          <p className="text-xs truncate text-stone-400">{task.project.title}</p>
-        </div>
+        <p className="text-[12px] text-ink-2/60 truncate">
+          <span className="font-mono mr-1.5 opacity-60">└</span>
+          {task.project.title}
+        </p>
       )}
-
-      {/* Active subtask */}
       {currentSubtask && (
-        <div className="flex items-start gap-1.5 mt-2 pt-2 border-t border-stone-100">
-          <span className="select-none mt-px flex-shrink-0 text-xs font-mono text-stone-300">└</span>
-          <p className="text-xs leading-snug truncate text-stone-500">{currentSubtask.title}</p>
-        </div>
+        <p className="text-[12px] text-ink-2/60 truncate">
+          <span className="font-mono mr-1.5 opacity-60">→</span>
+          {currentSubtask.title}
+        </p>
       )}
 
-      {/* Footer -- effort + countdown */}
-      <div className="flex items-center justify-between mt-3 pt-3 border-t border-stone-100">
-        <div className="flex items-center gap-1 text-stone-400">
-          <HourglassIcon />
-          <span className="text-xs font-medium">{formatMinutes(task.estimatedMinutes)}</span>
-        </div>
-        {task.deadline && <CountdownTimer deadline={task.deadline} />}
+      {/* Footer: estimate pill + deadline */}
+      <div className="flex items-center gap-2 mt-auto pt-1 flex-wrap">
+        <span
+          className="px-2 py-0.5 rounded-full text-[10px] tracking-[.04em] font-medium text-ink-2 bg-ink/[0.05]"
+          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        >
+          {formatMinutes(task.estimatedMinutes)}
+        </span>
+        {task.deadline && (
+          <span
+            className="ml-auto text-[11px] tracking-[.04em] font-medium"
+            style={{
+              fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+              color: isOverdue ? '#DC2626' : '#E8540D',
+            }}
+          >
+            {formatDeadline(task.deadline)}
+          </span>
+        )}
       </div>
     </div>
   );
