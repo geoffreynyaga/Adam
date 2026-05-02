@@ -1,12 +1,19 @@
-import type { ToolbarProps } from 'react-big-calendar';
 import { format } from 'date-fns';
+
+import type { CalendarView } from './CalendarGrid';
+
+interface CalendarToolbarProps {
+  label: string;
+  date: Date;
+  view: CalendarView;
+  views: CalendarView[];
+  onNavigate: (action: 'TODAY' | 'PREV' | 'NEXT') => void;
+  onView: (view: CalendarView) => void;
+}
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function CalendarToolbar({ label, date, view, views, onNavigate, onView }: ToolbarProps) {
-  // views can be string[] or a ViewsProps record — normalise to string[]
-  const viewList: string[] = Array.isArray(views) ? views : Object.keys(views);
-
+export function CalendarToolbar({ label, date, view, views, onNavigate, onView }: CalendarToolbarProps) {
   const isDay = view === 'day';
   const dayLabel = isDay ? format(date, 'EEE d MMM') : format(date, 'MMM yyyy');
 
@@ -62,12 +69,12 @@ export function CalendarToolbar({ label, date, view, views, onNavigate, onView }
       </div>
 
       {/* View switcher */}
-      {viewList.length > 1 && (
+      {views.length > 1 && (
         <div className="flex items-center gap-0.5 bg-stone-100 rounded-md p-0.5 flex-shrink-0">
-          {viewList.map(v => (
+          {views.map(v => (
             <button
               key={v}
-              onClick={() => onView(v as typeof view)}
+              onClick={() => onView(v)}
               className={[
                 'px-2.5 py-1 rounded text-xs font-medium capitalize transition-colors',
                 v === view
