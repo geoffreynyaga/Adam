@@ -9,7 +9,8 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import type { JobContextSetting, Task } from '@/types';
-import { cn, daysFromNow, formatDate, formatMinutes } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 

@@ -9,7 +9,7 @@ import { StaleItemsSection } from './StaleItemsSection';
 import { StatCard } from '@/components/ui/StatCard';
 import type { Task } from '@/types';
 import { UrgentTaskCard } from '@/components/tasks/UrgentTaskCard';
-import { daysFromNow } from '@/lib/utils';
+import { daysFromNow } from '@/lib/datetime';
 import { getMe } from '@/api/accounts.api';
 import { getMeetingSuggestions } from '@/api/calendar.api';
 import { getTasks } from '@/api/tasks.api';

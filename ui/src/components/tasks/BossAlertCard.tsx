@@ -1,4 +1,5 @@
-import { cn, daysFromNow, formatMinutes, naturalDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { daysFromNow, formatMinutes, naturalDate } from '@/lib/datetime';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { Button } from '@/components/ui/Button';

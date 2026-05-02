@@ -8,7 +8,7 @@ import { PageWrapper } from '@/components/layout/PageWrapper';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatCard } from '@/components/ui/StatCard';
 import { XPBar } from './XPBar';
-import { formatMinutes } from '@/lib/utils';
+import { formatMinutes } from '@/lib/datetime';
 
 export function Metrics() {
   return (

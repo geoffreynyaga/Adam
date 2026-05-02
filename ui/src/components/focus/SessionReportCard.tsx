@@ -1,6 +1,6 @@
 import { FocusSession } from '@/types';
 import { Button } from '@/components/ui/Button';
-import { formatMinutes } from '@/lib/utils';
+import { formatMinutes } from '@/lib/datetime';
 
 interface SessionReportCardProps {
   session: FocusSession;

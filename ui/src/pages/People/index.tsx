@@ -7,7 +7,7 @@ import { PageWrapper } from '@/components/layout/PageWrapper';
 import { RelationshipGraph } from '@/components/people/RelationshipGraph';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { ViewToggle } from './ViewToggle';
-import { formatDate } from '@/lib/utils';
+import { formatDate } from '@/lib/datetime';
 import { getPeopleList, updatePerson } from '@/api/people.api';
 import { getJobContexts } from '@/api/contexts.api';
 import type { Contact, JobContext, RelationshipStrength } from '@/types';

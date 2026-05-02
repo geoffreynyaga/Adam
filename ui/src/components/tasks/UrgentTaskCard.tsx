@@ -1,5 +1,7 @@
 import { Task, UrgencyLevel } from '@/types';
-import { cn, daysFromNow, formatMinutes, getUrgencyLevel } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import { daysFromNow, formatMinutes } from '@/lib/datetime';
+import { getUrgencyLevel } from '@/lib/urgency';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
