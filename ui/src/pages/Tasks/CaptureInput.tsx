@@ -6,6 +6,16 @@ import { KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { getJobContexts } from '@/api/contexts.api';
 import { getPeopleList } from '@/api/people.api';
 import { useQuery } from '@tanstack/react-query';
+import {
+  detectTrigger,
+  extractMentionHandles,
+  buildContextColorMap,
+  buildMentionOptions,
+  type MentionOption,
+  type CommandOption,
+} from '@/components/capture/captureHelpers';
+import { ContextPill } from '@/components/capture/ContextPill';
+import { AutocompleteDropdown } from '@/components/capture/AutocompleteDropdown';
 
 // ─── Public payload type ──────────────────────────────────────────────────────
 
@@ -14,177 +24,10 @@ export interface CapturePayload {
   meta: CaptureMetadata;
 }
 
-// ─── Autocomplete data ────────────────────────────────────────────────────────
-// In production these come from /api/people/ and /api/contexts/ on mount.
-
-interface MentionOption {
-  id: string;
-  name: string;
-  handle: string;
-  initials: string;
-  org: string;
-  jobContext: JobContext;
-  color: string;
-}
-
-interface CommandOption {
-  id: string;         // project id — used as React key
-  slug: string;       // project slug  e.g. "tender-q2"
-  label: string;      // project title
-  color: string;
-  contextSlug?: string | null; // inherited job context, if any
-}
-
 const PROJECT_COLOR = '#EA580C';
 
 function projectToCommand(p: ApiProject): CommandOption {
-  return { id: String(p.id), slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR, contextSlug: p.context?.slug ?? null };
-}
-
-// ─── Trigger detection ────────────────────────────────────────────────────────
-
-interface TriggerMatch {
-  type: 'mention' | 'command';
-  query: string;
-  start: number;
-}
-
-function detectTrigger(text: string, cursorPos: number): TriggerMatch | null {
-  const before = text.slice(0, cursorPos);
-
-  const mentionMatch = before.match(/@(\w*)$/);
-  if (mentionMatch) {
-    return { type: 'mention', query: mentionMatch[1], start: before.lastIndexOf('@') };
-  }
-
-  const commandMatch = before.match(/\/(\w*)$/);
-  if (commandMatch) {
-    return { type: 'command', query: commandMatch[1], start: before.lastIndexOf('/') };
-  }
-
-  return null;
-}
-
-// ─── Extract @handles from submitted text (raw strings — server resolves IDs) ─
-
-function extractMentionHandles(text: string): string[] {
-  const handles: string[] = [];
-  const regex = /@(\w+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = regex.exec(text)) !== null) {
-    const handle = `@${m[1]}`;
-    if (!handles.includes(handle)) handles.push(handle);
-  }
-  return handles;
-}
-
-// ─── Autocomplete dropdown ────────────────────────────────────────────────────
-
-interface DropdownProps {
-  type: 'mention' | 'command';
-  options: (MentionOption | CommandOption)[];
-  activeIndex: number;
-  onSelect: (option: MentionOption | CommandOption) => void;
-}
-
-function AutocompleteDropdown({ type, options, activeIndex, onSelect }: DropdownProps) {
-  if (type === 'mention' && options.length === 0) return null;
-  if (type === 'command' && options.length === 0) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.1 }}
-        className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
-      >
-        <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-          No projects yet — create one in the admin.
-        </div>
-      </motion.div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.1 }}
-      className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
-    >
-      {type === 'mention' &&
-        (options as MentionOption[]).map((opt, i) => (
-          <button
-            key={opt.id}
-            onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors ${
-              i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'
-            }`}
-          >
-            <div
-              className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-white rounded-full"
-              style={{
-                background: opt.color,
-                fontSize: 9,
-                fontFamily: 'Inter, ui-sans-serif',
-                fontWeight: 700,
-              }}
-            >
-              {opt.initials}
-            </div>
-            <span className="text-sm font-medium text-stone-800" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              {opt.name}
-            </span>
-            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              {opt.org}
-            </span>
-          </button>
-        ))}
-
-      {type === 'command' &&
-        (options as CommandOption[]).map((opt, i) => (
-          <button
-            key={opt.id}
-            onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
-              i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'
-            }`}
-          >
-            <div className="flex-shrink-0 w-2 h-2 rounded-full" style={{ background: opt.color }} />
-            <span className="font-mono text-sm text-stone-500">/{opt.slug}</span>
-            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              — {opt.label}
-            </span>
-          </button>
-        ))}
-    </motion.div>
-  );
-}
-
-// ─── Pills ────────────────────────────────────────────────────────────────────
-
-function ContextPill({
-  label, color, selected, onClick,
-}: { label: string; color: string; selected: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
-        selected ? 'text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
-      }`}
-      style={{
-        fontFamily: 'Inter, ui-sans-serif',
-        ...(selected ? { background: color } : {}),
-      }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors"
-        style={{ background: selected ? 'rgba(255,255,255,0.55)' : color }}
-      />
-      {label}
-    </button>
-  );
+  return { slug: p.slug || String(p.id), label: p.title, color: PROJECT_COLOR, contextSlug: p.context?.slug ?? null };
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -200,8 +43,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   const [focused, setFocused] = useState(false);
   const [manualContext, setManualContext] = useState<JobContext | null>(null);
   const [autoSources, setAutoSources] = useState<AutoSource[]>([]);
-  const [contextConflict, setContextConflict] = useState<string | null>(null); // conflict warning message
-  // Derived: last auto source wins; fall back to manual pill selection
+  const [contextConflict, setContextConflict] = useState<string | null>(null);
   const effectiveContext: JobContext | null = autoSources.length > 0
     ? autoSources[autoSources.length - 1].jobContext
     : manualContext;
@@ -230,24 +72,8 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     queryFn: getJobContexts,
   });
 
-  const contextColorMap = (jobContexts as JobContextSetting[]).reduce(
-    (acc, ctx) => {
-      acc[ctx.slug] = ctx.colorHex;
-      return acc;
-    },
-    {} as Record<string, string>
-  );
-
-  const allMentions: MentionOption[] = (apiPeople as any[]).map(c => ({
-    id: String(c.id),
-    name: c.full_name ?? c.name ?? '',
-    handle: String(c.handle ?? '').trim(),
-    initials: (c.full_name ?? c.name ?? '?').split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase(),
-    org: c.organisation?.name ?? '',
-    jobContext: (c.context?.slug ?? '') as JobContext,
-    color: contextColorMap[c.context?.slug ?? ''] ?? '#64748B',
-  })).filter(c => c.handle.length > 0);
-
+  const contextColorMap = buildContextColorMap(jobContexts as JobContextSetting[]);
+  const allMentions = buildMentionOptions(apiPeople as any[], contextColorMap);
   const allCommands: CommandOption[] = (apiProjects as ApiProject[]).map(projectToCommand);
 
   const contextPills = (jobContexts as JobContextSetting[]).map(ctx => ({
@@ -277,7 +103,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
       const filtered = allCommands.filter(
         c => c.slug.toLowerCase().includes(q) || c.label.toLowerCase().includes(q)
       );
-      // Always show the dropdown for commands — even when empty, so user sees "no projects" hint
       setAutocomplete({ type: 'command', options: filtered, activeIndex: 0 });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -288,19 +113,17 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   const addAutoSource = (incoming: AutoSource) => {
     setAutoSources(prev => {
       const existingContexts = new Set(prev.map(s => s.jobContext));
-      // Allow if no existing sources, or all existing sources share the same context as incoming
       if (existingContexts.size === 0 || (existingContexts.size === 1 && existingContexts.has(incoming.jobContext))) {
         setContextConflict(null);
         return [...prev.filter(s => !(s.type === incoming.type && s.label === incoming.label)), incoming];
       }
-      // Conflict — existing sources are from a different context
       const conflictingToken = prev[prev.length - 1].type === 'person'
         ? `@${prev[prev.length - 1].label}`
         : `/${prev[prev.length - 1].label}`;
       setContextConflict(
         `Can't mix contexts — ${conflictingToken} is already set to a different job context.`
       );
-      return prev; // reject the new source
+      return prev;
     });
   };
 
@@ -392,7 +215,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
     const el = textareaRef.current;
     if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
 
-    // Drop any auto sources whose token is no longer present in the text
     setAutoSources(prev => {
       const remaining = prev.filter(s => {
         const token = s.type === 'person' ? `@${s.label}` : `/${s.label}`;
@@ -410,7 +232,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
   const submit = async () => {
     // Strip invisible Unicode bidi/directional characters injected by apps like WhatsApp
     // e.g. @Jane Doe → @H=Jane Doe  (U+2068 / U+2069 removed)
-    const trimmed = text.replace(/[\u2068\u2069\u200b-\u200f\u202a-\u202e\ufeff]/g, '').trim();
+    const trimmed = text.replace(/[⁨⁩​-‏‪-‮﻿]/g, '').trim();
     if (!trimmed || submitting) return;
     setSubmitting(true);
     try {
@@ -422,7 +244,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
           mentions: extractMentionHandles(trimmed),
         },
       });
-      // Only clear on success — on error the text stays so the user can retry
       setText('');
       setManualContext(null);
       setAutoSources([]);
@@ -451,7 +272,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             color={color}
             selected={effectiveContext === context}
             onClick={() => {
-              setAutoSources([]); // manual override clears all auto locks
+              setAutoSources([]);
               setContextConflict(null);
               setManualContext(prev => prev === context ? null : context);
             }}
@@ -479,7 +300,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
           onFocus={() => setFocused(true)}
           onBlur={() => {
             setFocused(false);
-            // Delay so onMouseDown on dropdown items fires first
             setTimeout(() => setAutocomplete(null), 150);
           }}
           placeholder="Capture something. Use @people or /projects."
@@ -495,6 +315,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
               options={autocomplete.options}
               activeIndex={autocomplete.activeIndex}
               onSelect={applyOption}
+              emptyCommandLabel="No projects yet — create one in the admin."
             />
           )}
         </AnimatePresence>
@@ -510,7 +331,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             transition={{ duration: 0.12 }}
             className="flex items-center justify-between overflow-hidden px-3 pt-1 pb-3 md:px-4"
           >
-
             <button
               onClick={submit}
               disabled={submitting}
@@ -522,8 +342,6 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
           </motion.div>
         )}
       </AnimatePresence>
-
-
     </div>
   );
 }
