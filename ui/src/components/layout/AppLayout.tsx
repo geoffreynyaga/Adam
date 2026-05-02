@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Orbs } from './Orbs';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 
@@ -6,7 +7,8 @@ export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex w-full h-screen overflow-hidden bg-stone-50">
+    <div className="relative flex w-full h-screen overflow-hidden">
+      <Orbs />
       {/* Desktop sidebar — always visible */}
       <div className="hidden md:flex">
         <Sidebar />

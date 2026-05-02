@@ -172,9 +172,9 @@ export function Sidebar({ onClose }: SidebarProps) {
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity });
 
   return (
-    <aside className="flex flex-col flex-shrink-0 w-56 h-full bg-white border-r border-stone-200">
+    <aside className="flex flex-col flex-shrink-0 w-56 h-full border-r border-ink/10">
       {/* Logo + close button (mobile) */}
-      <div className="flex items-center justify-between px-5 py-5 border-b border-stone-100">
+      <div className="flex items-center justify-between px-5 py-5">
         <span className="text-xl font-bold tracking-tight font-display text-stone-900">ADAM</span>
         {onClose && (
           <button

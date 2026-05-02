@@ -1,7 +1,27 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ─── Design tokens (mirrors tailwind.config.js for raw CSS use) ────────── */
+:root {
+  --cream:   #F7F1E8;
+  --mist:    #EFE6F0;
+  --peach:   #FBE4D2;
+  --sage:    #E5EDDF;
+  --sky:     #E4ECF3;
+
+  --ink:     #2A2440;
+  --ink-2:   #3D3656;
+  --mute:    #8A8499;
+
+  --orange:  #E8540D;
+  --evening: #1F1D38;
+
+  --ctx-green:  #5A8A6E;
+  --ctx-indigo: #6E66C9;
+
+  --ease-calm: cubic-bezier(.2, .8, .2, 1);
+}
 
 html,
 body,
@@ -16,25 +36,125 @@ body,
   box-sizing: border-box;
 }
 
-@keyframes mood-pulse-core {
-  0%,
-  100% {
-    transform: scale(1);
+/* ─── Dawn background ─────────────────────────────────────────────────────
+   Three radial regions over a vertical linear base, fixed-attachment so
+   only content scrolls. Soft, hazy, never high-contrast.
+*/
+body {
+  color: var(--ink);
+  background:
+    radial-gradient(60% 50% at 12% 8%,  rgba(200, 182, 216, .55), transparent 70%),
+    radial-gradient(55% 45% at 88% 18%, rgba(251, 228, 210, .65), transparent 70%),
+    radial-gradient(70% 60% at 70% 80%, rgba(229, 237, 223, .55), transparent 70%),
+    linear-gradient(180deg, #F7F1E8 0%, #F2EAEA 50%, #ECEFE6 100%);
+  background-attachment: fixed;
+}
+
+/* Paper-grain noise on top of the gradient. Inline SVG keeps it dependency-free. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: .5;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+/* ─── Floating orbs ───────────────────────────────────────────────────────
+   Three blurred discs drift behind content on a 22s out-of-phase cycle.
+   Mounted by an <Orbs /> component (see components/layout/Orbs.tsx, step 1.5).
+*/
+.orbs {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: .55;
+  animation: orb-float 22s ease-in-out infinite;
+}
+
+.orb-lilac {
+  width: 520px; height: 520px;
+  top: -120px; left: -80px;
+  background: radial-gradient(circle, rgba(200, 182, 216, .9), transparent 65%);
+  animation-delay: 0s;
+}
+
+.orb-peach {
+  width: 460px; height: 460px;
+  top: 8%; right: -120px;
+  background: radial-gradient(circle, rgba(251, 228, 210, .95), transparent 65%);
+  animation-delay: -7s;
+}
+
+.orb-sage {
+  width: 580px; height: 580px;
+  bottom: -160px; right: 18%;
+  background: radial-gradient(circle, rgba(229, 237, 223, .9), transparent 65%);
+  animation-delay: -14s;
+}
+
+@keyframes orb-float {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33%      { transform: translate(30px, -20px) scale(1.05); }
+  66%      { transform: translate(-20px, 30px) scale(.97); }
+}
+
+/* ─── Frosted card primitive ──────────────────────────────────────────────
+   Apply via class="card-frost" or @apply in component classes.
+   Cards sample the dawn behind them; same card looks slightly different
+   in different parts of the page.
+*/
+@layer components {
+  .card-frost {
+    background: rgba(255, 255, 255, .62);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(42, 36, 64, .10);
+    border-radius: 18px;
   }
-  50% {
-    transform: scale(1.08);
+
+  .card-frost-strong {
+    background: rgba(255, 255, 255, .78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(42, 36, 64, .12);
+    border-radius: 18px;
+  }
+
+  /* Eyebrow label: mono, uppercase, tracked. Used above section titles. */
+  .eyebrow {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--mute);
   }
 }
 
+/* ─── Existing keyframes (kept) ─────────────────────────────────────────── */
+@keyframes mood-pulse-core {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.08); }
+}
+
 @keyframes mood-pulse-ring {
-  0% {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(2.1);
-  }
+  0%   { opacity: .55; transform: scale(1); }
+  100% { opacity: 0;   transform: scale(2.1); }
 }
 
 .mood-pulse-core {
@@ -56,4 +176,3 @@ body,
     font-size: 16px !important;
   }
 }
-

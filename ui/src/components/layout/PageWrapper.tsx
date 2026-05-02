@@ -23,7 +23,7 @@ export function PageWrapper({
 }: PageWrapperProps) {
   return (
     <div className={`flex flex-col h-full  ${className}`}>
-      <header className={`flex flex-shrink-0 items-center justify-between border-b border-stone-100 bg-stone-50 px-4 py-4 md:px-6 md:py-5 ${headerClassName}`}>
+      <header className={`flex flex-shrink-0 items-center justify-between px-4 py-4 md:px-6 md:py-5 ${headerClassName}`}>
         <div className="flex-1 min-w-0">
           <h1 className="text-base md:text-lg font-semibold text-stone-900" style={{ fontFamily: 'Inter, ui-sans-serif' }}>{title}</h1>
           {subtitle && (
