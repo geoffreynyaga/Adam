@@ -182,8 +182,13 @@ export function Sidebar({ onClose }: SidebarProps) {
     >
       {/* Brand */}
       <div className="flex items-center justify-between px-2 pb-5">
-        <span className="flex items-center gap-2.5">
-          <img src="/static/ui/adam_logo.png" alt="ADAM" className="h-7 w-auto select-none" draggable={false} />
+        <span className="flex items-baseline gap-2.5">
+          <span
+            className="text-[28px] leading-none text-ink"
+            style={{ fontFamily: 'Fraunces, ui-serif', fontWeight: 400, fontVariationSettings: '"opsz" 144, "SOFT" 60' }}
+          >
+            ADAM
+          </span>
           <span
             className="brand-dot inline-block w-2 h-2 rounded-full bg-primary"
             style={{ boxShadow: '0 0 0 4px rgba(232,84,13,.18)' }}
