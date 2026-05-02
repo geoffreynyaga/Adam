@@ -451,6 +451,20 @@ export function RelationshipGraph({ contacts }: Props) {
 
 **Commit:** `feat(people): replace xyflow mind map with custom SVG + d3-force`
 
+### Step 6 Follow-up — Relationship Graph Interaction Fixes
+
+**Status:** Implemented in working tree on 2026-05-02.
+
+**What was fixed:**
+- Connector lines now follow dragged nodes instead of staying behind on stale positions.
+- Relationship connector stroke width now scales more visibly with relationship score/strength.
+- Context circles are draggable.
+- The central `You` node is draggable.
+- Placement now seeds contacts around their own context clusters instead of scattering them on one broad ring.
+- The graph now runs as a live force simulation, so dragging one node pushes neighboring nodes and the layout re-settles into clearer clusters.
+
+**Decision on vis.js / equivalent:** not needed for this issue. The current `d3-force` + SVG implementation is already lighter than the previous `xyflow` setup and supports the requested interactions once link resolution and drag targets are fixed.
+
 ---
 
 ## Step 7 — Replace `react-big-calendar` with custom day/week view

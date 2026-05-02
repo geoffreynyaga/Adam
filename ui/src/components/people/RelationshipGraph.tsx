@@ -8,6 +8,7 @@ import {
   forceSimulation,
   forceX,
   forceY,
+  type Simulation,
   type SimulationLinkDatum,
   type SimulationNodeDatum,
 } from 'd3-force';
@@ -20,6 +21,10 @@ const HEIGHT = 620;
 const CENTER = { x: WIDTH / 2, y: HEIGHT / 2 };
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2.4;
+const CONTEXT_RING_X = 250;
+const CONTEXT_RING_Y = 220;
+const CLUSTER_BASE_RADIUS = 96;
+const CLUSTER_RING_STEP = 46;
 
 const strengthColor: Record<RelationshipStrength, string> = {
   green: '#16A34A',
@@ -38,6 +43,8 @@ interface GraphNode extends SimulationNodeDatum {
   color: string;
   contact?: Contact;
   contextSlug?: string;
+  homeX?: number;
+  homeY?: number;
 }
 
 interface GraphLink extends SimulationLinkDatum<GraphNode> {
@@ -76,9 +83,14 @@ function hexToRgba(hex: string, alpha: number): string {
 
 function linkStyle(contact: Contact) {
   const score = contact.relationshipScore;
+  const strengthMultiplier = contact.relationshipStrength === 'green'
+    ? 1
+    : contact.relationshipStrength === 'amber'
+      ? 0.82
+      : 0.66;
   return {
     color: strengthColor[contact.relationshipStrength],
-    width: 1 + (score / 100) * 3,
+    width: 1.8 + (score / 100) * 5.2 * strengthMultiplier,
     dashArray:
       contact.relationshipStrength === 'green'
         ? undefined
@@ -95,6 +107,21 @@ function groupAngle(index: number, total: number) {
 function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
   const knownContexts = contexts.filter(ctx => contacts.some(c => c.jobContext === ctx.slug));
   const contextList = knownContexts.length > 0 ? knownContexts : contexts;
+  const contextTargets = new Map(contextList.map((ctx, index) => {
+    const angle = groupAngle(index, contextList.length);
+    return [ctx.slug, {
+      x: CENTER.x + Math.cos(angle) * CONTEXT_RING_X,
+      y: CENTER.y + Math.sin(angle) * CONTEXT_RING_Y,
+      angle,
+    }];
+  }));
+  const contactsByContext = new Map<string, Contact[]>();
+
+  contacts.forEach(contact => {
+    const group = contactsByContext.get(contact.jobContext) ?? [];
+    group.push(contact);
+    contactsByContext.set(contact.jobContext, group);
+  });
 
   const nodes: GraphNode[] = [
     {
@@ -104,37 +131,53 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
       color: '#EA580C',
       x: CENTER.x,
       y: CENTER.y,
-      fx: CENTER.x,
-      fy: CENTER.y,
+      homeX: CENTER.x,
+      homeY: CENTER.y,
     },
   ];
 
   contextList.forEach((ctx, index) => {
-    const angle = groupAngle(index, contextList.length);
+    const target = contextTargets.get(ctx.slug);
     nodes.push({
       id: `context-${ctx.slug}`,
       kind: 'context',
       label: ctx.name,
       color: ctx.colorHex || DEFAULT_GROUP_COLOUR,
       contextSlug: ctx.slug,
-      x: CENTER.x + Math.cos(angle) * 245,
-      y: CENTER.y + Math.sin(angle) * 185,
+      x: target?.x ?? CENTER.x,
+      y: target?.y ?? CENTER.y,
+      homeX: target?.x ?? CENTER.x,
+      homeY: target?.y ?? CENTER.y,
     });
   });
 
-  contacts.forEach((contact, index) => {
-    const ctxIndex = Math.max(contextList.findIndex(ctx => ctx.slug === contact.jobContext), 0);
-    const angle = groupAngle(ctxIndex, Math.max(contextList.length, 1)) + ((index % 5) - 2) * 0.12;
-    const radius = 260 + (index % 4) * 28;
-    nodes.push({
-      id: contact.id,
-      kind: 'contact',
-      label: contact.name,
-      color: strengthColor[contact.relationshipStrength],
-      contact,
-      contextSlug: contact.jobContext,
-      x: CENTER.x + Math.cos(angle) * radius,
-      y: CENTER.y + Math.sin(angle) * radius,
+  contextList.forEach(ctx => {
+    const group = (contactsByContext.get(ctx.slug) ?? []).slice().sort((left, right) => right.relationshipScore - left.relationshipScore);
+    const target = contextTargets.get(ctx.slug);
+    const baseAngle = target?.angle ?? -Math.PI / 2;
+
+    group.forEach((contact, index) => {
+      const ring = Math.floor(index / 4);
+      const slot = index % 4;
+      const slotCount = Math.min(group.length - ring * 4, 4);
+      const spread = Math.max(0.9, 0.48 * slotCount);
+      const localAngle = baseAngle + ((slot - (slotCount - 1) / 2) * spread);
+      const radius = CLUSTER_BASE_RADIUS + ring * CLUSTER_RING_STEP;
+      const homeX = (target?.x ?? CENTER.x) + Math.cos(localAngle) * radius;
+      const homeY = (target?.y ?? CENTER.y) + Math.sin(localAngle) * radius;
+
+      nodes.push({
+        id: contact.id,
+        kind: 'contact',
+        label: contact.name,
+        color: strengthColor[contact.relationshipStrength],
+        contact,
+        contextSlug: contact.jobContext,
+        x: homeX,
+        y: homeY,
+        homeX,
+        homeY,
+      });
     });
   });
 
@@ -153,42 +196,11 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
         source: `context-${contact.jobContext}`,
         target: contact.id,
         color: contact.orgColour ?? '#D6D3D1',
-        width: 1,
+        width: Math.max(1.4, style.width * 0.52),
         dashArray: '2 5',
       });
     }
   });
-
-  const contextTargets = new Map(contextList.map((ctx, index) => {
-    const angle = groupAngle(index, contextList.length);
-    return [ctx.slug, {
-      x: CENTER.x + Math.cos(angle) * 250,
-      y: CENTER.y + Math.sin(angle) * 190,
-    }];
-  }));
-
-  const simulation = forceSimulation<GraphNode>(nodes)
-    .force('link', forceLink<GraphNode, GraphLink>(links).id(d => d.id).distance(link => {
-      const target = typeof link.target === 'string' ? link.target : link.target.id;
-      return target.startsWith('context-') ? 140 : 125;
-    }).strength(0.32))
-    .force('charge', forceManyBody<GraphNode>().strength(d => d.kind === 'you' ? -500 : -170))
-    .force('collide', forceCollide<GraphNode>().radius(d => d.kind === 'context' ? 62 : d.kind === 'you' ? 54 : 44).strength(0.85))
-    .force('center', forceCenter(CENTER.x, CENTER.y))
-    .force('x', forceX<GraphNode>(d => {
-      if (d.kind === 'you') return CENTER.x;
-      if (d.kind === 'context') return d.x ?? CENTER.x;
-      return contextTargets.get(d.contextSlug ?? '')?.x ?? CENTER.x;
-    }).strength(d => d.kind === 'contact' ? 0.09 : 0.2))
-    .force('y', forceY<GraphNode>(d => {
-      if (d.kind === 'you') return CENTER.y;
-      if (d.kind === 'context') return d.y ?? CENTER.y;
-      return contextTargets.get(d.contextSlug ?? '')?.y ?? CENTER.y;
-    }).strength(d => d.kind === 'contact' ? 0.09 : 0.2))
-    .stop();
-
-  for (let i = 0; i < 180; i += 1) simulation.tick();
-  simulation.stop();
 
   return { nodes: nodes.map(n => ({ ...n })), links };
 }
@@ -211,6 +223,34 @@ function asNode(value: string | GraphNode): GraphNode | null {
   return typeof value === 'string' ? null : value;
 }
 
+function nodeFromLinkEndpoint(value: string | GraphNode, nodeById: Map<string, GraphNode>) {
+  if (typeof value === 'string') {
+    return nodeById.get(value) ?? null;
+  }
+
+  return nodeById.get(value.id) ?? value;
+}
+
+function finiteCoordinate(value: number | null | undefined, fallback: number) {
+  return Number.isFinite(value) ? value as number : fallback;
+}
+
+export function resolveGraphLinkPoints(link: GraphLink, nodeById: Map<string, GraphNode>) {
+  const source = nodeFromLinkEndpoint(link.source, nodeById);
+  const target = nodeFromLinkEndpoint(link.target, nodeById);
+
+  if (!source || !target) {
+    return null;
+  }
+
+  return {
+    sourceX: finiteCoordinate(source.x, CENTER.x),
+    sourceY: finiteCoordinate(source.y, CENTER.y),
+    targetX: finiteCoordinate(target.x, CENTER.x),
+    targetY: finiteCoordinate(target.y, CENTER.y),
+  };
+}
+
 interface RelationshipGraphProps {
   contacts: Contact[];
   selectedId: string | null;
@@ -226,18 +266,64 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
   const [nodes, setNodes] = useState<GraphNode[]>(graph.nodes);
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: 1 });
   const dragRef = useRef<DragState | null>(null);
+  const simulationRef = useRef<Simulation<GraphNode, GraphLink> | null>(null);
+  const nodesRef = useRef<GraphNode[]>(graph.nodes);
 
   useEffect(() => {
-    setNodes(graph.nodes);
+    const simNodes = graph.nodes.map(node => ({ ...node }));
+    const simLinks = graph.links.map(link => ({ ...link }));
+    const simulation = forceSimulation<GraphNode>(simNodes)
+      .force('link', forceLink<GraphNode, GraphLink>(simLinks).id(d => d.id).distance(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : link.source.id;
+        const targetId = typeof link.target === 'string' ? link.target : link.target.id;
+        return sourceId.startsWith('context-') || targetId.startsWith('context-') ? 96 : 182;
+      }).strength(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : link.source.id;
+        return sourceId.startsWith('context-') ? 0.52 : 0.14;
+      }))
+      .force('charge', forceManyBody<GraphNode>().strength(node => {
+        if (node.kind === 'you') return -1500;
+        if (node.kind === 'context') return -920;
+        return -280;
+      }))
+      .force('collide', forceCollide<GraphNode>().radius(node => {
+        if (node.kind === 'context') return 86;
+        if (node.kind === 'you') return 74;
+        return 58;
+      }).strength(1))
+      .force('center', forceCenter(CENTER.x, CENTER.y))
+      .force('x', forceX<GraphNode>(node => node.homeX ?? CENTER.x).strength(node => {
+        if (node.kind === 'contact') return 0.22;
+        return 0.32;
+      }))
+      .force('y', forceY<GraphNode>(node => node.homeY ?? CENTER.y).strength(node => {
+        if (node.kind === 'contact') return 0.22;
+        return 0.32;
+      }));
+
+    nodesRef.current = simNodes;
+    simulationRef.current = simulation;
+    setNodes(simNodes.map(node => ({ ...node })));
     setTransform({ x: 0, y: 0, k: 1 });
+
+    simulation.on('tick', () => {
+      setNodes(simNodes.map(node => ({ ...node })));
+    });
+
+    simulation.alpha(0.85).restart();
+
+    return () => {
+      simulation.stop();
+      simulationRef.current = null;
+    };
   }, [graph]);
 
   const nodeById = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
 
   function toGraphPoint(clientX: number, clientY: number, svg: SVGSVGElement) {
     const rect = svg.getBoundingClientRect();
-    const scaleX = WIDTH / rect.width;
-    const scaleY = HEIGHT / rect.height;
+    const scaleX = rect.width > 0 ? WIDTH / rect.width : 1;
+    const scaleY = rect.height > 0 ? HEIGHT / rect.height : 1;
     return {
       x: ((clientX - rect.left) * scaleX - transform.x) / transform.k,
       y: ((clientY - rect.top) * scaleY - transform.y) / transform.k,
@@ -262,15 +348,19 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
 
   function startNodeDrag(event: React.PointerEvent<SVGGElement>, node: GraphNode) {
     event.stopPropagation();
-    if (node.kind === 'you') return;
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg) return;
     const point = toGraphPoint(event.clientX, event.clientY, svg);
+    const liveNode = nodesRef.current.find(candidate => candidate.id === node.id);
+    if (!liveNode) return;
     svg.setPointerCapture(event.pointerId);
     dragRef.current = {
       nodeId: node.id,
-      origin: { x: point.x - (node.x ?? 0), y: point.y - (node.y ?? 0) },
+      origin: { x: point.x - (liveNode.x ?? 0), y: point.y - (liveNode.y ?? 0) },
     };
+    liveNode.fx = liveNode.x;
+    liveNode.fy = liveNode.y;
+    simulationRef.current?.alphaTarget(0.28).restart();
   }
 
   function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
@@ -279,9 +369,17 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
 
     if (drag.nodeId) {
       const point = toGraphPoint(event.clientX, event.clientY, event.currentTarget);
-      setNodes(prev => prev.map(node => node.id === drag.nodeId
-        ? { ...node, x: point.x - drag.origin.x, y: point.y - drag.origin.y }
-        : node));
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+      const liveNode = nodesRef.current.find(node => node.id === drag.nodeId);
+      if (!liveNode) return;
+      const nextX = point.x - drag.origin.x;
+      const nextY = point.y - drag.origin.y;
+      liveNode.fx = nextX;
+      liveNode.fy = nextY;
+      liveNode.homeX = nextX;
+      liveNode.homeY = nextY;
+      setNodes(nodesRef.current.map(node => ({ ...node })));
+      simulationRef.current?.alphaTarget(0.28).restart();
       return;
     }
 
@@ -298,6 +396,16 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
   }
 
   function endDrag(event: React.PointerEvent<SVGSVGElement>) {
+    if (dragRef.current?.nodeId) {
+      const liveNode = nodesRef.current.find(node => node.id === dragRef.current?.nodeId);
+      if (liveNode) {
+        liveNode.fx = finiteCoordinate(liveNode.fx, liveNode.x ?? CENTER.x);
+        liveNode.fy = finiteCoordinate(liveNode.fy, liveNode.y ?? CENTER.y);
+        liveNode.homeX = liveNode.fx;
+        liveNode.homeY = liveNode.fy;
+      }
+      simulationRef.current?.alphaTarget(0).restart();
+    }
     dragRef.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -342,17 +450,16 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
         <rect width={WIDTH} height={HEIGHT} fill="url(#relationship-grid)" />
         <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
           {graph.links.map(link => {
-            const source = asNode(link.source) ?? nodeById.get(String(link.source));
-            const target = asNode(link.target) ?? nodeById.get(String(link.target));
-            if (!source || !target) return null;
+            const points = resolveGraphLinkPoints(link, nodeById);
+            if (!points) return null;
             return (
               <line
                 key={link.id}
                 data-testid="relationship-edge"
-                x1={source.x}
-                y1={source.y}
-                x2={target.x}
-                y2={target.y}
+                x1={points.sourceX}
+                y1={points.sourceY}
+                x2={points.targetX}
+                y2={points.targetY}
                 stroke={link.color}
                 strokeWidth={link.width}
                 strokeDasharray={link.dashArray}
@@ -368,7 +475,13 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
             const selected = node.contact?.id === selectedId;
             if (node.kind === 'context') {
               return (
-                <g key={node.id} transform={`translate(${x} ${y})`} data-testid="relationship-context-node">
+                <g
+                  key={node.id}
+                  transform={`translate(${x} ${y})`}
+                  data-testid="relationship-context-node"
+                  className="cursor-grab active:cursor-grabbing"
+                  onPointerDown={event => startNodeDrag(event, node)}
+                >
                   <circle r="38" fill={hexToRgba(node.color, 0.08)} stroke={node.color} strokeWidth="1.5" strokeDasharray="5 5" />
                   <text textAnchor="middle" y="4" className="fill-stone-600 text-[10px] font-black uppercase tracking-widest">
                     {truncateLabel(node.label.replace(/_/g, ' '), 14)}
@@ -379,7 +492,13 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
 
             if (node.kind === 'you') {
               return (
-                <g key={node.id} transform={`translate(${x} ${y})`} data-testid="relationship-you-node">
+                <g
+                  key={node.id}
+                  transform={`translate(${x} ${y})`}
+                  data-testid="relationship-you-node"
+                  className="cursor-grab active:cursor-grabbing"
+                  onPointerDown={event => startNodeDrag(event, node)}
+                >
                   <circle r="30" fill="#EA580C" className="drop-shadow-sm" />
                   <text textAnchor="middle" y="4" className="fill-white text-xs font-black">
                     You
@@ -393,7 +512,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
               <g
                 key={node.id}
                 transform={`translate(${x} ${y})`}
-                className="cursor-pointer"
+                className="cursor-grab active:cursor-grabbing"
                 data-testid="relationship-contact-node"
                 onPointerDown={event => startNodeDrag(event, node)}
                 onClick={event => {
@@ -431,7 +550,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
         </g>
       </svg>
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-stone-200 bg-white/85 px-3 py-2 text-[11px] text-stone-500 shadow-sm backdrop-blur">
-        Scroll to zoom. Drag canvas to pan. Drag a node to move it.
+        Scroll to zoom. Drag canvas to pan. Drag any node to move it and push the graph into a clearer layout.
       </div>
     </div>
   );
