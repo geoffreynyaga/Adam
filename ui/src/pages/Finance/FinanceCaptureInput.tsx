@@ -20,6 +20,16 @@ import { KeyboardEvent, useCallback, useRef, useState } from 'react';
 import { getJobContexts } from '@/api/contexts.api';
 import { getPeopleList } from '@/api/people.api';
 import { useQuery } from '@tanstack/react-query';
+import {
+  detectTrigger,
+  extractMentionHandles,
+  buildContextColorMap,
+  buildMentionOptions,
+  type MentionOption,
+  type CommandOption,
+} from '@/components/capture/captureHelpers';
+import { ContextPill } from '@/components/capture/ContextPill';
+import { AutocompleteDropdown } from '@/components/capture/AutocompleteDropdown';
 
 // ─── Payload ──────────────────────────────────────────────────────────────────
 
@@ -31,170 +41,10 @@ export interface FinanceCapturePayload {
   };
 }
 
-// ─── Autocomplete data ────────────────────────────────────────────────────────
-
-interface MentionOption {
-  id: string;
-  name: string;
-  handle: string;
-  initials: string;
-  org: string;
-  jobContext: JobContext;
-  color: string;
-}
-
-interface CommandOption {
-  slug: string;
-  label: string;
-  color: string;
-  contextSlug?: string | null;
-}
-
 const ENVELOPE_COLOR = '#EA580C';
 
 function envelopeToCommand(e: Envelope): CommandOption {
   return { slug: e.name, label: e.category, color: ENVELOPE_COLOR, contextSlug: e.context_slug ?? null };
-}
-
-// ─── Trigger detection ────────────────────────────────────────────────────────
-
-interface TriggerMatch {
-  type: 'mention' | 'command';
-  query: string;
-  start: number;
-}
-
-function detectTrigger(text: string, cursorPos: number): TriggerMatch | null {
-  const before = text.slice(0, cursorPos);
-
-  const mentionMatch = before.match(/@(\w*)$/);
-  if (mentionMatch) {
-    return { type: 'mention', query: mentionMatch[1], start: before.lastIndexOf('@') };
-  }
-
-  const commandMatch = before.match(/\/(\w*)$/);
-  if (commandMatch) {
-    return { type: 'command', query: commandMatch[1], start: before.lastIndexOf('/') };
-  }
-
-  return null;
-}
-
-// ─── Extract @handles from submitted text ────────────────────────────────────
-
-function extractMentionHandles(text: string): string[] {
-  const handles: string[] = [];
-  const regex = /@(\w+)/g;
-  let m: RegExpExecArray | null;
-  while ((m = regex.exec(text)) !== null) {
-    const handle = `@${m[1]}`;
-    if (!handles.includes(handle)) handles.push(handle);
-  }
-  return handles;
-}
-
-// ─── Autocomplete dropdown ────────────────────────────────────────────────────
-
-interface DropdownProps {
-  type: 'mention' | 'command';
-  options: (MentionOption | CommandOption)[];
-  activeIndex: number;
-  onSelect: (option: MentionOption | CommandOption) => void;
-}
-
-function AutocompleteDropdown({ type, options, activeIndex, onSelect }: DropdownProps) {
-  if (type === 'mention' && options.length === 0) return null;
-  if (type === 'command' && options.length === 0) {
-    return (
-      <motion.div
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -4 }}
-        transition={{ duration: 0.1 }}
-        className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
-      >
-        <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-          No envelopes in the current cycle yet.
-        </div>
-      </motion.div>
-    );
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.1 }}
-      className="absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200"
-    >
-      {type === 'mention' &&
-        (options as MentionOption[]).map((opt, i) => (
-          <button
-            key={opt.id}
-            onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors ${
-              i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'
-            }`}
-          >
-            <div
-              className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-white rounded-full"
-              style={{ background: opt.color, fontSize: 9, fontFamily: 'Inter, ui-sans-serif', fontWeight: 700 }}
-            >
-              {opt.initials}
-            </div>
-            <span className="text-sm font-medium text-stone-800" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              {opt.name}
-            </span>
-            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              {opt.org}
-            </span>
-          </button>
-        ))}
-
-      {type === 'command' &&
-        (options as CommandOption[]).map((opt, i) => (
-          <button
-            key={opt.slug}
-            onMouseDown={e => { e.preventDefault(); onSelect(opt); }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
-              i === activeIndex ? 'bg-stone-50' : 'hover:bg-stone-50'
-            }`}
-          >
-            <div className="flex-shrink-0 w-2 h-2 rounded-full" style={{ background: opt.color }} />
-            <span className="font-mono text-sm text-stone-500">/{opt.slug}</span>
-            <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-              — {opt.label}
-            </span>
-          </button>
-        ))}
-    </motion.div>
-  );
-}
-
-// ─── Context pill ─────────────────────────────────────────────────────────────
-
-function ContextPill({
-  label, color, selected, onClick,
-}: { label: string; color: string; selected: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
-        selected ? 'text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
-      }`}
-      style={{
-        fontFamily: 'Inter, ui-sans-serif',
-        ...(selected ? { background: color } : {}),
-      }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors"
-        style={{ background: selected ? 'rgba(255,255,255,0.55)' : color }}
-      />
-      {label}
-    </button>
-  );
 }
 
 // ─── Main component ───────────────────────────────────────────────────────────
@@ -219,7 +69,6 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   const [submitting, setSubmitting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Derived: last auto source wins; fall back to manual pill selection
   const effectiveContext: JobContext | null = autoSources.length > 0
     ? autoSources[autoSources.length - 1].jobContext
     : manualContext;
@@ -230,21 +79,8 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   const { data: apiEnvelopes = [] } = useQuery({ queryKey: ['finance', 'envelopes'], queryFn: financeApi.getEnvelopes });
   const { data: jobContexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
 
-  const contextColorMap = (jobContexts as JobContextSetting[]).reduce(
-    (acc, ctx) => { acc[ctx.slug] = ctx.colorHex; return acc; },
-    {} as Record<string, string>
-  );
-
-  const allMentions: MentionOption[] = (apiPeople as any[]).map(c => ({
-    id: String(c.id),
-    name: c.full_name ?? c.name ?? '',
-    handle: String(c.handle ?? '').trim(),
-    initials: (c.full_name ?? c.name ?? '?').split(' ').map((w: string) => w[0]).join('').slice(0, 2).toUpperCase(),
-    org: c.organisation?.name ?? '',
-    jobContext: (c.context?.slug ?? '') as JobContext,
-    color: contextColorMap[c.context?.slug ?? ''] ?? '#64748B',
-  })).filter(c => c.handle.length > 0);
-
+  const contextColorMap = buildContextColorMap(jobContexts as JobContextSetting[]);
+  const allMentions = buildMentionOptions(apiPeople as any[], contextColorMap);
   const allCommands: CommandOption[] = (apiEnvelopes as Envelope[]).map(envelopeToCommand);
 
   const contextPills = (jobContexts as JobContextSetting[]).map(ctx => ({
@@ -389,7 +225,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   // ── Submit ──────────────────────────────────────────────────────────────────
 
   const submit = async () => {
-    const trimmed = text.replace(/[\u2068\u2069\u200b-\u200f\u202a-\u202e\ufeff]/g, '').trim();
+    const trimmed = text.replace(/[⁨⁩​-‏‪-‮﻿]/g, '').trim();
     if (!trimmed || submitting) return;
     setSubmitting(true);
     try {
@@ -471,6 +307,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
               options={autocomplete.options}
               activeIndex={autocomplete.activeIndex}
               onSelect={applyOption}
+              emptyCommandLabel="No envelopes in the current cycle yet."
             />
           )}
         </AnimatePresence>
