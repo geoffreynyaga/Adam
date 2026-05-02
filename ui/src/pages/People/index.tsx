@@ -1,3 +1,5 @@
+import type { Contact, JobContext, RelationshipStrength } from '@/types';
+import { getPeopleList, updatePerson } from '@/api/people.api';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -8,9 +10,7 @@ import { RelationshipGraph } from '@/components/people/RelationshipGraph';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { ViewToggle } from './ViewToggle';
 import { formatDate } from '@/lib/datetime';
-import { getPeopleList, updatePerson } from '@/api/people.api';
 import { getJobContexts } from '@/api/contexts.api';
-import type { Contact, JobContext, RelationshipStrength } from '@/types';
 
 // ─── API shape ────────────────────────────────────────────────────────────────
 
