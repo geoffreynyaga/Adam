@@ -96,7 +96,7 @@ describe('RelationshipGraph', () => {
     renderGraph([baseContact]);
 
     expect(await screen.findByTestId('relationship-graph')).toBeInTheDocument();
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('Ada')).toBeInTheDocument();
     expect(screen.getByText('Work')).toBeInTheDocument();
     expect(screen.getByText('You')).toBeInTheDocument();
   });
@@ -104,7 +104,7 @@ describe('RelationshipGraph', () => {
   it('renders relationship edges', async () => {
     renderGraph([baseContact]);
 
-    await screen.findByText('Ada Lovelace');
+    await screen.findByText('Ada');
     expect(screen.getAllByTestId('relationship-edge').length).toBeGreaterThanOrEqual(1);
   });
 
@@ -112,7 +112,7 @@ describe('RelationshipGraph', () => {
     const onSelect = jest.fn();
     renderGraph([baseContact], onSelect);
 
-    fireEvent.click(await screen.findByText('Ada Lovelace'));
+    fireEvent.click(await screen.findByText('Ada'));
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith(baseContact));
   });
 

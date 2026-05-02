@@ -54,6 +54,8 @@ interface GraphLink extends SimulationLinkDatum<GraphNode> {
   color: string;
   width: number;
   dashArray?: string;
+  linkOpacity?: number;
+  internal?: boolean;
 }
 
 interface Transform {
@@ -70,17 +72,6 @@ interface DragState {
 
 const EMPTY_GRAPH: { nodes: GraphNode[]; links: GraphLink[] } = { nodes: [], links: [] };
 
-function hexToRgba(hex: string, alpha: number): string {
-  const normalized = hex.replace('#', '');
-  const full = normalized.length === 3
-    ? normalized.split('').map(c => c + c).join('')
-    : normalized.padEnd(6, '0').slice(0, 6);
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
 function linkStyle(contact: Contact) {
   const score = contact.relationshipScore;
   const strengthMultiplier = contact.relationshipStrength === 'green'
@@ -88,15 +79,12 @@ function linkStyle(contact: Contact) {
     : contact.relationshipStrength === 'amber'
       ? 0.82
       : 0.66;
+  const width = 1.4 + (score / 100) * 5.0 * strengthMultiplier;
+  const linkOpacity = 0.12 + (score / 100) * 0.76;
   return {
     color: strengthColor[contact.relationshipStrength],
-    width: 1.8 + (score / 100) * 5.2 * strengthMultiplier,
-    dashArray:
-      contact.relationshipStrength === 'green'
-        ? undefined
-        : contact.relationshipStrength === 'amber'
-          ? '10 6'
-          : '4 6',
+    width,
+    linkOpacity,
   };
 }
 
@@ -113,6 +101,7 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
       x: CENTER.x + Math.cos(angle) * CONTEXT_RING_X,
       y: CENTER.y + Math.sin(angle) * CONTEXT_RING_Y,
       angle,
+      color: ctx.colorHex || DEFAULT_GROUP_COLOUR,
     }];
   }));
   const contactsByContext = new Map<string, Contact[]>();
@@ -170,7 +159,7 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
         id: contact.id,
         kind: 'contact',
         label: contact.name,
-        color: strengthColor[contact.relationshipStrength],
+        color: contextTargets.get(ctx.slug)?.color ?? DEFAULT_GROUP_COLOUR,
         contact,
         contextSlug: contact.jobContext,
         x: homeX,
@@ -188,16 +177,18 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
       id: `you-${contact.id}`,
       source: 'you',
       target: contact.id,
-      ...style,
+      color: style.color,
+      width: style.width,
+      linkOpacity: style.linkOpacity,
     });
     if (contextList.some(ctx => ctx.slug === contact.jobContext)) {
       links.push({
         id: `context-${contact.jobContext}-${contact.id}`,
         source: `context-${contact.jobContext}`,
         target: contact.id,
-        color: contact.orgColour ?? '#D6D3D1',
-        width: Math.max(1.4, style.width * 0.52),
-        dashArray: '2 5',
+        color: '#D6D3D1',
+        width: 1,
+        internal: true,
       });
     }
   });
@@ -205,30 +196,12 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
   return { nodes: nodes.map(n => ({ ...n })), links };
 }
 
-function nodeRadius(node: GraphNode) {
-  if (node.kind === 'you') return 28;
-  if (node.kind === 'context') return 38;
-  return 24;
-}
-
-function initials(contact: Contact) {
-  return contact.initials || contact.name.trim().split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
+function firstName(contact: Contact) {
+  return contact.name.trim().split(' ')[0];
 }
 
 function truncateLabel(label: string, max = 18) {
   return label.length > max ? `${label.slice(0, max - 1)}…` : label;
-}
-
-function asNode(value: string | GraphNode): GraphNode | null {
-  return typeof value === 'string' ? null : value;
-}
-
-function nodeFromLinkEndpoint(value: string | GraphNode, nodeById: Map<string, GraphNode>) {
-  if (typeof value === 'string') {
-    return nodeById.get(value) ?? null;
-  }
-
-  return nodeById.get(value.id) ?? value;
 }
 
 function finiteCoordinate(value: number | null | undefined, fallback: number) {
@@ -236,8 +209,13 @@ function finiteCoordinate(value: number | null | undefined, fallback: number) {
 }
 
 export function resolveGraphLinkPoints(link: GraphLink, nodeById: Map<string, GraphNode>) {
-  const source = nodeFromLinkEndpoint(link.source, nodeById);
-  const target = nodeFromLinkEndpoint(link.target, nodeById);
+  function resolveEndpoint(value: string | GraphNode) {
+    if (typeof value === 'string') return nodeById.get(value) ?? null;
+    return nodeById.get(value.id) ?? value;
+  }
+
+  const source = resolveEndpoint(link.source);
+  const target = resolveEndpoint(link.target);
 
   if (!source || !target) {
     return null;
@@ -449,25 +427,26 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#relationship-grid)" />
         <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
-          {graph.links.map(link => {
-            const points = resolveGraphLinkPoints(link, nodeById);
-            if (!points) return null;
-            return (
-              <line
-                key={link.id}
-                data-testid="relationship-edge"
-                x1={points.sourceX}
-                y1={points.sourceY}
-                x2={points.targetX}
-                y2={points.targetY}
-                stroke={link.color}
-                strokeWidth={link.width}
-                strokeDasharray={link.dashArray}
-                strokeLinecap="round"
-                opacity={link.id.startsWith('context-') ? 0.32 : 0.62}
-              />
-            );
-          })}
+          {graph.links
+            .filter(link => !link.internal)
+            .map(link => {
+              const points = resolveGraphLinkPoints(link, nodeById);
+              if (!points) return null;
+              return (
+                <line
+                  key={link.id}
+                  data-testid="relationship-edge"
+                  x1={points.sourceX}
+                  y1={points.sourceY}
+                  x2={points.targetX}
+                  y2={points.targetY}
+                  stroke={link.color}
+                  strokeWidth={link.width}
+                  strokeLinecap="round"
+                  opacity={link.linkOpacity ?? 0.5}
+                />
+              );
+            })}
 
           {nodes.map(node => {
             const x = node.x ?? CENTER.x;
@@ -482,8 +461,19 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   className="cursor-grab active:cursor-grabbing"
                   onPointerDown={event => startNodeDrag(event, node)}
                 >
-                  <circle r="38" fill={hexToRgba(node.color, 0.08)} stroke={node.color} strokeWidth="1.5" strokeDasharray="5 5" />
-                  <text textAnchor="middle" y="4" className="fill-stone-600 text-[10px] font-black uppercase tracking-widest">
+                  <text
+                    textAnchor="middle"
+                    y="0"
+                    style={{
+                      fontSize: '9px',
+                      fontWeight: 800,
+                      letterSpacing: '0.15em',
+                      textTransform: 'uppercase',
+                      fill: node.color,
+                      opacity: 0.55,
+                      userSelect: 'none',
+                    }}
+                  >
                     {truncateLabel(node.label.replace(/_/g, ' '), 14)}
                   </text>
                 </g>
@@ -508,6 +498,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
             }
 
             const contact = node.contact!;
+            const name = firstName(contact);
             return (
               <g
                 key={node.id}
@@ -521,29 +512,21 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                 }}
               >
                 <circle
-                  r={nodeRadius(node)}
-                  fill="white"
-                  stroke={selected ? '#292524' : node.color}
-                  strokeWidth={selected ? 3 : 2}
+                  r={11}
+                  fill={node.color}
+                  stroke={selected ? '#1c1917' : 'white'}
+                  strokeWidth={selected ? 2.5 : 1.5}
+                  opacity={0.88}
                   className="drop-shadow-sm transition-all"
                 />
-                <circle r="18" fill={hexToRgba(node.color, 0.16)} />
-                <text textAnchor="middle" y="4" className="fill-stone-900 text-[11px] font-black">
-                  {initials(contact)}
+                {contact.hasOverdueFollowUp && <circle cx="9" cy="-9" r="3.5" fill="#D97706" stroke="white" strokeWidth="1" />}
+                <text
+                  textAnchor="middle"
+                  y="24"
+                  style={{ fontSize: '10px', fontWeight: 600, fill: '#44403c', userSelect: 'none', pointerEvents: 'none' }}
+                >
+                  {name}
                 </text>
-                {contact.hasOverdueFollowUp && <circle cx="18" cy="-18" r="4" fill="#D97706" />}
-                <text textAnchor="middle" y="42" className="fill-stone-700 text-[10px] font-semibold">
-                  {truncateLabel(contact.name, 18)}
-                </text>
-                <rect x="-24" y="52" width="48" height="4" rx="2" fill="#E7E5E4" />
-                <rect
-                  x="-24"
-                  y="52"
-                  width={Math.max(2, (contact.relationshipScore / 100) * 48)}
-                  height="4"
-                  rx="2"
-                  fill={node.color}
-                />
               </g>
             );
           })}

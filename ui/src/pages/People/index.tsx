@@ -362,6 +362,7 @@ export function People() {
     <PageWrapper
       title="People"
       subtitle={isLoading ? 'Loading...' : `${filtered.length} contacts`}
+      mainClassName={view === 'map' ? 'p-0 overflow-hidden flex flex-col' : ''}
       action={
         <div className="flex items-center gap-2">
           <ViewToggle active={view} onChange={setView} />
@@ -439,7 +440,7 @@ export function People() {
       )}
 
       {!isLoading && !isError && view === 'map' && (
-        <div style={{ height: '70vh' }}>
+        <div className="h-full min-h-0">
           <RelationshipGraph
             contacts={graphContacts}
             selectedId={selectedGraphContact?.id ?? null}
