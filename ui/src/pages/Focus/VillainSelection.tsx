@@ -1,5 +1,6 @@
 import type { JobContext, JobContextSetting, Task } from '@/types';
 
+import { BossAlertCard } from '@/components/tasks/BossAlertCard';
 import { VillainCard } from '@/components/tasks/VillainCard';
 import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
@@ -104,8 +105,12 @@ export function VillainSelection() {
       )}
 
       {featured && (
-        <div className="mb-4">
-          <VillainCard task={featured} featured onClick={() => handleSelect(featured)} />
+        <div className="mb-5">
+          <BossAlertCard
+            task={featured}
+            onClick={() => handleSelect(featured)}
+            onFocus={() => handleSelect(featured)}
+          />
         </div>
       )}
 

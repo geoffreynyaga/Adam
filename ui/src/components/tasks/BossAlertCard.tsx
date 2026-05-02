@@ -1,72 +1,54 @@
-import { cn } from '@/lib/utils';
-import { daysFromNow, formatMinutes, naturalDate } from '@/lib/datetime';
-
-import { BossIndicator } from '@/components/ui/BossIndicator';
-import { Button } from '@/components/ui/Button';
-import { CountdownTimer } from '@/components/ui/CountdownTimer';
+import { useEffect, useState } from 'react';
 import { Task } from '@/types';
-import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
 
-// ─── Urgency classification ────────────────────────────────────────────────────
+// ─── Helpers ─────────────────────────────────────────────────────────────────
 
-type AlertLevel = 'overdue-boss' | 'today-boss' | 'boss' | 'overdue' | 'normal';
-
-function getAlertLevel(task: Task): AlertLevel {
-  const isBoss = task.villainLevel === 'boss';
-  const hasDeadline = Boolean(task.deadline);
-
-  if (hasDeadline) {
-    const days = daysFromNow(task.deadline!);
-    if (isBoss && days < 0) return 'overdue-boss';
-    if (isBoss && days === 0) return 'today-boss';
-    if (days < 0 && task.priority <= 2) return 'overdue';
-  }
-
-  if (isBoss) return 'boss';
-  return 'normal';
+function getTagText(task: Task): string {
+  return `BOSS TASK · ${task.jobContext.replace('_', ' ').toUpperCase()}`;
 }
 
-function getLabelText(level: AlertLevel, task: Task): string {
-  if (level === 'overdue-boss' && task.deadline) {
-    const days = Math.abs(daysFromNow(task.deadline));
-    return `BOSS TASK · ${days} ${days === 1 ? 'DAY' : 'DAYS'} OVERDUE`;
-  }
-  if (level === 'today-boss') return 'BOSS TASK · DUE TODAY';
-  if (level === 'boss') return 'BOSS TASK';
-  if (level === 'overdue' && task.deadline) {
-    const days = Math.abs(daysFromNow(task.deadline));
-    return `CRITICAL · ${days} ${days === 1 ? 'DAY' : 'DAYS'} OVERDUE`;
-  }
-  return 'PRIORITY';
+// Split title so the last word renders italic-orange.
+function splitTitle(title: string): { head: string; tail: string } {
+  const trimmed = title.trim().replace(/[.!?]+$/, '');
+  const idx = trimmed.lastIndexOf(' ');
+  if (idx === -1) return { head: '', tail: trimmed };
+  return { head: trimmed.slice(0, idx + 1), tail: trimmed.slice(idx + 1) };
 }
 
-// ─── Urgency dot ─────────────────────────────────────────────────────────────
-// A small pulsing circle next to the label. Pulse speed increases with urgency.
-// Inspired by Whoop's live-status indicators: a heartbeat-like rhythm, not color fills.
-
-function UrgencyDot({ level }: { level: AlertLevel }) {
-  const isOverdue = level === 'overdue-boss' || level === 'overdue';
-  const isToday = level === 'today-boss';
-
-  // Overdue: fast pulse. Today: slow pulse. Boss/normal: static dot.
-  const animation = isOverdue
-    ? 'animate-pulse'
-    : isToday
-      ? 'animate-[pulse_3s_ease-in-out_infinite]'
-      : '';
-
-  return (
-    <span
-      className={cn(
-        'inline-block w-2 h-2 rounded-full',
-        isOverdue ? 'bg-stone-900' : isToday ? 'bg-stone-700' : 'bg-stone-400',
-        animation,
-      )}
-    />
-  );
+interface DeltaParts {
+  d: string;
+  h: string;
+  m: string;
+  s: string;
+  exceeded: boolean;
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+function parts(deadline: string): DeltaParts {
+  const target = new Date(deadline).getTime();
+  const now = Date.now();
+  const diff = Math.abs(target - now);
+  const exceeded = now > target;
+  const sec = Math.floor(diff / 1000) % 60;
+  const min = Math.floor(diff / 60_000) % 60;
+  const hr = Math.floor(diff / 3_600_000) % 24;
+  const dy = Math.floor(diff / 86_400_000);
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return { d: pad(dy), h: pad(hr), m: pad(min), s: pad(sec), exceeded };
+}
+
+function useTicker(deadline?: string): DeltaParts | null {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!deadline) return;
+    const id = window.setInterval(() => setTick(t => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [deadline]);
+  // tick triggers re-render; recompute on each render
+  void tick;
+  return deadline ? parts(deadline) : null;
+}
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 interface BossAlertCardProps {
   task: Task;
@@ -75,25 +57,20 @@ interface BossAlertCardProps {
 }
 
 export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
-  const level = getAlertLevel(task);
-  const isUrgent = level === 'overdue-boss' || level === 'today-boss' || level === 'boss';
-  const isOverdue = level === 'overdue-boss' || level === 'overdue';
-
-  const labelText = getLabelText(level, task);
-
-  const currentSubtask = task.subtasks?.find(
-    s => s.id === task.currentSubtaskId && s.status === 'active'
-  );
-
-  // Urgency is communicated through typography weight and the pulsing dot,
-  // not through background color changes. Card stays white/neutral always.
-  // Overdue tasks get: bolder title, tighter tracking on label, darker label text.
-  const labelWeight = isOverdue ? 'font-semibold' : 'font-medium';
-  const labelColor = isOverdue ? 'text-stone-900' : isUrgent ? 'text-stone-700' : 'text-stone-500';
+  const tag = getTagText(task);
+  const { head, tail } = splitTitle(task.title);
+  const t = useTicker(task.deadline);
 
   return (
     <div
-      className="rounded-xl bg-white border border-stone-200 p-5 transition-colors cursor-pointer hover:bg-stone-50"
+      className="relative isolate overflow-hidden cursor-pointer text-[#F4ECDD] p-7 md:p-8 mt-2"
+      style={{
+        background:
+          'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1F1D38 100%)',
+        borderRadius: 26,
+        boxShadow:
+          '0 30px 60px -30px rgba(31,29,56,.55), 0 0 0 1px rgba(255,255,255,.04) inset',
+      }}
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -104,126 +81,135 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
         }
       }}
     >
-      {/* Top row: dot + label left, meta right */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <UrgencyDot level={level} />
-          <p
-            className={cn('text-[10px] uppercase tracking-widest', labelWeight, labelColor)}
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
+      {/* Soft breathing overlays */}
+      <div
+        className="boss-overlay pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(40% 40% at 90% 110%, rgba(232,84,13,.30), transparent 70%), radial-gradient(50% 50% at -10% -20%, rgba(200,182,216,.16), transparent 70%)',
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative">
+        {/* Tag row */}
+        <div className="flex items-center justify-between gap-3 mb-5">
+          <div
+            className="inline-flex items-center gap-2.5 text-[11px] font-medium tracking-[.16em] uppercase text-[#FFB494]"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
-            {labelText}
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-medium text-stone-400">
-            {task.jobContext.replace('_', ' ')}
-          </span>
-          <span
-            className="text-xs text-stone-400"
-            style={{ fontFamily: 'Inter, ui-sans-serif' }}
-          >
-            {formatMinutes(task.estimatedMinutes)}
-          </span>
-          <TaskSourceIcon source={task.source} size={24} />
-        </div>
-      </div>
-
-      {/* Task title -- urgency increases weight and size */}
-      <div className="flex items-start gap-2">
-        <p
-          className={cn(
-            'flex-1 leading-snug text-stone-900',
-            isOverdue ? 'font-semibold text-xl' : isUrgent ? 'font-semibold text-lg' : 'font-semibold text-lg',
-          )}
-          style={{ fontFamily: 'Inter, ui-sans-serif' }}
-        >
-          {task.title}
-        </p>
-        {task.villainLevel === 'boss' && <BossIndicator className="flex-shrink-0 mt-1" />}
-      </div>
-
-      {/* Project indent */}
-      {task.project && (
-        <div className="flex items-center gap-1.5 mt-1">
-          <span
-            className="select-none text-xs text-stone-400"
-            style={{ fontFamily: 'monospace' }}
-          >
-            └
-          </span>
-          <p className="text-xs truncate text-stone-400">{task.project.title}</p>
-        </div>
-      )}
-
-      {/* Overdue callout -- handwritten date, uses stone tones not rose */}
-      {isOverdue && task.deadline && (
-        <p
-          className="mt-1.5 text-stone-600"
-          style={{ fontFamily: 'Caveat, cursive', fontSize: '1rem' }}
-        >
-          {naturalDate(task.deadline)}
-        </p>
-      )}
-
-      {/* Live countdown */}
-      {task.deadline && (
-        <div className="pt-3 mt-3 border-t border-stone-200">
-          <CountdownTimer deadline={task.deadline} large />
-        </div>
-      )}
-
-      {/* Current subtask */}
-      {currentSubtask && (
-        <div className="flex items-start gap-2 pt-3 mt-3 border-t border-stone-200">
-          <span
-            className="select-none mt-px flex-shrink-0 text-xs text-stone-400"
-            style={{ fontFamily: 'monospace' }}
-          >
-            └
-          </span>
-          <div className="flex-1">
-            <p
-              className="text-sm leading-snug text-stone-500"
-              style={{ fontFamily: 'Inter, ui-sans-serif' }}
-            >
-              {currentSubtask.title}
-            </p>
-            {currentSubtask.deadline && (
-              <p
-                className="mt-0.5 text-stone-400"
-                style={{ fontFamily: 'Caveat, cursive', fontSize: '0.9rem' }}
-              >
-                {naturalDate(currentSubtask.deadline)} · {formatMinutes(currentSubtask.estimatedMinutes)}
-              </p>
-            )}
+            <span
+              className="boss-pulse inline-block w-2 h-2 rounded-full bg-primary"
+              aria-hidden="true"
+            />
+            {tag}
           </div>
+          <span
+            className="text-[12px] tracking-[.04em] text-[#C4BBA9]"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
+            priority {task.priority} / 5
+          </span>
         </div>
-      )}
 
-      {/* Progress bar -- always stone-toned */}
-      <div className="mt-4 h-[2px] w-full rounded-full overflow-hidden bg-stone-200">
-        <div
-          className={cn(
-            'h-full rounded-full transition-all duration-300',
-            isOverdue ? 'bg-stone-800' : isUrgent ? 'bg-stone-600' : 'bg-stone-400',
+        {/* Body: title left, timer right */}
+        <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 md:gap-8">
+          <h2
+            className="m-0 flex-1 min-w-0"
+            style={{
+              fontFamily: 'Fraunces, ui-serif',
+              fontWeight: 300,
+              fontSize: 'clamp(28px, 3.4vw, 44px)',
+              lineHeight: 1.1,
+              letterSpacing: '-0.01em',
+              fontVariationSettings: '"opsz" 144, "SOFT" 90',
+            }}
+          >
+            {head}
+            <em className="not-italic" style={{ fontStyle: 'italic', color: '#FFC8A8', fontWeight: 400 }}>
+              {tail}
+            </em>
+            .
+          </h2>
+
+          {t && (
+            <div className="flex flex-col gap-1 md:items-end md:text-right flex-shrink-0">
+              <span
+                className="text-[11px] uppercase tracking-[.18em] text-[#FFB494]"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              >
+                {t.exceeded ? 'time exceeded' : 'time remaining'}
+              </span>
+              <div
+                className="flex items-center gap-1.5 text-white"
+                style={{
+                  fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                  fontSize: 'clamp(26px, 3vw, 40px)',
+                  letterSpacing: '.04em',
+                  lineHeight: 1,
+                }}
+              >
+                <span>{t.d}</span>
+                <span className="timer-blink text-primary -translate-y-[3px]">:</span>
+                <span>{t.h}</span>
+                <span className="timer-blink text-primary -translate-y-[3px]">:</span>
+                <span>{t.m}</span>
+                <span className="timer-blink text-primary -translate-y-[3px]">:</span>
+                <span>{t.s}</span>
+              </div>
+              {t.exceeded && (
+                <span
+                  className="mt-1 text-[#FFC8A8] inline-block"
+                  style={{
+                    fontFamily: 'Caveat, cursive',
+                    fontSize: 19,
+                    fontWeight: 500,
+                    transform: 'rotate(-1.5deg)',
+                  }}
+                >
+                  every hour it grows another tooth.
+                </span>
+              )}
+            </div>
           )}
-          style={{ width: `${task.progress}%` }}
-        />
-      </div>
+        </div>
 
-      <div className="mt-4">
-        <Button
-          variant="primary"
-          size="sm"
+        {/* Attack CTA */}
+        <button
           onClick={event => {
             event.stopPropagation();
             onFocus?.();
           }}
-          className="justify-center w-full font-semibold"
+          className="group relative w-full overflow-hidden flex items-center justify-between gap-3.5 mt-6 px-6 py-4 rounded-2xl text-white text-[15.5px] font-medium transition-[transform,box-shadow] duration-300 hover:-translate-y-px"
+          style={{
+            background: '#E8540D',
+            boxShadow: '0 14px 30px -14px rgba(232,84,13,.65)',
+          }}
         >
-          Attack this villain
-        </Button>
+          <span className="flex items-center gap-3">
+            <span
+              className="px-2.5 py-1 rounded-full text-[11px] tracking-[.1em] bg-white/20"
+              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            >
+              25 MIN
+            </span>
+            <span>Attack this villain</span>
+          </span>
+          <span
+            className="text-[22px] leading-none transition-transform duration-200 group-hover:translate-x-1"
+            style={{ fontFamily: 'Fraunces, ui-serif' }}
+          >
+            →
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-y-1/2 -inset-x-1/2 -translate-x-full transition-transform duration-1000 group-hover:translate-x-full"
+            style={{
+              background:
+                'linear-gradient(90deg, transparent, rgba(255,255,255,.20), transparent)',
+            }}
+          />
+        </button>
       </div>
     </div>
   );

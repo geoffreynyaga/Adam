@@ -146,6 +146,25 @@ body::before {
   }
 }
 
+/* ─── Boss card motion ───────────────────────────────────────────────── */
+@keyframes boss-breath {
+  0%, 100% { opacity: .85; }
+  50%      { opacity: 1; }
+}
+
+@keyframes boss-pulse {
+  0%   { box-shadow: 0 0 0 0 rgba(232, 84, 13, .7); }
+  100% { box-shadow: 0 0 0 16px rgba(232, 84, 13, 0); }
+}
+
+@keyframes timer-blink {
+  50% { opacity: .3; }
+}
+
+.boss-overlay { animation: boss-breath 8s ease-in-out infinite; }
+.boss-pulse   { animation: boss-pulse 2.4s ease-out infinite; }
+.timer-blink  { animation: timer-blink 1.4s steps(2) infinite; }
+
 /* ─── Brand pulse ─────────────────────────────────────────────────────── */
 @keyframes brand-breathe {
   0%, 100% { transform: scale(1);    opacity: .95; }

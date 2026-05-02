@@ -82,8 +82,8 @@ Each step is one commit. Do not commit until user reviews.
 - [x] **4. BriefingCard restyled as Threat brief.** Frosted card, mono eyebrow with breathing dot, Fraunces title with italic orange tail, Caveat foot line. Keep expand/collapse + status logic. Drop dot-color triplet; status shows in eyebrow text only.
   - Notes: Eyebrow `Threat brief · HH:MM · <status>` with subtle pip + Caveat "read me first" tilt. Body unchanged (BriefingContent). Mono expand/collapse. `briefingDotColor` map dropped. Briefing has no separate title field so no Fraunces display title was needed; the briefing text body itself is the content.
 
-- [ ] **5. BossAlertCard.** Calm midnight `#1F1D38` bg, two soft radial overlays on 8s `bossBreath` cycle. Fraunces 50px boss name, italic orange villain word. Derived HP bar (rule above; hide if no deadline). Time-exceeded vs time-remaining mono digits with blinking colons. Orange "Attack this villain" CTA with shimmer sweep.
-  - Notes:
+- [x] **5. BossAlertCard.** Calm midnight `#1F1D38` bg, two soft radial overlays on 8s `bossBreath` cycle. Fraunces 50px boss name, italic orange villain word. Derived HP bar (rule above; hide if no deadline). Time-exceeded vs time-remaining mono digits with blinking colons. Orange "Attack this villain" CTA with shimmer sweep.
+  - Notes: Full rewrite. Two-column body on md+ (title left, timer right). HP bar dropped (no progress data planned). Tag = `BOSS TASK · CONTEXT` only (overdue redundancy with timer killed). Fraunces clamp 28-44px. Timer mono clamp 26-40px with blinking orange colons. Caveat scribble only when overdue. Boss-breath / boss-pulse / timer-blink keyframes added in input.css. Same component now also rendered as the featured villain on `/ui/focus/` (replaced the old `VillainCard featured` slot).
 
 - [ ] **6. UrgentTaskCard → VillainCard.** Frosted card, 2px **top** accent line per `data-ctx`. Geist title (sans, not Fraunces). Mono eyebrow row: priority dot + overdue tag + context label. Thin progress bar derived from elapsed/deadline. Mono deadline pill. Remove all colored left borders + tinted backgrounds from existing implementation.
   - Notes:
