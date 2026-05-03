@@ -89,7 +89,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100 bg-stone-50">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+        <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
           AI Preview
         </span>
         <div className="flex items-center gap-1.5">

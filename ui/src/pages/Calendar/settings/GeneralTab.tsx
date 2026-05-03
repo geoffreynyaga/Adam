@@ -41,7 +41,7 @@ export function GeneralTab() {
         <div className="mb-1.5">
           <p
             className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
             Default job context for meeting notes
           </p>

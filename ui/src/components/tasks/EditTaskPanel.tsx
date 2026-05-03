@@ -15,7 +15,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-      style={{ fontFamily: 'Syne, ui-sans-serif' }}
+      style={{ fontFamily: 'Geist, ui-sans-serif' }}
     >
       {children}
     </p>

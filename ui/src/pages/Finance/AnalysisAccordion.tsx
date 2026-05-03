@@ -69,7 +69,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
 
         <span
           className="flex-1 truncate text-sm text-ink-2"
-          style={{ fontFamily: '"Plus Jakarta Sans", ui-sans-serif' }}
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
         >
           {analysis.status === 'ok' && analysis.summary}
           {analysis.status === 'failed' && (

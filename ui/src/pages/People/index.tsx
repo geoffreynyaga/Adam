@@ -192,7 +192,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
       <div className="space-y-5">
         {/* strength bar */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
             Relationship strength
           </p>
           <div className="flex items-center gap-2">
@@ -208,22 +208,22 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
 
         <div className="grid grid-cols-2 gap-4 text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Last contact</p>
             <p>{contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Added</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Added</p>
             <p>{formatDate(contact.created_at)}</p>
           </div>
         </div>
 
         <div className="border-t border-stone-100 pt-5 space-y-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
             Edit
           </p>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Full name</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Full name</p>
             <input
               type="text"
               value={fullName}
@@ -234,7 +234,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               Description
             </p>
             <textarea
@@ -251,7 +251,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               Aliases
             </p>
             <input
@@ -268,7 +268,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Handle</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Handle</p>
             <div className="flex items-center gap-1">
               <span className="text-sm text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>@</span>
               <input
@@ -283,7 +283,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Context</p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"

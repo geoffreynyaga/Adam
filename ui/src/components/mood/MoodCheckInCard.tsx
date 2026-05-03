@@ -165,7 +165,7 @@ export function MoodCheckInCard({
             <div className="min-w-0">
               <p
                 className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
-                style={{ fontFamily: 'Syne, ui-sans-serif' }}
+                style={{ fontFamily: 'Geist, ui-sans-serif' }}
               >
                 Mood check-in
               </p>
@@ -195,7 +195,7 @@ export function MoodCheckInCard({
             <div className="flex items-center justify-between pt-4">
               <p
                 className="text-[10px] font-bold uppercase tracking-widest text-[#EA580C]"
-                style={{ fontFamily: 'Syne, ui-sans-serif' }}
+                style={{ fontFamily: 'Geist, ui-sans-serif' }}
               >
                 Mood check-in
               </p>

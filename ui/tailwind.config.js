@@ -49,11 +49,10 @@ module.exports = {
       },
       fontFamily: {
         sans: ['Geist', 'Inter', 'ui-sans-serif', 'system-ui'],
-        display: ['Syne', 'ui-sans-serif'],
         serif: ['Fraunces', 'ui-serif'],
+        display: ['Fraunces', 'ui-serif'],
         handwritten: ['Caveat', 'cursive'],
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
-        jakarta: ['"Plus Jakarta Sans"', 'ui-sans-serif'],
       },
       borderRadius: {
         lg: '0.5rem',

@@ -13,7 +13,7 @@ import { PanelCloseButton } from '@/components/ui/PanelCloseButton';
 function FieldLabel({ children }: { children: string }) {
   return (
     <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-       style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+       style={{ fontFamily: 'Geist, ui-sans-serif' }}>
       {children}
     </p>
   );
@@ -117,7 +117,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
           >
             {/* Header */}
             <div className="flex items-center justify-between flex-shrink-0 px-6 py-5 border-b border-stone-100">
-              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
                 New Person
               </p>
               <PanelCloseButton onClick={handleClose} ariaLabel="Close new person panel" />

@@ -203,7 +203,7 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
         return (
           <div className={cn('min-w-[320px]', getRowDensityClass(task.estimatedMinutes))}>
             <div className="min-w-0 space-y-1.5">
-              <p className={cn('font-jakarta text-sm font-semibold leading-snug line-clamp-2', tone.title)}>{task.title}</p>
+              <p className={cn('font-sans text-sm font-semibold leading-snug line-clamp-2', tone.title)}>{task.title}</p>
               {task.project && (
                 <div className="flex items-center gap-1.5 text-[11px] text-stone-400">
                   <span className="font-mono select-none text-stone-300">└</span>
@@ -338,7 +338,7 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
       <div className="border-b border-stone-200 bg-stone-50/80 px-4 py-4 md:px-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="text-sm font-semibold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            <p className="text-sm font-semibold text-stone-900" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               Mission Board
             </p>
             <p className="mt-1 text-xs text-stone-500 hidden md:block">
@@ -425,7 +425,7 @@ export function TaskTable({ tasks, jobContexts, contextsLoading = false, onTaskC
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className={cn('font-jakarta text-sm font-semibold leading-snug', tone.title)}>{task.title}</p>
+                      <p className={cn('font-sans text-sm font-semibold leading-snug', tone.title)}>{task.title}</p>
                     </div>
                     <span className={cn('inline-flex shrink-0 rounded-full border px-2 py-1 text-[11px] font-semibold', tone.badge)}>
                       {toneKey === 'overdue' ? 'Stale' : deadlineLabel}

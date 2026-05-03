@@ -40,7 +40,7 @@ export function VillainSelection() {
 
   return (
     <div className="max-w-3xl mx-auto py-6">
-      <h2 className="font-display font-bold text-xl text-[#111827] mb-1">
+      <h2 className="font-serif font-bold text-xl text-[#111827] mb-1">
         Choose your{' '}
         <span className="relative inline-block">
           villain

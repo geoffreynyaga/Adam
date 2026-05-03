@@ -1,224 +1,208 @@
-# Design Language — Minimal Notion-Like
+# Design Language — Dawn / Frosted Glass
 
-**Philosophy:** Calm by default, rewarding on completion. Not gaming, not dark. More Notion/Linear than Fortnite. The ADHD accommodations are expressed through layout, copy, and interaction design — not neon colors.
+**Philosophy.** Calm, character-driven, meditation-app calm wrapped around a playful-and-honest voice. The "War Room" is the canonical screen: a soft dawn-sky background, breathing motion, generous space, frosted glass cards that sample the colour behind them. Brand voice is the orange italic last word.
 
-The villain framing stays in language and copy. The visual treatment is clean and professional.
+The villain framing stays in language. The visual treatment is dawn light over paper.
+
+This file is the source of truth. When in doubt, look here before adding new chrome to a screen.
 
 ---
 
-## Color Palette
+## 1. The shifting dawn background
 
-| Role | Color | Hex | Notes |
-|------|-------|-----|-------|
-| Background | White | `#FFFFFF` | Always. Every screen. |
-| Surface / Cards | Near-white | `#F9FAFB` | Card backgrounds, panels |
-| Border / Divider | Light gray | `#E5E7EB` | Subtle separation between elements |
-| Primary text | Near-black | `#111827` | All body text |
-| Secondary text | Gray | `#6B7280` | Metadata, timestamps, labels |
-| **Accent** | **Orange** | **`#EA580C`** | **CTAs, squiggly arrows, section markers, underlines, key highlights** |
-| Accent hover | Dark orange | `#C2400A` | Hover state for orange buttons/elements |
-| Success / Completion | Green | `#16A34A` | Checkmark, completion state |
-| Stale / Overdue | Amber | `#D97706` | Overdue indicator *meta* text only — no colored backgrounds outside the task table |
-| Boss task / High danger | Red | `#DC2626` | Bold text + small border badge only — no filled backgrounds |
-| AI companion text | Gray | `#6B7280` | AI insight text — same as secondary text, no colored backgrounds |
-| Progress bar fill | Gray | `#9CA3AF` | Thin progress bars — never job-context colors |
+Every screen sits on the same fixed-attachment dawn gradient. Only content scrolls; the gradient never moves. Cards sample the colour behind them, so the same card looks slightly different in different parts of the page — alive, not pasted on.
 
-### Orange accent usage (`#EA580C`)
+Implemented in `ui/src/input.css`:
+- Three radial regions over a vertical linear base: lilac top-left, peach top-right, sage bottom-right.
+- Soft SVG noise on top via `body::before` with `mix-blend-mode: soft-light; opacity: .5` so the gradient reads as paper, not as a digital fill.
+- Three blurred orbs in `<Orbs />` (`ui/src/components/layout/Orbs.tsx`) drift on a 22s cycle, out of phase, behind the content.
 
-This is the single accent color across the entire product. Use it for:
-- Primary CTA buttons and their text
-- Hand-drawn squiggly arrows and annotation text
-- Section label dashes/markers (`<span class="w-3 h-px bg-[#EA580C]">`)
-- Decorative underlines on key headline words (SVG path, `stroke="#EA580C"`)
-- Hand-drawn border badges (SVG path around text, not a filled pill)
-- The "Outthink the Overwhelm" tagline when used as a standalone statement
-- Input focus ring (`focus:border-[#EA580C]`)
+Do NOT add `bg-white`, `bg-stone-50`, or any opaque app-shell background. They block the dawn.
 
-**Never use orange as:** a card background, a card border, a full section background, or any filled status indicator.
+---
 
-### Badge style (not a generic pill)
+## 2. Color tokens
 
-Badges and labels use a hand-drawn SVG rectangle border, not a rounded pill with a tinted background. Example pattern:
-```html
-<div class="inline-block relative px-5 py-2.5">
-  <svg class="absolute inset-0 w-full h-full overflow-visible" viewBox="0 0 220 38" preserveAspectRatio="none" fill="none">
-    <path d="M4 4 C70 1, 150 3, 216 5 C218 14, 217 26, 216 34 C150 37, 70 35, 4 33 C2 24, 3 13, 4 4Z"
-          stroke="#EA580C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
-  <span class="text-xs font-semibold text-[#EA580C] relative tracking-wide">Label text</span>
-</div>
+All defined in `ui/tailwind.config.js` and mirrored as CSS vars in `:root` for raw CSS use.
+
+```
+cream  #F7F1E8   paper base
+mist   #EFE6F0   lilac wash
+peach  #FBE4D2   warmth
+sage   #E5EDDF   calm
+sky    #E4ECF3   cool
+
+ink    #2A2440   deep aubergine, NOT black
+ink-2  #3D3656
+mute   #8A8499
+
+orange / primary  #E8540D   THE accent. one accent.
+evening           #1F1D38   boss card. calm midnight.
+
+ctx-green   #5A8A6E   personal context
+ctx-indigo  #6E66C9   precision_drones context
 ```
 
-**Job-context colors are internal taxonomy only.** They appear as text labels — never as card borders, card backgrounds, or any colored UI chrome. Colored left borders and tinted backgrounds are a pattern to avoid — they read as boilerplate and distract from content.
+**Single-accent discipline.** Orange `#E8540D` is the only loud colour. Job contexts (`canonical`, `precision_drones`, `personal`) appear as a 2px **top** accent line on cards, never a left border, never a tinted card background in the main column.
+
+Allowed context colours by use:
+- `canonical` → orange (top line on villain cards, ctx text label)
+- `precision_drones` → indigo (top line, ctx text label)
+- `personal` → green (top line, ctx text label)
+
+**Never** use orange as: card background, card border, full section background, filled status indicator.
+
+`stone.*` tokens still exist in Tailwind config for transitional code. New code should not reference them — use `ink`, `ink-2`, `mute`, `cream` instead.
 
 ---
 
-## Typography
+## 3. Typography
 
-### App / Product UI
+| Role | Family | Used for |
+|------|--------|----------|
+| UI / body | **Geist** | Default sans on every label, button, body line, sidebar item. The `font-sans` Tailwind class resolves to Geist. |
+| Display | **Fraunces** | "Display moments" only: morning greeting, big section titles ("Up _next_."), boss villain name, large numerals, page titles in `PageWrapper`, headline of any tinted right-rail card. Enable `opsz` 144 + `SOFT` 80 for soft-feeling display. |
+| Hand | **Caveat** | The orange voice. Tilted -1° to -2°. Used sparingly: morning sub line, briefing status label, "they want a verdict" tag, balance tilt headline. |
+| Mono | **JetBrains Mono** | Eyebrow labels (`.eyebrow` utility), timer digits, deltas, deadline pills, mono meta lines, source-icon eyebrow rows on cards. |
 
-| Mode | Font | Why |
-|------|------|-----|
-| Focus / Read mode | Inter | High readability, low visual fatigue |
-| Dump / Draft mode | Comic Neue | Reduces perfectionism barrier |
-| Code / Data | JetBrains Mono | Monospace for technical content |
-| Numbers / Metrics | Inter Tight or Tabular | 700 bold for large stat numbers |
+**Italic + orange = emphasis on the last word.** "Good morning, _Geoffrey_." "Up _next_." "Going _stale_." This is the brand. Apply on the last word of every display title, with the SVG squiggle underline reserved for the morning greet.
 
-User can toggle between Focus mode (Inter) and Dump mode (Comic Neue) app-wide.
+Loaded via Google Fonts CDN in `ui/templates/ui/index.html`. No `@fontsource` deps.
 
-### Task table titles
+---
 
-Task titles in the Mission Board table use **Plus Jakarta Sans** (`font-jakarta`, weight 600). It is geometric, rounded, and visually distinct from the Inter body copy used elsewhere in the table — creating a clear hierarchy between the title and all meta text (project name, badges, collaborators) without resorting to serif heaviness.
+## 4. Cards & surfaces
 
-Tailwind utility: `font-jakarta font-semibold`
+The primitive is `.card-frost` (defined in `ui/src/input.css`):
 
-### Marketing / Landing Pages
-
-Three-tier type system — do not use Inter for headlines on public-facing pages, it reads as generic:
-
-| Role | Font | Weight | Why |
-|------|------|--------|-----|
-| Hero headline (h1) | Fraunces | 700 | Variable "wonky" serif — optically distinctive at large sizes, feels human not corporate. Enable `opsz` axis. |
-| Section headings (h2), logo, taglines | Syne | 700–800 | Geometric, editorial, bold without being aggressive |
-| Annotations, section labels, hand-drawn callouts | Caveat | 600–700 | Naturally hand-drawn feel — matches the squiggly arrow illustration motif |
-| Body copy, UI copy, nav | Inter | 400–600 | Clean and readable, no fatigue |
-
-**Google Fonts import (current, includes Plus Jakarta Sans):**
+```css
+background: rgba(255,255,255,.62);
+backdrop-filter: blur(14px);
+border: 1px solid rgba(42,36,64,.10);
+border-radius: 18px;
 ```
-https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=Plus+Jakarta+Sans:wght@500;600;700&family=Syne:wght@700;800&family=Caveat:wght@600;700&family=Inter:wght@400;500;600&display=swap
+
+Use it for any data card in the main column. There's also `.card-frost-strong` (`.78` opacity, `blur(18)`) when more contrast is needed.
+
+**Right-rail accent cards** may carry a tinted gradient overlay. Currently used:
+- **Mood** — peach gradient + soft orange glow shadow `0 16px 40px -24px rgba(232,84,13,.35)` (most prominent).
+- **Today (Calendar)** — sky gradient.
+- **This week (stats)** — mist gradient.
+- **AI coach** — lilac→white gradient with indigo accent type. Currently hidden (defer until coach endpoint exists).
+
+These tints stay on the right rail. Main-column data cards stay neutral frosted.
+
+**No left borders, anywhere.** Job context shows as a 2px top accent line on villain cards and a colored swatch in the dual-job balance bars. Never a left border, never a filled card background.
+
+Eyebrow utility `.eyebrow` (mono, 11px, uppercase, `letter-spacing: .14em`, `text-mute`) is the standard label above sections, cards, and stat values.
+
+---
+
+## 5. The Boss card
+
+The one place we go dark — calm midnight indigo `#1F1D38` (NOT black), with two soft radial overlays that pulse on an 8s `boss-breath` cycle. The orange pulse dot, blinking timer separators, and shimmer sweep on the "Attack this villain" CTA are the only "alarm" affordances on the entire page.
+
+Boss has its own typographic scale:
+- Boss name: Fraunces clamp 28-44px, italic-orange tail word.
+- Timer: JetBrains Mono clamp 26-40px, blinking orange colons.
+- Eyebrow: mono 11px, salmon `#FFB494`.
+- Caveat scribble appears only when the deadline is exceeded.
+
+Component lives at `ui/src/components/tasks/BossAlertCard.tsx`. Reused on the WarRoom and the `/ui/focus/` featured villain slot. Keyframes in `ui/src/input.css` (`boss-breath`, `boss-pulse`, `timer-blink`).
+
+---
+
+## 6. Motion language
+
+- **Slow.** Default ease curve `cubic-bezier(.2, .8, .2, 1)` (CSS var `--ease-calm`); durations 700–1300ms (not 200ms).
+- **Breathing, not flashing.** The brand pulse, boss glow, and orbs all run on 4–8s cycles.
+- **Reveal on scroll.** Use `framer-motion` for the staggered reveal on the Up Next grid (~70ms stagger).
+- **Underline draws on entry.** SVG `stroke-dashoffset` animation; only used once per page (the morning greet's italic-orange word).
+
+---
+
+## 7. Layout
+
+```
+┌─ sidebar (224px, frosted) ─┬─ canvas ─────────────────────────────────┐
+│ brand (Fraunces "ADAM"     │ Morning header [greet | icon-btns]        │
+│ + breathing dot)           │ ─────────────────────────────────────────  │
+│ nav                        │ Threat brief (full width left col)         │
+│                            │ Boss villain card                          │
+│ user (gradient avatar)     │ Up next (3-col masonry)     │ Mood card    │
+│                            │ Dual-job balance            │ Today        │
+│                            │ Going stale (sage band)     │ This week    │
+│                            │ ───── end of brief ─────                   │
+└────────────────────────────┴────────────────────────────────────────────┘
 ```
 
----
+Sidebar uses a frosted gradient panel (`rgba(255,255,255,.45 → .20)` + `backdrop-blur-md`). Active nav item: `bg-white/78` + 3px orange left bar via `::before`. Inactive: `text-ink-2/80` with `hover:bg-white/55`.
 
-## Layout Principles
-
-These are non-negotiable ADHD accommodations — not aesthetic choices:
-
-- **Max content width: 720px**, centered. Reduces eye-tracking fatigue.
-- **Extreme padding.** Cards have 24-32px internal padding, 16-20px gaps between.
-- **One thing at a time.** The Now Card on home shows ONE task. Everything else hides behind tabs.
-- **Large tap targets.** Buttons minimum 48px height, primary actions 56px+.
-- **Progress tracking visible** — thin progress bars (2-3px height) on tasks, gray fill only.
-- **Streak counters** always visible on the home screen.
-- **Mood check-in** accessible from home without navigation.
-- **Emergency mode** — accessible from the War Room and FAB long-press.
+Right rail collapses below 1280px (TODO: not yet wired in step 11; will be enforced in step 13 cleanup).
 
 ---
 
-## Cards
+## 8. Component inventory
 
-Cards are the primary UI element. Each card:
+Living inventory — update when components land.
 
-- **Background:** `#F9FAFB` (app) or `#FFFFFF` (landing page cards)
-- **Border:** 1px `#E5E7EB`, 12px–16px radius (`rounded-xl` or `rounded-2xl`)
-- **No left accent borders.** Job context is shown as a small text label, never as a colored border.
-- **No colored backgrounds.** Even for AI messages or status indicators — use white/near-white only.
-- **One exception:** A single dark card (`bg-[#111827]`) may be used in a group of cards to give visual weight to the most emotionally resonant item. White text, `#9CA3AF` for secondary text, `#EA580C` for the key phrase.
-- **Internal padding:** 16-24px (app), 24-28px (landing)
-- **Shadow:** subtle, `shadow-sm`. Upgrade to `shadow-md` on hover.
-
-### Landing page "recognition" cards (scattered layout)
-
-Cards in recognition/testimonial sections should feel like scattered notes — not a uniform grid. Patterns to use:
-
-- **Tilt + hover snap:** each card gets a slight rotation (`-rotate-1`, `rotate-1`, `-rotate-2` etc.) with `hover:rotate-0 hover:-translate-y-1 transition-all duration-300`. The snap-to-straight on hover is intentional and satisfying.
-- **Varied grid spans:** break out of uniform columns. Use a 6-col grid with cards spanning 2, 3, or full 6 cols across two rows, then a full-width anchor card.
-- **Caveat voice labels:** each card opens with a small Caveat `text-[#9CA3AF]` label that gives it a voice — e.g. `"3:47 AM thought:"`, `"every. single. day."`, `"real story:"`, `"the worst part?"`.
-- **Key phrase treatments (vary across cards, don't repeat the same style):**
-  - `text-[#EA580C] font-bold` — raw orange emphasis
-  - `underline underline-offset-2 decoration-[#EA580C] decoration-2` — orange solid underline
-  - Wavy SVG underline (inline `<svg>` beneath a `<span class="relative inline-block">`)
-  - `bg-[#FFF7ED] px-1 rounded` — warm highlight on a phrase (orange-tinted, not a card background)
-  - Fraunces display treatment for the single most resonant phrase
-- **Ghost watermark:** the full-width anchor card can have a large `text-[#F3F4F6]` Fraunces word in the background (`absolute`, `pointer-events-none`, `select-none`) — e.g. "overloaded".
-- **Dark card:** the card with the highest emotional weight uses `bg-[#111827]` with a Fraunces quote at display size in `text-[#EA580C]`.
+- `Sidebar` (`components/layout/Sidebar.tsx`) — frosted nav, breathing brand dot, gradient avatar with first initial.
+- `Orbs` (`components/layout/Orbs.tsx`) — three blurred discs; mounted once in `AppLayout`.
+- `PageWrapper` (`components/layout/PageWrapper.tsx`) — transparent header; Fraunces title (clamp 22-28), `.eyebrow` subtitle.
+- `MorningHeader` (inline in `pages/WarRoom/index.tsx`) — date eyebrow, Fraunces greet with italic-orange first name + SVG squiggle, Caveat sub line.
+- `BriefingCard` (inline in `pages/WarRoom/index.tsx`) — frosted card, mono eyebrow on left, Caveat tilted status label on right, mono expand/collapse.
+- `BossAlertCard` — see section 5.
+- `UrgentTaskCard` (`components/tasks/UrgentTaskCard.tsx`) — frosted villain card with 2px top ctx accent, mono eyebrow row, Geist title, mono estimate + deadline pills.
+- `BalanceSection` (`pages/WarRoom/BalanceSection.tsx`) — dual-job bars from `weeklyStats.context_breakdown`.
+- `StaleItemsSection` (`pages/WarRoom/StaleItemsSection.tsx`) — sage band with Caveat "they want a verdict" tagline, mono N ITEMS count.
+- `StaleItemRow` (`components/tasks/StaleItemRow.tsx`) — dust glyph + title + mono `untouched · Nd`.
+- `PeopleToPing` (`pages/WarRoom/PeopleToPing.tsx`) — frosted card, horizontal avatar row (4-tone gradient avatars).
+- `MoodCheckInCard` (`components/mood/MoodCheckInCard.tsx`) — peach gradient + orange glow card.
+- `CalendarPreview` (`pages/WarRoom/CalendarPreview.tsx`) — sky gradient frosted card with mono meeting times.
+- `StatCard` (`components/ui/StatCard.tsx`) — frosted nested card with Fraunces 30 value + mono eyebrow.
+- `IconBtn` (inline in MorningHeader) — 38px frosted circular button.
 
 ---
 
-## Task Table (Mission Board)
+## 9. Voice & copy
 
-The table is the primary task management surface. These rules override generic card/color rules where they conflict.
-
-### Row deadline tones
-
-Rows are tinted by deadline urgency. The tint communicates status at a glance; the title text is always dark for readability.
-
-| Tone | Row background | Title text | Meta text (date/label) | Badge |
-|------|---------------|------------|------------------------|-------|
-| Overdue | `bg-red-50/70` | `text-stone-900` | `text-red-600` | red-100 fill, red-200 border |
-| Today | `bg-orange-50/80` | `text-stone-900` | `text-orange-600` | orange-100 fill, orange-200 border |
-| Tomorrow | `bg-sky-50` | `text-stone-900` | `text-sky-600` | sky-100 fill, sky-200 border |
-| Normal | `bg-stone-50/70` | `text-stone-900` | `text-stone-500` | white fill, stone-200 border |
-
-**Key rule:** task title text is always `text-stone-900` regardless of row tone. Urgency is expressed through background tint + meta/badge color only — never through colored title text. Colored title text on a colored background creates poor contrast and doubles up the signal unnecessarily.
-
-### Row density
-
-Row padding scales with `estimatedMinutes` to give heavier tasks more visual breathing room:
-- ≤ 29 min → `py-2` (compact)
-- ≤ 60 min → `py-3.5`
-- > 60 min → `py-5`
+- **Italic-orange last word.** Every display title uses it. "Good morning, _Geoffrey_." "Going _stale_." "Up _next_."
+- **Caveat sparingly.** Always tilted -1° to -2°. Used on: morning sub line, briefing status, stale tagline, balance tilt headline.
+- **Lowercase Caveat.** When inside Caveat, prefer lowercase ("read me first", "they want a verdict", "the deck is stacked. let's clear it.") — it reads as handwritten.
+- **No shame.** Never "you missed", "you failed", "you forgot". The card stays calm even when you didn't.
+- **Mono for measurements.** Times, days, percentages, counts, deadlines, deltas. JetBrains Mono.
+- **No emojis.** Anywhere. Not in copy, not in code, not in commit messages.
+- **No em-dashes or en-dashes.** Use a period or a ":" or a sentence break.
+- **Task titles start with a verb.** "Submit findings on issue 265", not "Issue 265 submission".
+- **The boss CTA is always "Attack this villain".** Don't soften it.
 
 ---
 
-## What Changes vs Dopamine-Dark
+## 10. What's deferred
 
-| Element | Dopamine-Dark (old) | Minimal (current) |
-|---------|---------------------|-------------------|
-| Background | `#0A0E14` (off-black) | `#FFFFFF` (white) |
-| Card backgrounds | `#141820` | `#F9FAFB` |
-| Job-context color usage | Full card background tints | Text label only |
-| Success celebration | Cyber lime flash + confetti | Green checkmark + brief scale animation |
-| Boss task indicator | Crimson border glow + 👹 | Bold text + small red-border badge |
-| Progress / health bars | Tall health bars with gradient | 2-3px thin bars, gray fill |
-| Stale item indicator | Orange pulse glow | Amber text color + small icon |
-| Emergency mode background | `#060A10` (deeper dark) | `#F8F9FA` (calm off-white) |
-| The Now Card | Dark with glowing accent | Large white card, clean, no border accents |
-| AI note cards | Indigo tinted background | White card with gray border |
+These are explicitly **not** implemented yet — don't replicate them from the old doc:
 
----
-
-## What Stays Unchanged (Non-Negotiable Accommodations)
-
-- Max content width 720px
-- Extreme padding (24-32px internal card padding)
-- One thing at a time (Now Card on home)
-- Large tap targets (48px+ buttons)
-- Progress tracking visible on tasks
-- Streak counters
-- Mood check-in
-- Emergency mode
-- **Villain framing in copy/language** — tasks are still "villains," the boss is still "The Boss," completion is still "Villain Defeated" in the text. Only the visuals are calm.
-- The Comic Neue / Inter toggle
-- FAB for chat on every screen
+- Quick-capture overlay (⌘K / Space) — biggest ADHD usability win, separate feature work.
+- Emergency mode ("What's the ONE thing?") — sidebar persistent button.
+- Time-of-day gradient shift — one CSS var swap on a 6h cron.
+- Drag-to-reorder Up next.
+- Streak ring (replaces the dropped XP/level pill once streak metric ships).
+- AI coach right-rail card — wait for the coach endpoint.
+- Tweaks panel (accent / density / right-rail / coach / hand-voice toggles) — out of scope until the rest stabilises.
+- Calendar-style time blocks above Today.
+- Sound chimes for focus start/end.
 
 ---
 
-## Animations & Feedback
+## 11. What's gone (do not add back)
 
-- **Task completion:** Green checkmark with a brief scale animation (1.0 → 1.2 → 1.0). No full-screen confetti.
-- **Boss task completion:** Slightly larger checkmark animation + a one-line "Boss defeated." text moment.
-- **Progress bar:** Smooth gray fill as work accumulates. No color changes.
-- **Stale items:** Amber text color only. No pulsing, no colored backgrounds.
-- **Chat messages:** Slide in from bottom.
-- **Page transitions:** Smooth horizontal slide.
+The old "Minimal Notion-like" system is replaced. Specifically gone:
 
----
-
-## Iconography
-
-Simple, geometric, monoline icons. Phosphor Icons or Lucide style.
-
----
-
-## The Now Card
-
-Large and prominent. Clean white card with standard gray border. Contains:
-
-- Task title (large, `#111827`, `font-weight: 600`)
-- Job-context label (small text, `#6B7280`)
-- Thin gray progress bar (2px)
-- Estimated time remaining
-- Large "Attack this villain" / "Start Focus" button (full-width, `#111827` background, white text)
-
-No glows. No colored borders. No health bars.
+- White app-shell background. The dawn gradient is the background.
+- `bg-stone-{50,100,200}` on cards. Use `card-frost`.
+- Colored left borders for job context. Use 2px **top** accent.
+- Tinted card backgrounds for status (overdue red, today orange). Status lives in the eyebrow, the deadline pill, and the timer.
+- The "scattered notes" landing-page card style. (That spec lives in the old marketing doc; the app itself is the dawn system.)
+- XP / level pill in the sidebar.
+- Pulsing-heart icon in the mood idle state.
+- `Syne` and `Plus Jakarta Sans` font defaults (still loaded in `index.html`; will be removed in cleanup once no usages remain).

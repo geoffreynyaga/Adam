@@ -22,7 +22,7 @@ export function BriefingContent({ text }: BriefingContentProps) {
   return (
     <div
       className="text-sm text-stone-700 leading-relaxed space-y-2"
-      style={{ fontFamily: '"Plus Jakarta Sans", ui-sans-serif' }}
+      style={{ fontFamily: 'Geist, ui-sans-serif' }}
     >
       <Markdown
         className="space-y-2 [&_p]:text-stone-700 [&_strong]:font-semibold [&_strong]:text-stone-900 [&_em]:not-italic [&_ul]:my-1 [&_ul]:space-y-1 [&_li]:text-stone-700 [&_li]:marker:text-[#EA580C] [&_h1]:text-sm [&_h1]:font-semibold [&_h1]:text-stone-900 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:text-stone-900 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-stone-800 [&_h4]:text-sm [&_h4]:font-medium [&_h4]:text-stone-800 [&_table]:hidden [&_hr]:hidden"
