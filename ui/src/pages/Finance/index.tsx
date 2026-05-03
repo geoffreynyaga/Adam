@@ -152,7 +152,7 @@ export function Finance() {
       >
         <div className="space-y-5">
           {/* Full-width runway anchor */}
-          <RunwayHero cycle={cycle} runway={runway ?? null} />
+          <RunwayHero cycle={cycle} runway={runway ?? null} transactions={transactions ?? []} />
 
           {/* Two-column body */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5 items-start">
