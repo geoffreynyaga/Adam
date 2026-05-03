@@ -392,7 +392,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
 
   if (contexts.length === 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-xl border border-stone-200 text-sm text-stone-400">
+      <div className="flex h-full w-full items-center justify-center card-frost text-sm text-mute">
         Loading...
       </div>
     );
@@ -400,14 +400,14 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
 
   if (contacts.length === 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-xl border border-stone-200 bg-white text-sm text-stone-400">
+      <div className="flex h-full w-full items-center justify-center card-frost text-sm text-mute">
         No people yet.
       </div>
     );
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden rounded-xl border border-stone-200 bg-white">
+    <div className="card-frost relative h-full w-full overflow-hidden">
       <svg
         role="img"
         aria-label="Relationship mind map"
@@ -532,7 +532,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
           })}
         </g>
       </svg>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-stone-200 bg-white/85 px-3 py-2 text-[11px] text-stone-500 shadow-sm backdrop-blur">
+      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-ink/10 bg-white/80 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur">
         Scroll to zoom. Drag canvas to pan. Drag any node to move it and push the graph into a clearer layout.
       </div>
     </div>

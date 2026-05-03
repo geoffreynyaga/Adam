@@ -74,7 +74,7 @@ function PersonRow({ contact, onClick }: { contact: ApiContact; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-stone-50 transition-colors border-b border-stone-100 last:border-b-0"
+      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-white/55 transition-colors border-b border-ink/5 last:border-b-0"
     >
       {/* strength dot */}
       <span
@@ -85,11 +85,11 @@ function PersonRow({ contact, onClick }: { contact: ApiContact; onClick: () => v
 
       {/* name + handle */}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-stone-900 truncate" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+        <p className="text-sm font-medium text-ink truncate">
           {contact.full_name}
         </p>
         {contact.handle && (
-          <p className="text-xs text-stone-400 truncate">@{contact.handle}</p>
+          <p className="text-xs text-mute truncate">@{contact.handle}</p>
         )}
       </div>
 
@@ -104,7 +104,7 @@ function PersonRow({ contact, onClick }: { contact: ApiContact; onClick: () => v
       )}
 
       {/* last contact */}
-      <p className="flex-shrink-0 text-xs text-stone-400 w-24 text-right">
+      <p className="flex-shrink-0 text-xs text-mute w-24 text-right" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
         {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}
       </p>
     </button>
@@ -378,7 +378,7 @@ export function People() {
           <button
             onClick={() => setContextFilter(null)}
             className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-              contextFilter === null ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+              contextFilter === null ? 'bg-ink text-cream' : 'bg-ink/5 text-ink-2 hover:bg-ink/10'
             }`}
           >
             All
@@ -388,7 +388,7 @@ export function People() {
               key={ctx.id}
               onClick={() => setContextFilter(prev => prev === ctx.id ? null : ctx.id)}
               className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                contextFilter === ctx.id ? 'text-white border-transparent' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                contextFilter === ctx.id ? 'text-white border-transparent' : 'bg-white/60 text-ink-2 border-ink/15 hover:border-ink/30'
               }`}
               style={contextFilter === ctx.id ? { backgroundColor: ctx.color_hex, borderColor: ctx.color_hex } : {}}
             >
@@ -403,7 +403,7 @@ export function People() {
       )}
 
       {isLoading && (
-        <div className="flex items-center justify-center py-20 text-sm text-stone-400">
+        <div className="flex items-center justify-center py-20 text-sm text-mute">
           Loading contacts...
         </div>
       )}
@@ -414,17 +414,17 @@ export function People() {
       )}
 
       {!isLoading && !isError && view === 'list' && (
-        <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+        <div className="card-frost overflow-hidden">
           {/* Table header — desktop only */}
-          <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-b border-stone-100 bg-stone-50">
+          <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-b border-ink/10 bg-white/30">
             <span className="w-2 flex-shrink-0" />
-            <p className="flex-1 text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Name</p>
-            <p className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24 text-right" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+            <p className="flex-1 eyebrow">Name</p>
+            <p className="hidden sm:block eyebrow w-24">Context</p>
+            <p className="eyebrow w-24 text-right">Last contact</p>
           </div>
 
           {filtered.length === 0 && (
-            <p className="px-4 py-8 text-sm text-center text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            <p className="px-4 py-8 text-sm text-center text-mute italic" style={{ fontFamily: 'Fraunces, ui-serif' }}>
               No contacts yet.
             </p>
           )}
