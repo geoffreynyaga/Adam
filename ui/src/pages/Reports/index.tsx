@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 
-import { getBriefings } from '@/api/intelligence.api';
 import { PageWrapper } from '@/components/layout/PageWrapper';
+import { getBriefings } from '@/api/intelligence.api';
+import { useQuery } from '@tanstack/react-query';
 
 function StatusPill({ status }: { status: 'normal' | 'heavy' | 'critical' }) {
   const cls =
@@ -26,12 +26,15 @@ export function Reports() {
   const rows = data?.results ?? [];
   const totalPages = useMemo(() => Math.max(1, Math.ceil((data?.count ?? 0) / 14)), [data?.count]);
 
+
+  console.log(data,"results data for reports");
+
   return (
     <PageWrapper title="Reports" subtitle="Daily briefings archive">
       {isLoading ? (
-        <div className="rounded-lg border border-ink/15 bg-white p-6 text-sm text-ink-2">Loading reports...</div>
+        <div className="p-6 text-sm bg-white border rounded-lg border-ink/15 text-ink-2">Loading reports...</div>
       ) : (
-        <div className="rounded-lg border border-ink/15 bg-white overflow-hidden">
+        <div className="overflow-hidden bg-white border rounded-lg border-ink/15">
           {rows.length === 0 ? (
             <div className="p-6 text-sm text-ink-2">No briefings yet.</div>
           ) : rows.map((row) => {
@@ -40,7 +43,7 @@ export function Reports() {
               <div key={row.id ?? `${row.report_date}-${row.created_at}`} className="border-b border-ink/10 last:border-b-0">
                 <button
                   onClick={() => setOpenId(expanded ? null : (row.id ?? null))}
-                  className="w-full px-4 py-3 text-left hover:bg-white/40 transition-colors"
+                  className="w-full px-4 py-3 text-left transition-colors hover:bg-white/40"
                 >
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-medium text-ink">{new Date(row.report_date).toLocaleDateString('en-GB')}</p>
@@ -52,13 +55,13 @@ export function Reports() {
                 {expanded && (
                   <div className="px-4 pb-4">
                     {row.mood_summary && (
-                      <div className="mb-3 rounded-md border border-ink/15 bg-white/40 px-3 py-2">
+                      <div className="px-3 py-2 mb-3 border rounded-md border-ink/15 bg-white/40">
                         <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-2">Mood Summary</p>
                         <p className="mt-1 text-sm text-ink-2">{row.mood_summary}</p>
                       </div>
                     )}
-                    <div className="rounded-md border border-ink/15 bg-white px-3 py-2">
-                      <p className="text-sm leading-relaxed text-ink-2 whitespace-pre-wrap">{row.summary}</p>
+                    <div className="px-3 py-2 bg-white border rounded-md border-ink/15">
+                      <p className="text-sm leading-relaxed whitespace-pre-wrap text-ink-2">{row.summary}</p>
                     </div>
                   </div>
                 )}
@@ -68,7 +71,7 @@ export function Reports() {
         </div>
       )}
 
-      <div className="mt-4 flex items-center justify-between text-sm">
+      <div className="flex items-center justify-between mt-4 text-sm">
         <button
           onClick={() => setPage(p => Math.max(1, p - 1))}
           disabled={page <= 1}
