@@ -21,6 +21,7 @@ const HEIGHT = 620;
 const CENTER = { x: WIDTH / 2, y: HEIGHT / 2 };
 const MIN_ZOOM = 0.45;
 const MAX_ZOOM = 2.4;
+const DEFAULT_ZOOM = 0.88;
 const CONTEXT_RING_X = 250;
 const CONTEXT_RING_Y = 220;
 const CLUSTER_BASE_RADIUS = 96;
@@ -204,6 +205,13 @@ function truncateLabel(label: string, max = 18) {
   return label.length > max ? `${label.slice(0, max - 1)}…` : label;
 }
 
+function contextClassName(color: string) {
+  const lower = color.toLowerCase();
+  if (lower === '#e8540d' || lower === '#ea580c') return 'canonical';
+  if (lower === '#5a8a6e') return 'precision';
+  return 'personal';
+}
+
 function finiteCoordinate(value: number | null | undefined, fallback: number) {
   return Number.isFinite(value) ? value as number : fallback;
 }
@@ -242,7 +250,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
     [contacts, contexts],
   );
   const [nodes, setNodes] = useState<GraphNode[]>(graph.nodes);
-  const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: 1 });
+  const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: DEFAULT_ZOOM });
   const dragRef = useRef<DragState | null>(null);
   const simulationRef = useRef<Simulation<GraphNode, GraphLink> | null>(null);
   const nodesRef = useRef<GraphNode[]>(graph.nodes);
@@ -282,7 +290,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
     nodesRef.current = simNodes;
     simulationRef.current = simulation;
     setNodes(simNodes.map(node => ({ ...node })));
-    setTransform({ x: 0, y: 0, k: 1 });
+    setTransform({ x: 0, y: 0, k: DEFAULT_ZOOM });
 
     simulation.on('tick', () => {
       setNodes(simNodes.map(node => ({ ...node })));
@@ -407,7 +415,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
   }
 
   return (
-    <div className="card-frost relative h-full w-full overflow-hidden">
+    <div className="card-frost relative h-full w-full overflow-hidden bg-gradient-to-b from-cream to-mist/80">
       <svg
         role="img"
         aria-label="Relationship mind map"
@@ -422,10 +430,14 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
       >
         <defs>
           <pattern id="relationship-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="1" fill="#E7E5E4" />
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(42,36,64,.045)" strokeWidth="1" />
           </pattern>
+          <filter id="relationship-node-shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#2A2440" floodOpacity=".16" />
+          </filter>
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#relationship-grid)" />
+        <rect width={WIDTH} height={HEIGHT} fill="rgba(255,255,255,.16)" />
         <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
           {graph.links
             .filter(link => !link.internal)
@@ -443,7 +455,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   stroke={link.color}
                   strokeWidth={link.width}
                   strokeLinecap="round"
-                  opacity={link.linkOpacity ?? 0.5}
+                  opacity={link.linkOpacity ?? 0.45}
                 />
               );
             })}
@@ -453,6 +465,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
             const y = node.y ?? CENTER.y;
             const selected = node.contact?.id === selectedId;
             if (node.kind === 'context') {
+              const tone = contextClassName(node.color);
               return (
                 <g
                   key={node.id}
@@ -461,16 +474,19 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   className="cursor-grab active:cursor-grabbing"
                   onPointerDown={event => startNodeDrag(event, node)}
                 >
+                  <circle r="38" fill="transparent" />
+                  <circle r="15" fill={`${node.color}1F`} stroke={node.color} strokeWidth="1.4" opacity="0.65" />
                   <text
                     textAnchor="middle"
-                    y="0"
+                    y="36"
                     style={{
-                      fontSize: '9px',
-                      fontWeight: 800,
+                      fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                      fontSize: '10px',
+                      fontWeight: 600,
                       letterSpacing: '0.15em',
                       textTransform: 'uppercase',
                       fill: node.color,
-                      opacity: 0.55,
+                      opacity: tone === 'personal' ? 0.72 : 0.82,
                       userSelect: 'none',
                     }}
                   >
@@ -489,8 +505,20 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   className="cursor-grab active:cursor-grabbing"
                   onPointerDown={event => startNodeDrag(event, node)}
                 >
-                  <circle r="30" fill="#EA580C" className="drop-shadow-sm" />
-                  <text textAnchor="middle" y="4" className="fill-white text-xs font-black">
+                  <circle r="36" fill="#EA580C" filter="url(#relationship-node-shadow)" />
+                  <text
+                    textAnchor="middle"
+                    y="5"
+                    style={{
+                      fill: '#fff',
+                      fontFamily: 'Fraunces, ui-serif',
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      fontVariationSettings: '"opsz" 144, "SOFT" 80',
+                      pointerEvents: 'none',
+                      userSelect: 'none',
+                    }}
+                  >
                     You
                   </text>
                 </g>
@@ -512,18 +540,25 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                 }}
               >
                 <circle
-                  r={11}
+                  r={14}
                   fill={node.color}
                   stroke={selected ? '#1c1917' : 'white'}
                   strokeWidth={selected ? 2.5 : 1.5}
                   opacity={0.88}
-                  className="drop-shadow-sm transition-all"
+                  filter="url(#relationship-node-shadow)"
                 />
                 {contact.hasOverdueFollowUp && <circle cx="9" cy="-9" r="3.5" fill="#D97706" stroke="white" strokeWidth="1" />}
                 <text
                   textAnchor="middle"
-                  y="24"
-                  style={{ fontSize: '10px', fontWeight: 600, fill: '#44403c', userSelect: 'none', pointerEvents: 'none' }}
+                  y="30"
+                  style={{
+                    fontFamily: 'Geist, ui-sans-serif',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    fill: '#3D3656',
+                    userSelect: 'none',
+                    pointerEvents: 'none',
+                  }}
                 >
                   {name}
                 </text>
@@ -532,7 +567,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
           })}
         </g>
       </svg>
-      <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg border border-ink/10 bg-white/80 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur">
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-xl border border-ink/10 bg-white/80 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur sm:right-auto sm:max-w-[520px]">
         Scroll to zoom. Drag canvas to pan. Drag any node to move it and push the graph into a clearer layout.
       </div>
     </div>

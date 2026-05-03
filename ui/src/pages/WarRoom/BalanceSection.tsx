@@ -104,8 +104,8 @@ export function BalanceSection({ breakdown }: BalanceSectionProps) {
               </div>
               <div className="h-1.5 rounded-[3px] bg-ink/[0.06] overflow-hidden">
                 <div
-                  className="h-full rounded-[3px] transition-[width] duration-[1200ms]"
-                  style={{ width: `${row.pct * 100}%`, background: c }}
+                  className="h-full rounded-[3px] transition-[width]"
+                  style={{ width: `${row.pct * 100}%`, background: c, transitionDuration: '1200ms' }}
                 />
               </div>
             </div>
