@@ -259,12 +259,12 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
 
   return (
     <div
-      className={`bg-white border rounded-lg transition-all duration-150 ${
-        focused ? 'border-stone-300 shadow-sm' : 'border-stone-200'
+      className={`card-frost transition-all duration-150 ${
+        focused ? 'bg-white/80 shadow-[0_8px_22px_-12px_rgba(42,36,64,.18)]' : ''
       }`}
     >
       {/* ── Quick context pills ─────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-ink/10 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
         {contextPills.map(({ context, label, color }) => (
           <ContextPill
             key={context}

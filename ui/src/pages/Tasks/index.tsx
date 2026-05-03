@@ -241,7 +241,7 @@ export function Tasks() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="flex items-center gap-3 px-5 py-4 border border-[#E5E7EB] rounded-xl bg-[#F9FAFB]"
+              className="card-frost flex items-center gap-3 px-5 py-4"
             >
               <div className="flex items-center gap-[5px]">
                 {[0, 1, 2].map(i => (
@@ -265,7 +265,7 @@ export function Tasks() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -4 }}
                   transition={{ duration: 0.25, ease: 'easeOut' }}
-                  className="text-sm font-medium text-[#6B7280] tracking-wide"
+                  className="text-sm font-medium text-ink-2 tracking-wide"
                 >
                   {processingPhrase}
                 </motion.span>
