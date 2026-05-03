@@ -19,7 +19,7 @@ class StagedCalendarEvent(models.Model):
     location = models.CharField(max_length=500, blank=True, default='')
     organizer_email = models.EmailField(blank=True, default='')
     attendees_json = models.JSONField(default=list)
-    meeting_url = models.URLField(blank=True, default='')
+    meeting_url = models.URLField(max_length=500, blank=True, default='')
     recurrence_series_id = models.CharField(max_length=64, blank=True, default='')
     is_cancelled = models.BooleanField(default=False)
 
@@ -67,7 +67,7 @@ class Meeting(models.Model):
     location = models.CharField(max_length=500, blank=True, default='')
     organizer_email = models.EmailField(blank=True, default='')
     attendees_json = models.JSONField(default=list)
-    meeting_url = models.URLField(blank=True, default='')
+    meeting_url = models.URLField(max_length=500, blank=True, default='')
     recurrence_series_id = models.CharField(max_length=64, blank=True, default='')
 
     job_context = models.ForeignKey(
