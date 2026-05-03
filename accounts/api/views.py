@@ -23,7 +23,7 @@ class MobileLoginAPIView(APIView):
     authentication_classes = []
 
     def post(self, request):
-        print('MobileLoginAPIView called with data:', request.data)
+        # print('MobileLoginAPIView called with data:', request.data)
         email = request.data.get('email', '').strip().lower()
         password = request.data.get('password', '')
 
