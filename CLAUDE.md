@@ -18,7 +18,7 @@ A single-user AI productivity companion built for a software engineer at Canonic
 
 - Never add Co-Authored-By or any Claude/AI attribution lines to git commits.
 
-- run `npx fallow` whenever we make changes to `NATIVE/` and `ui/`
+- run `npx fallow` whenever we make changes to `NATIVE/` and `ui/`. do not take the fallow results super strictly or correct, its justa a sanity checlk. you need to decide whether to implement its suggestiosn or not based on your judgement.
 
 ## Job Contexts (non-negotiable taxonomy)
 
