@@ -1,0 +1,283 @@
+import type { JobContextSetting, Task } from '@/types';
+import { cn } from '@/lib/utils';
+import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useEffect, useMemo, useState } from 'react';
+
+type BucketId = 'overdue' | 'soon' | 'week' | 'later' | 'none';
+
+interface BucketDef {
+  id: BucketId;
+  label: string;
+  labelClass: string;
+  hand?: string;
+}
+
+const BUCKETS: BucketDef[] = [
+  { id: 'overdue', label: 'Overdue', labelClass: 'text-red-600' },
+  { id: 'soon', label: 'Today / Tomorrow', labelClass: 'text-[#C2400A]' },
+  { id: 'week', label: 'This week', labelClass: 'text-ink' },
+  { id: 'later', label: 'Later', labelClass: 'text-ink-2' },
+  { id: 'none', label: 'No deadline', labelClass: 'text-mute' },
+];
+
+function getBucket(task: Task): BucketId {
+  if (!task.deadline) return 'none';
+  const days = daysFromNow(task.deadline);
+  if (days < 0) return 'overdue';
+  if (days <= 1) return 'soon';
+  if (days <= 7) return 'week';
+  return 'later';
+}
+
+function getDueLabel(task: Task): string {
+  if (!task.deadline) return 'No deadline';
+  const days = daysFromNow(task.deadline);
+  if (days < 0) return `${Math.abs(days)}d overdue`;
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days <= 7) return `in ${days}d`;
+  return formatDate(task.deadline);
+}
+
+function dueChipClass(bucket: BucketId): string {
+  switch (bucket) {
+    case 'overdue': return 'bg-red-100 text-red-700';
+    case 'soon': return 'bg-orange-100 text-[#7A2A05]';
+    case 'week': return 'bg-[rgba(42,36,64,.06)] text-ink-2';
+    case 'later': return 'bg-[rgba(42,36,64,.05)] text-ink-2/80';
+    default: return 'bg-[rgba(42,36,64,.05)] text-mute';
+  }
+}
+
+function priorityChipClass(p: number): string {
+  switch (p) {
+    case 1: return 'bg-red-100 text-red-700';
+    case 2: return 'bg-orange-100 text-[#7A2A05]';
+    case 3: return 'bg-[rgba(42,36,64,.06)] text-ink';
+    case 4: return 'bg-[rgba(110,102,201,.10)] text-[#3F3B68]';
+    case 5: return 'bg-[rgba(90,138,110,.12)] text-[#3F5944]';
+    default: return 'bg-[rgba(42,36,64,.06)] text-ink';
+  }
+}
+
+function Chip({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <span className={cn('inline-flex items-center rounded-full px-[7px] py-[2px] font-mono text-[9.5px] font-medium uppercase tracking-[0.10em]', className)}>
+      {children}
+    </span>
+  );
+}
+
+interface TaskCardProps {
+  task: Task;
+  context?: JobContextSetting;
+  onClick: () => void;
+}
+
+function TaskCard({ task, context, onClick }: TaskCardProps) {
+  const bucket = getBucket(task);
+  const isBoss = task.villainLevel === 'boss';
+  const dueLabel = getDueLabel(task);
+  const collaborators = task.collaborators ?? [];
+
+  return (
+    <motion.article
+      onClick={onClick}
+      whileHover={{ y: -1 }}
+      transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+      className={cn(
+        'group grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
+        isBoss && 'bg-gradient-to-br from-peach/55 to-white/70',
+      )}
+    >
+      <span
+        aria-label={context ? `Context: ${context.name}` : 'No context'}
+        title={context?.name}
+        className="mt-[5px] block h-[12px] w-[12px] flex-none rounded-full ring-1 ring-[rgba(42,36,64,.12)]"
+        style={{ background: context?.colorHex ?? 'rgba(42,36,64,.18)' }}
+      />
+
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn('font-sans text-[14.5px] leading-snug tracking-[-0.005em] text-ink', isBoss ? 'font-semibold' : 'font-medium')}>
+            {task.title}
+          </span>
+          {isBoss && (
+            <span className="rounded-full bg-ink px-[7px] py-[3px] font-mono text-[9.5px] font-semibold uppercase tracking-[0.10em] text-peach">
+              Boss
+            </span>
+          )}
+        </div>
+
+        {task.project?.title && (
+          <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.02em] text-ink-2/80">
+            <span className="text-mute">↳</span>
+            <span className="truncate">{task.project.title}</span>
+          </div>
+        )}
+
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <Chip className={cn('font-semibold tracking-[0.06em]', priorityChipClass(Number(task.priority)))}>
+            P{task.priority}
+          </Chip>
+          {task.aiDescription && (
+            <Chip className="bg-[rgba(110,102,201,.12)] text-[#4F46E5]">AI brief</Chip>
+          )}
+          {collaborators.length > 0 && (
+            <Chip className="bg-[rgba(232,84,13,.10)] text-[#7A2A05] normal-case tracking-normal">
+              {collaborators.map(c => `@${c.handle}`).join(' ')}
+            </Chip>
+          )}
+          {task.status === 'snoozed' && (
+            <Chip className="bg-amber-100 text-amber-800">Snoozed</Chip>
+          )}
+        </div>
+      </div>
+
+      <div className="flex flex-none flex-col items-end justify-between gap-2 self-stretch">
+        <Chip className={cn('tracking-[0.06em]', dueChipClass(bucket))}>{dueLabel}</Chip>
+        {task.estimatedMinutes > 0 && (
+          <Chip className="bg-[rgba(42,36,64,.06)] text-ink-2 tracking-[0.06em]">
+            {formatMinutes(task.estimatedMinutes)}
+          </Chip>
+        )}
+      </div>
+    </motion.article>
+  );
+}
+
+interface MissionBoardProps {
+  tasks: Task[];
+  jobContexts: JobContextSetting[];
+  contextsLoading?: boolean;
+  onTaskClick: (task: Task) => void;
+  onVisibleCountChange?: (count: number) => void;
+}
+
+export function MissionBoard({ tasks, jobContexts, contextsLoading = false, onTaskClick, onVisibleCountChange }: MissionBoardProps) {
+  const [search, setSearch] = useState('');
+  const [ctxFilter, setCtxFilter] = useState<string>('all');
+
+  const ctxBySlug = useMemo(() => {
+    const map = new Map<string, JobContextSetting>();
+    jobContexts.forEach(c => map.set(c.slug, c));
+    return map;
+  }, [jobContexts]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tasks.filter(t => {
+      if (ctxFilter !== 'all' && t.jobContext !== ctxFilter) return false;
+      if (!q) return true;
+      const haystack = [
+        t.title,
+        t.project?.title,
+        t.aiDescription,
+        ...(t.collaborators ?? []).map(c => c.handle),
+      ].filter(Boolean).join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [tasks, search, ctxFilter]);
+
+  useEffect(() => {
+    onVisibleCountChange?.(visible.length);
+  }, [onVisibleCountChange, visible.length]);
+
+  const grouped = useMemo(() => {
+    const map = new Map<BucketId, Task[]>();
+    BUCKETS.forEach(b => map.set(b.id, []));
+    visible.forEach(t => {
+      const list = map.get(getBucket(t));
+      if (list) list.push(t);
+    });
+    return map;
+  }, [visible]);
+
+  return (
+    <section className="card-frost px-3 py-3 md:px-5 md:py-4 shadow-[0_12px_32px_-22px_rgba(42,36,64,.18)]">
+      <div className="mb-3 flex flex-col gap-2.5 px-1 md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-3">
+        <input
+          type="search"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          placeholder="Search tasks, @people, or /projects"
+          className="min-h-[40px] w-full rounded-xl border border-[rgba(42,36,64,.10)] bg-white/65 px-3 text-[13px] text-ink placeholder:text-mute focus:border-ink focus:bg-white focus:outline-none md:w-[280px]"
+        />
+        {contextsLoading ? (
+          <div className="h-10 w-full animate-pulse rounded-xl bg-stone-100 md:w-[280px]" />
+        ) : (
+          <div
+            role="radiogroup"
+            className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[rgba(42,36,64,.10)] bg-white/55 p-[3px]"
+            style={{ scrollbarWidth: 'none' }}
+          >
+            {[{ slug: 'all', name: 'All contexts' }, ...jobContexts].map(opt => {
+              const active = ctxFilter === opt.slug;
+              return (
+                <button
+                  key={opt.slug}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setCtxFilter(opt.slug)}
+                  className={cn(
+                    'flex-shrink-0 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-colors',
+                    active ? 'bg-ink text-peach' : 'text-ink-2 hover:bg-[rgba(42,36,64,.06)]',
+                  )}
+                >
+                  {opt.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-5 px-1 py-1">
+        <AnimatePresence>
+          {BUCKETS.map(b => {
+            const items = grouped.get(b.id) ?? [];
+            if (items.length === 0) return null;
+            return (
+              <motion.div
+                key={b.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
+                className="flex flex-col gap-2"
+              >
+                <div className="mb-1 flex items-baseline gap-2.5 border-b border-dashed border-[rgba(42,36,64,.10)] px-1 pb-1">
+                  <span className={cn('font-mono text-[11px] font-semibold uppercase tracking-[0.16em]', b.labelClass)}>
+                    {b.label}
+                  </span>
+                  <span className="font-mono text-[11px] font-medium tracking-[0.06em] text-mute">
+                    {items.length}
+                  </span>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {items.map(t => (
+                    <TaskCard
+                      key={t.id}
+                      task={t}
+                      context={ctxBySlug.get(t.jobContext)}
+                      onClick={() => onTaskClick(t)}
+                    />
+                  ))}
+                </div>
+              </motion.div>
+            );
+          })}
+        </AnimatePresence>
+
+        {visible.length === 0 && (
+          <div className="px-4 py-8 text-center font-serif text-[18px] italic text-mute">
+            No tasks match.
+            <span className="ml-2 font-handwritten not-italic text-[18px] text-primary">try clearing the search</span>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

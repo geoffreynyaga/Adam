@@ -6,9 +6,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
 import { CapturePreviewList } from '@/components/tasks/CapturePreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
+import { MissionBoard } from '@/components/tasks/MissionBoard';
 import { NewTaskPanel } from '@/components/tasks/NewTaskPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
-import { TaskTable } from '@/components/tasks/TaskTable';
 import { TaskEmptyState } from './TaskEmptyState';
 import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
@@ -298,7 +298,7 @@ export function Tasks() {
         {tasksLoading || apiTasks.length === 0 ? (
           <TaskEmptyState loading={tasksLoading} />
         ) : (
-          <TaskTable
+          <MissionBoard
             tasks={apiTasks}
             jobContexts={jobContexts}
             contextsLoading={contextsLoading}

@@ -8,6 +8,7 @@ interface DropdownProps {
   activeIndex: number;
   onSelect: (option: MentionOption | CommandOption) => void;
   emptyCommandLabel?: string;
+  footerHint?: string;
 }
 
 const wrapperCls = 'absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200';
@@ -19,6 +20,7 @@ export function AutocompleteDropdown({
   activeIndex,
   onSelect,
   emptyCommandLabel = 'No options available.',
+  footerHint,
 }: DropdownProps) {
   if (type === 'mention' && options.length === 0) return null;
 
@@ -74,6 +76,15 @@ export function AutocompleteDropdown({
             </span>
           </button>
         ))}
+
+      {footerHint && (
+        <div
+          className="border-t border-stone-100 px-3 py-2 text-[11px] italic text-stone-400"
+          style={{ fontFamily: 'Inter, ui-sans-serif' }}
+        >
+          {footerHint}
+        </div>
+      )}
     </motion.div>
   );
 }
