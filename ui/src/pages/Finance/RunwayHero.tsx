@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
 import type { FinanceCycle, RunwaySnapshot, Transaction } from '@/api/finance.api';
+
+import type { ReactNode } from 'react';
 
 interface RunwayHeroProps {
   cycle: FinanceCycle;
@@ -118,7 +119,7 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
     <div className="card-frost relative overflow-hidden rounded-[22px] px-4 py-5 shadow-[0_12px_32px_-22px_rgba(42,36,64,.18)] md:px-7 md:py-6">
       <div className="grid gap-6 xl:grid-cols-[1.1fr_1fr_1fr] xl:items-center xl:gap-7">
         <div className="min-w-0">
-          <p className="eyebrow flex flex-wrap items-center gap-2">
+          <p className="flex flex-wrap items-center gap-2 eyebrow">
             <span className="h-1.5 w-1.5 rounded-full bg-mute/50" />
             Day {cycle.day_of_cycle} of cycle
             <span className="rounded-md border border-ink/10 bg-white/60 px-2 py-0.5 text-[10px] text-ink-2">
@@ -126,7 +127,7 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
             </span>
           </p>
 
-          <div className="mt-4 flex items-baseline gap-3">
+          <div className="flex items-center gap-3 mt-4">
             {sign && (
               <span className="text-5xl font-light leading-none text-primary md:text-6xl" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144' }}>
                 {sign}
@@ -135,7 +136,7 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
             <span className="text-6xl font-light leading-[0.9] tracking-[-0.03em] text-ink md:text-[88px]" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 90' }}>
               {days !== null ? Math.abs(days) : '—'}
             </span>
-            <span className="max-w-[8ch] text-sm leading-tight text-ink-2 md:text-[15px]" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <span className="my-auto max-w-[8ch] text-sm leading-tight text-ink-2 md:text-[15px]" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               days of runway
             </span>
           </div>
@@ -149,7 +150,7 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
         </div>
 
         <div className="flex flex-col gap-2">
-          <svg viewBox="0 0 280 56" preserveAspectRatio="none" className="h-16 w-full">
+          <svg viewBox="0 0 280 56" preserveAspectRatio="none" className="w-full h-16">
             <defs>
               <linearGradient id="runway-grad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="rgba(232,84,13,.35)" />
@@ -184,14 +185,14 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
               {runway.days_remaining_in_cycle} days remain in cycle
             </p>
           )}
-          <p className="mt-2 -rotate-1 text-lg font-medium text-primary" style={{ fontFamily: 'Caveat, cursive' }}>
+          <p className="mt-2 text-lg font-medium -rotate-1 text-primary" style={{ fontFamily: 'Caveat, cursive' }}>
             {meta?.scribble ?? 'waiting for the numbers to settle.'}
           </p>
         </div>
       </div>
 
       {actions && (
-        <div className="mt-4 flex flex-wrap gap-2 md:hidden">
+        <div className="flex flex-wrap gap-2 mt-4 md:hidden">
           {actions}
         </div>
       )}

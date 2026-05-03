@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AnalysisAccordion } from './AnalysisAccordion';
-import { getJobContexts } from '@/api/contexts.api';
 import { Button } from '@/components/ui/Button';
 import { CooldownSurface } from './CooldownSurface';
 import { EnvelopeGrid } from './EnvelopeGrid';
@@ -16,6 +15,7 @@ import { RecentTransactions } from './RecentTransactions';
 import { RunwayHero } from './RunwayHero';
 import { TransactionQuickAdd } from './TransactionQuickAdd';
 import { financeApi } from '@/api/finance.api';
+import { getJobContexts } from '@/api/contexts.api';
 import { useState } from 'react';
 
 function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
@@ -138,7 +138,7 @@ export function Finance() {
               aria-label="Add inter-context transfer"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M7 7h10l-3-3" />
+              hideSubtitleOnMobile
                 <path d="M17 17H7l3 3" />
                 <path d="M17 7 7 17" />
               </svg>
