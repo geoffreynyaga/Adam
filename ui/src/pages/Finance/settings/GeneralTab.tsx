@@ -89,7 +89,7 @@ export function GeneralTab() {
           <select
             value={String(defaultContext ?? '')}
             onChange={e => setDefaultContext(e.target.value ? Number(e.target.value) : null)}
-            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             <option value="">Personal (system fallback)</option>
@@ -119,7 +119,7 @@ export function GeneralTab() {
           <select
             value={defaultPaymentMethod}
             onChange={e => setDefaultPaymentMethod(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             <option value="">No preference</option>
@@ -139,23 +139,23 @@ export function GeneralTab() {
         </div>
       </div>
 
-      <div className="pt-5 border-t border-stone-100">
+      <div className="pt-5 border-t border-ink/10">
         <FieldLabel>
           Paycheck cycle
         </FieldLabel>
 
         <div
-          className="px-4 py-3 space-y-1 border rounded-lg border-stone-200 bg-stone-50"
+          className="px-4 py-3 space-y-1 border rounded-lg border-ink/15 bg-white/40"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
       
           {cycle && (
             <>
-              <p className="mt-3 text-xs font-semibold tracking-widest uppercase text-stone-400">Current cycle</p>
-              <p className="text-sm text-stone-700">
+              <p className="mt-3 text-xs font-semibold tracking-widest uppercase text-mute">Current cycle</p>
+              <p className="text-sm text-ink-2">
                 {formatDate(cycle.cycle_start_date)} &rarr; {formatDate(cycle.cycle_end_date)}
               </p>
-              <p className="text-xs text-stone-500">
+              <p className="text-xs text-ink-2">
                 Day {cycle.day_of_cycle} &bull; status: {cycle.status}
               </p>
             </>
@@ -188,7 +188,7 @@ export function GeneralTab() {
                 <button
                   type="button"
                   onClick={() => setConfirmClose(false)}
-                  className="text-sm text-stone-500 hover:text-stone-700"
+                  className="text-sm text-ink-2 hover:text-ink-2"
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 >
                   Cancel

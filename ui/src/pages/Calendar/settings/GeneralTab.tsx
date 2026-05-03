@@ -71,7 +71,7 @@ export function GeneralTab() {
           <button
             onClick={() => save.mutate(defaultContextId)}
             disabled={save.isPending}
-            className="flex-shrink-0 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-stone-700 disabled:opacity-40"
+            className="flex-shrink-0 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-ink-2 disabled:opacity-40"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {save.isPending ? 'Saving...' : saved ? 'Saved' : 'Save'}

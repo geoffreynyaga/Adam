@@ -59,15 +59,15 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white">
       {/* Header */}
-      <div className="px-8 py-4 border-b border-stone-100 flex items-center justify-between gap-4">
+      <div className="px-8 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
         <div className="min-w-0">
           <h2
-            className="text-lg font-semibold text-stone-900 leading-snug truncate"
+            className="text-lg font-semibold text-ink leading-snug truncate"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {title}
           </h2>
-          <p className="text-[11px] text-stone-300 mt-0.5 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <p className="text-[11px] text-mute mt-0.5 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {note.path}
           </p>
         </div>
@@ -82,7 +82,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
               <button
                 onClick={handleCancel}
                 disabled={saving}
-                className="text-xs text-stone-400 hover:text-stone-600 px-3 py-1.5 rounded transition-colors disabled:opacity-50"
+                className="text-xs text-mute hover:text-ink-2 px-3 py-1.5 rounded transition-colors disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -97,7 +97,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
           ) : (
             <button
               onClick={() => { setDraft(note.content); setEditing(true); }}
-              className="flex items-center gap-1.5 text-xs text-stone-400 hover:text-stone-700 px-3 py-1.5 rounded border border-stone-200 hover:border-stone-300 transition-colors"
+              className="flex items-center gap-1.5 text-xs text-mute hover:text-ink-2 px-3 py-1.5 rounded border border-ink/15 hover:border-ink/20 transition-colors"
             >
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
@@ -114,7 +114,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
         <textarea
           value={draft}
           onChange={e => setDraft(e.target.value)}
-          className="flex-1 w-full resize-none px-8 py-6 text-sm text-stone-700 leading-relaxed bg-white border-none outline-none font-mono"
+          className="flex-1 w-full resize-none px-8 py-6 text-sm text-ink-2 leading-relaxed bg-white border-none outline-none font-mono"
           spellCheck={false}
           autoFocus
         />

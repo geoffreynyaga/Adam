@@ -289,7 +289,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
                 type="button"
                 onClick={() => setContextSlug('')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                  contextSlug === '' ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                  contextSlug === '' ? 'bg-ink text-white border-ink' : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30'
                 }`}
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               >
@@ -301,7 +301,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
                   type="button"
                   onClick={() => setContextSlug(ctx.slug)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                    contextSlug === ctx.slug ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                    contextSlug === ctx.slug ? 'bg-ink text-white border-ink' : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30'
                   }`}
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 >

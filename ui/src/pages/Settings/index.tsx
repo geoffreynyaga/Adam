@@ -19,7 +19,7 @@ export function Settings() {
         {/* Profile */}
         <SettingsSection title="Profile">
           <SettingsRow label="Name" description={DUMMY_USER.name}>
-            <button className="text-xs transition-colors text-stone-500 hover:text-stone-800">Edit</button>
+            <button className="text-xs transition-colors text-ink-2 hover:text-ink">Edit</button>
           </SettingsRow>
           <SettingsRow label="Current streak" description={`${DUMMY_USER.currentStreak} days`} />
           <SettingsRow label="Longest streak" description={`${DUMMY_USER.longestStreak} days`} />
@@ -29,10 +29,10 @@ export function Settings() {
         <SettingsSection title="Job contexts" description="The  lenses everything is filtered through.">
           {contextsLoading ? (
             [1, 2, 3].map(i => (
-              <div key={i} className="h-10 mx-4 mb-2 rounded-lg bg-stone-100 animate-pulse" />
+              <div key={i} className="h-10 mx-4 mb-2 rounded-lg bg-ink/5 animate-pulse" />
             ))
           ) : jobContexts.length === 0 ? (
-            <p className="px-4 py-3 text-sm italic text-stone-400">No contexts configured. Add one in the admin.</p>
+            <p className="px-4 py-3 text-sm italic text-mute">No contexts configured. Add one in the admin.</p>
           ) : (
             (jobContexts as JobContextSetting[]).map(ctx => (
               <SettingsRow key={ctx.slug} label={ctx.name} description={ctx.slug}>
@@ -50,13 +50,13 @@ export function Settings() {
           <SettingsRow label="Focus timer sound" description="Play a sound when a session ends">
             <label className="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-9 h-5 bg-stone-200 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
             </label>
           </SettingsRow>
           <SettingsRow label="Daily briefing" description="Morning war room reminder at 8:00 AM">
             <label className="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-9 h-5 bg-stone-200 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
             </label>
           </SettingsRow>
         </SettingsSection>

@@ -253,11 +253,11 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   return (
     <div
       className={`bg-white border rounded-lg transition-all duration-150 ${
-        focused ? 'border-stone-300 shadow-sm' : 'border-stone-200'
+        focused ? 'border-ink/20 shadow-sm' : 'border-ink/15'
       }`}
     >
       {/* ── Context pills ─────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-ink/10 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
         {contextPills.map(({ context, label, color }) => (
           <ContextPill
             key={context}
@@ -272,7 +272,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
           />
         ))}
         {autoSources.length > 0 && !contextConflict && (
-          <span className="ml-0.5 hidden text-[10px] italic text-stone-400 md:inline" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <span className="ml-0.5 hidden text-[10px] italic text-mute md:inline" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             set by {autoSources.map(s => s.type === 'person' ? `@${s.label}` : `/${s.label}`).join(', ')}
           </span>
         )}
@@ -297,7 +297,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
           }}
           placeholder="Log a spend, income, or promise. Use @people or /envelopes."
           rows={2}
-          className="w-full resize-none bg-transparent px-3 pt-2.5 pb-2 text-[13px] leading-relaxed text-stone-800 outline-none placeholder:text-[12px] placeholder:text-stone-400 md:px-4 md:pt-3 md:pb-2 md:text-sm md:placeholder:text-sm"
+          className="w-full resize-none bg-transparent px-3 pt-2.5 pb-2 text-[13px] leading-relaxed text-ink outline-none placeholder:text-[12px] placeholder:text-mute md:px-4 md:pt-3 md:pb-2 md:text-sm md:placeholder:text-sm"
           style={{ fontFamily: 'Inter, ui-sans-serif', minHeight: '60px', maxHeight: '220px' }}
         />
 

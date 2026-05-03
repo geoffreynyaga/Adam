@@ -15,14 +15,14 @@ export function CooldownSurface({ items }: CooldownSurfaceProps) {
   if (actionable.length === 0) return null;
 
   return (
-    <section className="bg-white border border-stone-200 rounded-xl px-4 py-3">
+    <section className="bg-white border border-ink/15 rounded-xl px-4 py-3">
       <div className="flex items-center gap-3 mb-2.5">
         <span className="h-px w-3 bg-[#EA580C]" />
         <div>
-          <h2 className="text-sm font-semibold text-stone-900">
+          <h2 className="text-sm font-semibold text-ink">
             Sober review{items.length > 1 ? ` (${items.length})` : ''}
           </h2>
-          <p className="text-xs text-stone-400">7 days have passed. Honour or cancel.</p>
+          <p className="text-xs text-mute">7 days have passed. Honour or cancel.</p>
         </div>
       </div>
       <ul className="divide-y divide-stone-100">
@@ -61,20 +61,20 @@ function CooldownRow({ item }: { item: PreSpentItem }) {
 
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
-      <p className="text-sm text-stone-800 leading-snug">
+      <p className="text-sm text-ink leading-snug">
         <span className="font-semibold tabular-nums">{amount} KES</span>
         {' '}to <span className="font-medium">{label}</span>
-        <span className="text-stone-400 text-xs"> · {promisedDate}</span>
+        <span className="text-mute text-xs"> · {promisedDate}</span>
       </p>
       {item.note && (
-        <p className="mt-0.5 text-xs text-stone-500">{item.note}</p>
+        <p className="mt-0.5 text-xs text-ink-2">{item.note}</p>
       )}
 
       <div className="flex items-center justify-between gap-2 mt-2">
         <button
           onClick={() => honour.mutate()}
           disabled={isPending}
-          className="px-3 py-1 text-xs font-medium text-white bg-stone-900 rounded hover:bg-stone-700 disabled:opacity-40"
+          className="px-3 py-1 text-xs font-medium text-white bg-ink rounded hover:bg-ink-2 disabled:opacity-40"
         >
           Honour
         </button>
@@ -83,16 +83,16 @@ function CooldownRow({ item }: { item: PreSpentItem }) {
             onClick={() => cancel.mutate('soft')}
             disabled={isPending}
             title="Cancel and draft a message to send"
-            className="text-xs text-stone-500 hover:text-stone-800 disabled:opacity-40"
+            className="text-xs text-ink-2 hover:text-ink disabled:opacity-40"
           >
             Draft
           </button>
-          <span className="text-stone-300">·</span>
+          <span className="text-mute">·</span>
           <button
             onClick={() => cancel.mutate('hard')}
             disabled={isPending}
             title="Cancel without generating a message"
-            className="text-xs text-stone-400 hover:text-stone-600 disabled:opacity-40"
+            className="text-xs text-mute hover:text-ink-2 disabled:opacity-40"
           >
             Silent
           </button>
@@ -100,12 +100,12 @@ function CooldownRow({ item }: { item: PreSpentItem }) {
       </div>
 
       {draft && (
-        <div className="mt-3 pt-2.5 border-t border-stone-200">
-          <p className="mb-1 text-[10px] uppercase tracking-widest text-stone-400">Draft — not sent</p>
-          <p className="text-xs leading-relaxed whitespace-pre-wrap text-stone-700">{draft}</p>
+        <div className="mt-3 pt-2.5 border-t border-ink/15">
+          <p className="mb-1 text-[10px] uppercase tracking-widest text-mute">Draft — not sent</p>
+          <p className="text-xs leading-relaxed whitespace-pre-wrap text-ink-2">{draft}</p>
           <button
             onClick={() => navigator.clipboard.writeText(draft)}
-            className="mt-1.5 text-xs text-stone-400 hover:text-stone-700"
+            className="mt-1.5 text-xs text-mute hover:text-ink-2"
           >
             Copy
           </button>

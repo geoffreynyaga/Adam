@@ -230,12 +230,12 @@ export function TimerActive() {
   return (
     <div className="flex flex-col items-center py-8 gap-6 max-w-sm mx-auto">
       <div className="text-center">
-        <p className="text-sm font-medium text-stone-800 mb-0.5">{task.title}</p>
-        <span className="text-xs text-stone-400 font-medium">{task.jobContext.replace('_', ' ')}</span>
+        <p className="text-sm font-medium text-ink mb-0.5">{task.title}</p>
+        <span className="text-xs text-mute font-medium">{task.jobContext.replace('_', ' ')}</span>
       </div>
 
       {priorElapsedSeconds > 0 && (
-        <p className="text-xs text-stone-400 -mt-3">
+        <p className="text-xs text-mute -mt-3">
           You've already focused {priorMinutes}m on this. {budgetMinutes}m left in the budget.
         </p>
       )}
@@ -245,7 +245,7 @@ export function TimerActive() {
         <div className="flex justify-end w-full -mb-2">
           <button
             onClick={() => setMoodSheetOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs text-stone-500 border border-stone-200 rounded-full hover:border-stone-300 hover:bg-stone-50 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs text-ink-2 border border-ink/15 rounded-full hover:border-ink/20 hover:bg-white/40 transition-colors"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -258,7 +258,7 @@ export function TimerActive() {
       <CircularTimer totalSeconds={plannedSeconds} remainingSeconds={remaining} size={220} />
 
       {totalDistractions > 0 && (
-        <p className="text-xs text-stone-400">
+        <p className="text-xs text-mute">
           {totalDistractions} distraction{totalDistractions !== 1 ? 's' : ''} logged
         </p>
       )}
@@ -271,7 +271,7 @@ export function TimerActive() {
           {!notesOpen ? (
             <button
               onClick={() => setNotesOpen(true)}
-              className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+              className="text-xs text-mute hover:text-ink-2 transition-colors"
             >
               + Add a note
             </button>
@@ -285,14 +285,14 @@ export function TimerActive() {
                   placeholder="Anything worth remembering about this block?"
                   rows={1}
                   style={{ maxHeight: '4.5rem', resize: 'none', overflow: 'auto', fieldSizing: 'content' } as React.CSSProperties}
-                  className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-9 text-xs text-stone-700 outline-none focus:border-stone-400"
+                  className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 pr-9 text-xs text-ink-2 outline-none focus:border-stone-400"
                 />
                 {notes.trim() && (
                   <button
                     onClick={handleParseNotes}
                     disabled={parsePending}
                     title="Parse with Sonnet"
-                    className="absolute right-2 top-2 text-stone-400 hover:text-stone-700 disabled:opacity-40 transition-colors"
+                    className="absolute right-2 top-2 text-mute hover:text-ink-2 disabled:opacity-40 transition-colors"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M15 4V2" /><path d="M15 16v-2" /><path d="M8 9h2" /><path d="M20 9h2" /><path d="M17.8 11.8 19 13" /><path d="M15 9h0" /><path d="M17.8 6.2 19 5" /><path d="M3 21l9-9" /><path d="M12.2 6.2 11 5" />
@@ -301,7 +301,7 @@ export function TimerActive() {
                 )}
               </div>
               {parseResult && (
-                <p className="text-[11px] text-stone-400">{parseResult}</p>
+                <p className="text-[11px] text-mute">{parseResult}</p>
               )}
             </div>
           )}

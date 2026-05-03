@@ -29,36 +29,36 @@ export function Reports() {
   return (
     <PageWrapper title="Reports" subtitle="Daily briefings archive">
       {isLoading ? (
-        <div className="rounded-lg border border-stone-200 bg-white p-6 text-sm text-stone-500">Loading reports...</div>
+        <div className="rounded-lg border border-ink/15 bg-white p-6 text-sm text-ink-2">Loading reports...</div>
       ) : (
-        <div className="rounded-lg border border-stone-200 bg-white overflow-hidden">
+        <div className="rounded-lg border border-ink/15 bg-white overflow-hidden">
           {rows.length === 0 ? (
-            <div className="p-6 text-sm text-stone-500">No briefings yet.</div>
+            <div className="p-6 text-sm text-ink-2">No briefings yet.</div>
           ) : rows.map((row) => {
             const expanded = row.id === openId;
             return (
-              <div key={row.id ?? `${row.report_date}-${row.created_at}`} className="border-b border-stone-100 last:border-b-0">
+              <div key={row.id ?? `${row.report_date}-${row.created_at}`} className="border-b border-ink/10 last:border-b-0">
                 <button
                   onClick={() => setOpenId(expanded ? null : (row.id ?? null))}
-                  className="w-full px-4 py-3 text-left hover:bg-stone-50 transition-colors"
+                  className="w-full px-4 py-3 text-left hover:bg-white/40 transition-colors"
                 >
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-stone-900">{new Date(row.report_date).toLocaleDateString('en-GB')}</p>
+                    <p className="text-sm font-medium text-ink">{new Date(row.report_date).toLocaleDateString('en-GB')}</p>
                     <StatusPill status={row.status} />
-                    <span className="ml-auto text-xs text-stone-400">{expanded ? 'Hide' : 'Open'}</span>
+                    <span className="ml-auto text-xs text-mute">{expanded ? 'Hide' : 'Open'}</span>
                   </div>
-                  <p className="mt-1 text-xs text-stone-500 line-clamp-2">{row.summary}</p>
+                  <p className="mt-1 text-xs text-ink-2 line-clamp-2">{row.summary}</p>
                 </button>
                 {expanded && (
                   <div className="px-4 pb-4">
                     {row.mood_summary && (
-                      <div className="mb-3 rounded-md border border-stone-200 bg-stone-50 px-3 py-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-500">Mood Summary</p>
-                        <p className="mt-1 text-sm text-stone-700">{row.mood_summary}</p>
+                      <div className="mb-3 rounded-md border border-ink/15 bg-white/40 px-3 py-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-2">Mood Summary</p>
+                        <p className="mt-1 text-sm text-ink-2">{row.mood_summary}</p>
                       </div>
                     )}
-                    <div className="rounded-md border border-stone-200 bg-white px-3 py-2">
-                      <p className="text-sm leading-relaxed text-stone-700 whitespace-pre-wrap">{row.summary}</p>
+                    <div className="rounded-md border border-ink/15 bg-white px-3 py-2">
+                      <p className="text-sm leading-relaxed text-ink-2 whitespace-pre-wrap">{row.summary}</p>
                     </div>
                   </div>
                 )}
@@ -72,15 +72,15 @@ export function Reports() {
         <button
           onClick={() => setPage(p => Math.max(1, p - 1))}
           disabled={page <= 1}
-          className="rounded-md border border-stone-200 bg-white px-3 py-1.5 text-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-ink/15 bg-white px-3 py-1.5 text-ink-2 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Previous
         </button>
-        <span className="text-stone-500">Page {page} / {totalPages}</span>
+        <span className="text-ink-2">Page {page} / {totalPages}</span>
         <button
           onClick={() => setPage(p => Math.min(totalPages, p + 1))}
           disabled={page >= totalPages}
-          className="rounded-md border border-stone-200 bg-white px-3 py-1.5 text-stone-700 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rounded-md border border-ink/15 bg-white px-3 py-1.5 text-ink-2 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next
         </button>

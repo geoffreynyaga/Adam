@@ -48,9 +48,9 @@ function prNumber(item: SelectedItem): number {
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col gap-0.5 px-4 py-3 bg-white rounded-lg border border-stone-100">
-      <span className="text-xl font-bold text-stone-900 tabular-nums">{value}</span>
-      <span className="text-xs text-stone-400">{label}</span>
+    <div className="flex flex-col gap-0.5 px-4 py-3 bg-white rounded-lg border border-ink/10">
+      <span className="text-xl font-bold text-ink tabular-nums">{value}</span>
+      <span className="text-xs text-mute">{label}</span>
     </div>
   );
 }
@@ -61,8 +61,8 @@ function TypeBadge({ type }: { type: ItemType }) {
   return (
     <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${
       type === 'pr'
-        ? 'bg-stone-100 text-stone-500'
-        : 'bg-stone-100 text-stone-500'
+        ? 'bg-ink/5 text-ink-2'
+        : 'bg-ink/5 text-ink-2'
     }`}>
       {type === 'pr' ? 'PR' : 'Issue'}
     </span>
@@ -90,25 +90,25 @@ function ItemRow({
     <button
       onClick={onClick}
       className={`w-full text-left px-4 py-3 border-b border-stone-50 transition-colors ${
-        selected ? 'bg-orange-50' : 'hover:bg-stone-50'
+        selected ? 'bg-orange-50' : 'hover:bg-white/40'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <TypeBadge type={type} />
-            <span className="text-xs text-stone-400 tabular-nums">#{number}</span>
+            <span className="text-xs text-mute tabular-nums">#{number}</span>
             {item.has_suggestion && (
               <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] flex-shrink-0" title="New activity needs response" />
             )}
           </div>
-          <p className="text-sm text-stone-800 font-medium leading-snug line-clamp-2">{item.title}</p>
-          <p className="text-xs text-stone-400 mt-1 truncate">{item.repo_name}</p>
+          <p className="text-sm text-ink font-medium leading-snug line-clamp-2">{item.title}</p>
+          <p className="text-xs text-mute mt-1 truncate">{item.repo_name}</p>
         </div>
         <div className="flex-shrink-0 text-right">
-          <p className="text-xs text-stone-400">{timeAgo(item.last_activity_at)}</p>
+          <p className="text-xs text-mute">{timeAgo(item.last_activity_at)}</p>
           {item.context_name && (
-            <p className="text-[10px] text-stone-400 mt-1">{item.context_name}</p>
+            <p className="text-[10px] text-mute mt-1">{item.context_name}</p>
           )}
         </div>
       </div>
@@ -136,14 +136,14 @@ function CommentBubble({ comment }: { comment: GitHubComment }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-stone-700" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <span className="text-xs font-medium text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           @{comment.author}
         </span>
         {comment.created_at && (
-          <span className="text-[10px] text-stone-400">{timeAgo(comment.created_at)}</span>
+          <span className="text-[10px] text-mute">{timeAgo(comment.created_at)}</span>
         )}
       </div>
-      <div className="bg-stone-50 rounded-lg px-3 py-2.5 border border-stone-100">
+      <div className="bg-white/40 rounded-lg px-3 py-2.5 border border-ink/10">
         <Md>{comment.body}</Md>
       </div>
     </div>
@@ -160,10 +160,10 @@ function CommentsSection({ type, id }: { type: ItemType; id: number }) {
 
   return (
     <section>
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-3">
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-3">
         Comments
         {data && data.comments.length > 0 && (
-          <span className="ml-1.5 text-stone-300 font-normal normal-case tracking-normal">
+          <span className="ml-1.5 text-mute font-normal normal-case tracking-normal">
             {data.comments.length}
           </span>
         )}
@@ -173,19 +173,19 @@ function CommentsSection({ type, id }: { type: ItemType; id: number }) {
         <div className="space-y-3">
           {[1, 2].map(i => (
             <div key={i} className="space-y-1.5">
-              <div className="h-3 w-24 rounded bg-stone-100 animate-pulse" />
-              <div className="h-12 rounded-lg bg-stone-100 animate-pulse" />
+              <div className="h-3 w-24 rounded bg-ink/5 animate-pulse" />
+              <div className="h-12 rounded-lg bg-ink/5 animate-pulse" />
             </div>
           ))}
         </div>
       )}
 
       {isError && (
-        <p className="text-xs text-stone-400 italic">Could not load comments.</p>
+        <p className="text-xs text-mute italic">Could not load comments.</p>
       )}
 
       {data && data.comments.length === 0 && (
-        <p className="text-xs text-stone-400 italic">No comments yet.</p>
+        <p className="text-xs text-mute italic">No comments yet.</p>
       )}
 
       {data && data.comments.length > 0 && (
@@ -204,7 +204,7 @@ function CommentsSection({ type, id }: { type: ItemType; id: number }) {
 function DetailPanel({ selected }: { selected: SelectedItem | null }) {
   if (!selected) {
     return (
-      <div className="flex-1 flex items-center justify-center text-stone-300">
+      <div className="flex-1 flex items-center justify-center text-mute">
         <div className="text-center space-y-2">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mx-auto">
             <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
@@ -221,26 +221,26 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-stone-100 sticky top-0 bg-white z-10">
+      <div className="px-5 py-4 border-b border-ink/10 sticky top-0 bg-white z-10">
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <TypeBadge type={type} />
-              <span className="text-xs text-stone-400 tabular-nums">#{number}</span>
+              <span className="text-xs text-mute tabular-nums">#{number}</span>
               {data.context_name && (
-                <span className="text-xs text-stone-400 bg-stone-100 px-1.5 py-0.5 rounded">
+                <span className="text-xs text-mute bg-ink/5 px-1.5 py-0.5 rounded">
                   {data.context_name}
                 </span>
               )}
             </div>
-            <h2 className="text-sm font-semibold text-stone-900 leading-snug">{data.title}</h2>
-            <p className="text-xs text-stone-400 mt-0.5">{data.repo_name} &middot; @{data.author}</p>
+            <h2 className="text-sm font-semibold text-ink leading-snug">{data.title}</h2>
+            <p className="text-xs text-mute mt-0.5">{data.repo_name} &middot; @{data.author}</p>
           </div>
           <a
             href={data.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-shrink-0 p-1.5 text-stone-400 hover:text-stone-700 rounded transition-colors"
+            className="flex-shrink-0 p-1.5 text-mute hover:text-ink-2 rounded transition-colors"
             title="Open on GitHub"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -253,7 +253,7 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
         {data.labels.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-2">
             {data.labels.map(label => (
-              <span key={label} className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">
+              <span key={label} className="text-[10px] px-1.5 py-0.5 rounded bg-ink/5 text-ink-2">
                 {label}
               </span>
             ))}
@@ -277,7 +277,7 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
         {/* AI description */}
         {data.ai_description && (
           <section>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-2">Context</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Context</p>
             <Md>{data.ai_description}</Md>
           </section>
         )}
@@ -285,14 +285,14 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
         {/* Linked project + tasks */}
         {data.project_title && (
           <section>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-stone-400 mb-2">Project</p>
-            <p className="text-xs font-medium text-stone-700 mb-2">{data.project_title}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Project</p>
+            <p className="text-xs font-medium text-ink-2 mb-2">{data.project_title}</p>
             {data.active_tasks.length > 0 && (
               <ul className="space-y-1.5">
                 {data.active_tasks.map(task => (
                   <li key={task.id} className="flex items-start gap-2">
                     <span className="mt-0.5 w-1 h-1 rounded-full bg-stone-300 flex-shrink-0" />
-                    <span className="text-xs text-stone-600">{task.title}</span>
+                    <span className="text-xs text-ink-2">{task.title}</span>
                   </li>
                 ))}
               </ul>
@@ -304,7 +304,7 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
         <CommentsSection type={type} id={data.id} />
 
         {/* Activity timestamps */}
-        <section className="text-xs text-stone-400 space-y-0.5 pb-2">
+        <section className="text-xs text-mute space-y-0.5 pb-2">
           <p>First seen: {data.first_seen_at ? new Date(data.first_seen_at).toLocaleDateString() : 'unknown'}</p>
           {data.last_activity_at && (
             <p>Last activity: {timeAgo(data.last_activity_at)}</p>
@@ -358,17 +358,17 @@ export function GitHub() {
       <div className="flex gap-4 h-full -mx-4 md:-mx-6 -mt-4 md:-mt-5">
 
         {/* Left: list */}
-        <div className="flex flex-col w-80 flex-shrink-0 border-r border-stone-100 h-full overflow-hidden">
+        <div className="flex flex-col w-80 flex-shrink-0 border-r border-ink/10 h-full overflow-hidden">
 
           {/* Stats */}
           {isLoading ? (
-            <div className="grid grid-cols-2 gap-2 p-3 border-b border-stone-100">
+            <div className="grid grid-cols-2 gap-2 p-3 border-b border-ink/10">
               {[1, 2, 3, 4].map(i => (
-                <div key={i} className="h-14 rounded-lg bg-stone-100 animate-pulse" />
+                <div key={i} className="h-14 rounded-lg bg-ink/5 animate-pulse" />
               ))}
             </div>
           ) : stats && (
-            <div className="grid grid-cols-2 gap-2 p-3 border-b border-stone-100">
+            <div className="grid grid-cols-2 gap-2 p-3 border-b border-ink/10">
               <StatTile label="Open PRs" value={stats.open_prs} />
               <StatTile label="Open Issues" value={stats.open_issues} />
               <StatTile label="Repos" value={stats.repos_tracked} />
@@ -377,7 +377,7 @@ export function GitHub() {
           )}
 
           {/* Filters */}
-          <div className="flex items-center justify-between px-3 py-2 border-b border-stone-100 gap-2">
+          <div className="flex items-center justify-between px-3 py-2 border-b border-ink/10 gap-2">
             <div className="flex gap-0.5">
               {tabs.map(tab => (
                 <button
@@ -385,12 +385,12 @@ export function GitHub() {
                   onClick={() => setFilter(tab.key)}
                   className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
                     filter === tab.key
-                      ? 'bg-stone-900 text-white'
-                      : 'text-stone-500 hover:text-stone-800 hover:bg-stone-100'
+                      ? 'bg-ink text-white'
+                      : 'text-ink-2 hover:text-ink hover:bg-ink/5'
                   }`}
                 >
                   {tab.label}
-                  <span className={`ml-1 tabular-nums ${filter === tab.key ? 'text-stone-300' : 'text-stone-400'}`}>
+                  <span className={`ml-1 tabular-nums ${filter === tab.key ? 'text-mute' : 'text-mute'}`}>
                     {tab.count}
                   </span>
                 </button>
@@ -400,7 +400,7 @@ export function GitHub() {
               <select
                 value={repoFilter}
                 onChange={e => setRepoFilter(e.target.value)}
-                className="text-xs text-stone-500 bg-transparent border-none outline-none cursor-pointer max-w-[100px] truncate"
+                className="text-xs text-ink-2 bg-transparent border-none outline-none cursor-pointer max-w-[100px] truncate"
               >
                 <option value="">All repos</option>
                 {allRepos.map(r => (
@@ -415,7 +415,7 @@ export function GitHub() {
             {isLoading ? (
               <div className="space-y-px p-3">
                 {[1, 2, 3, 4, 5].map(i => (
-                  <div key={i} className="h-16 rounded bg-stone-100 animate-pulse mb-1" />
+                  <div key={i} className="h-16 rounded bg-ink/5 animate-pulse mb-1" />
                 ))}
               </div>
             ) : (
@@ -439,7 +439,7 @@ export function GitHub() {
                   />
                 ))}
                 {visiblePRs.length === 0 && visibleIssues.length === 0 && (
-                  <p className="px-4 py-8 text-sm text-stone-400 text-center">
+                  <p className="px-4 py-8 text-sm text-mute text-center">
                     Nothing tracked yet. Add a repo in Settings.
                   </p>
                 )}

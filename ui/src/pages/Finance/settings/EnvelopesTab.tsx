@@ -75,10 +75,10 @@ function NewEnvelopeForm({ onDone }: { onDone: () => void }) {
     setForm(prev => ({ ...prev, [key]: value }));
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-4">
+    <div className="rounded-lg border border-ink/15 bg-white p-4">
       <p
-        className="mb-3 text-xs font-bold uppercase tracking-widest text-stone-900"
-        style={{ fontFamily: 'Syne, ui-sans-serif' }}
+        className="mb-3 text-xs font-bold uppercase tracking-widest text-ink"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
       >
         Add envelope (current cycle)
       </p>
@@ -186,32 +186,32 @@ function EnvelopeRow({ env }: { env: Envelope }) {
 
   if (!editing) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-3">
+      <div className="rounded-lg border border-ink/15 bg-white p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <span className="truncate text-sm font-medium text-stone-900">{env.name}</span>
-              <span className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-500">
+              <span className="truncate text-sm font-medium text-ink">{env.name}</span>
+              <span className="rounded border border-ink/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ink-2">
                 {env.category}
               </span>
               {env.is_fixed && (
-                <span className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-400">
+                <span className="rounded border border-ink/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-mute">
                   fixed
                 </span>
               )}
               {isCommitmentBacked && (
-                <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-500">
+                <span className="rounded bg-ink/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ink-2">
                   commitment
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[11px] text-stone-400">
+            <p className="mt-1 text-[11px] text-mute">
               {parseFloat(env.allocated_kes).toLocaleString()} KES · priority {env.priority} · {env.rollover_behaviour}
             </p>
           </div>
           <div className="flex gap-2">
             {isCommitmentBacked ? (
-              <span className="text-[11px] text-stone-400">Managed under Commitments</span>
+              <span className="text-[11px] text-mute">Managed under Commitments</span>
             ) : (
               <>
                 <GhostButton onClick={() => setEditing(true)}>Edit</GhostButton>
@@ -235,7 +235,7 @@ function EnvelopeRow({ env }: { env: Envelope }) {
     setForm(prev => ({ ...prev, [key]: value }));
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-3">
+    <div className="rounded-lg border border-ink/15 bg-white p-3">
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
           <FieldLabel>Name</FieldLabel>
@@ -315,7 +315,7 @@ export function EnvelopesTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           Current cycle only. Commitment-backed envelopes are managed under Commitments.
         </p>
         {!showForm && (
@@ -326,9 +326,9 @@ export function EnvelopesTab() {
       {showForm && <NewEnvelopeForm onDone={() => setShowForm(false)} />}
 
       {isLoading ? (
-        <p className="text-sm text-stone-400">Loading...</p>
+        <p className="text-sm text-mute">Loading...</p>
       ) : envelopes.length === 0 ? (
-        <p className="text-sm text-stone-400">No envelopes in this cycle yet.</p>
+        <p className="text-sm text-mute">No envelopes in this cycle yet.</p>
       ) : (
         <div className="space-y-2">
           {envelopes.map(env => (

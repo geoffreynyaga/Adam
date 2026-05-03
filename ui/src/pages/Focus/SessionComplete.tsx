@@ -67,14 +67,14 @@ function PostSessionMoodPrompt({
   const canSave = score !== null || energy !== null;
 
   return (
-    <div className="border border-stone-100 rounded-xl bg-stone-50 p-5 max-w-sm mx-auto space-y-4">
+    <div className="border border-ink/10 rounded-xl bg-white/40 p-5 max-w-sm mx-auto space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-stone-800">How did that session feel?</p>
-        <button onClick={onSkip} className="text-xs text-stone-400 hover:text-stone-600">Skip</button>
+        <p className="text-sm font-medium text-ink">How did that session feel?</p>
+        <button onClick={onSkip} className="text-xs text-mute hover:text-ink-2">Skip</button>
       </div>
 
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wide text-stone-400 mb-2">Mood</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-mute mb-2">Mood</p>
         <div className="flex gap-2">
           {[0, 1, 2, 3, 4, 5].map(v => (
             <button
@@ -82,8 +82,8 @@ function PostSessionMoodPrompt({
               onClick={() => setScore(v as MoodScore)}
               className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
                 score === v
-                  ? 'border-stone-400 bg-white text-stone-900 font-semibold'
-                  : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
+                  ? 'border-stone-400 bg-white text-ink font-semibold'
+                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
               }`}
             >
               {v}
@@ -93,7 +93,7 @@ function PostSessionMoodPrompt({
       </div>
 
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-wide text-stone-400 mb-2">Energy</p>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-mute mb-2">Energy</p>
         <div className="flex gap-2">
           {[0, 1, 2, 3, 4, 5].map(v => (
             <button
@@ -101,8 +101,8 @@ function PostSessionMoodPrompt({
               onClick={() => setEnergy(v)}
               className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
                 energy === v
-                  ? 'border-stone-400 bg-stone-100 text-stone-900 font-semibold'
-                  : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300'
+                  ? 'border-stone-400 bg-ink/5 text-ink font-semibold'
+                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
               }`}
             >
               {v}
@@ -114,7 +114,7 @@ function PostSessionMoodPrompt({
       {!sentenceMode ? (
         <button
           onClick={() => setSentenceMode(true)}
-          className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+          className="text-xs text-mute hover:text-ink-2 transition-colors"
         >
           Or describe in a sentence
         </button>
@@ -125,11 +125,11 @@ function PostSessionMoodPrompt({
             onChange={e => setSentence(e.target.value)}
             placeholder="e.g. got distracted by Slack and felt anxious about the deploy"
             rows={2}
-            className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none focus:border-stone-400 resize-none"
+            className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
             autoFocus
           />
           {parseResult && (
-            <p className="text-[11px] text-stone-400">{parseResult}</p>
+            <p className="text-[11px] text-mute">{parseResult}</p>
           )}
           <Button
             size="sm"
@@ -145,7 +145,7 @@ function PostSessionMoodPrompt({
       {!expanded && !sentenceMode && (
         <button
           onClick={() => setExpanded(true)}
-          className="text-xs text-stone-400 hover:text-stone-600 transition-colors"
+          className="text-xs text-mute hover:text-ink-2 transition-colors"
         >
           + Add a note
         </button>
@@ -157,7 +157,7 @@ function PostSessionMoodPrompt({
           onChange={e => setNote(e.target.value)}
           placeholder="Optional. A sentence is enough."
           rows={2}
-          className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs text-stone-700 outline-none focus:border-stone-400 resize-none"
+          className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
         />
       )}
 

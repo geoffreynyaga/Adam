@@ -174,8 +174,8 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
                         className={cn(
                           'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                           contextSlug === ctx.slug
-                            ? 'bg-stone-900 text-white border-stone-900'
-                            : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300',
+                            ? 'bg-ink text-white border-ink'
+                            : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30',
                         )}
                       >
                         {ctx.name}

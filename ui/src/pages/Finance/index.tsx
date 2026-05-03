@@ -23,8 +23,8 @@ function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
     <div className="flex items-center gap-3 mb-3">
       <span className="h-px w-3 bg-[#EA580C]" />
       <div>
-        <h2 className="text-sm font-semibold text-stone-900">{title}</h2>
-        <p className="text-xs text-stone-500">{blurb}</p>
+        <h2 className="text-sm font-semibold text-ink">{title}</h2>
+        <p className="text-xs text-ink-2">{blurb}</p>
       </div>
     </div>
   );
@@ -97,7 +97,7 @@ export function Finance() {
   if (cycleLoading || !cycle) {
     return (
       <PageWrapper title="Finance" subtitle="Runway first. Balance second.">
-        <p className="p-6 text-sm text-stone-400">Loading cycle...</p>
+        <p className="p-6 text-sm text-mute">Loading cycle...</p>
       </PageWrapper>
     );
   }

@@ -19,7 +19,7 @@ const PAYMENT_METHODS = ['mpesa', 'card', 'credit_card', 'cash', 'bank_transfer'
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
         {label}
       </p>
       {children}
@@ -34,7 +34,7 @@ function TextInput({ value, onChange, placeholder }: { value: string; onChange: 
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+      className="w-full rounded-lg border border-ink/15 px-3 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     />
   );
@@ -45,7 +45,7 @@ function Select({ value, onChange, children }: { value: string; onChange: (v: st
     <select
       value={value}
       onChange={e => onChange(e.target.value)}
-      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-1.5 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+      className="w-full rounded-lg border border-ink/15 bg-white px-3 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {children}
@@ -86,21 +86,21 @@ function ContactPicker({ contacts, value, onChange }: { contacts: ContactRow[]; 
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search contacts..."
-        className="w-full rounded-lg border border-stone-200 px-3 py-1.5 text-sm text-stone-900 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+        className="w-full rounded-lg border border-ink/15 px-3 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       />
       {value !== null && !open && (
         <button
           type="button"
           onClick={() => pick(null)}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs px-1"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-mute hover:text-ink-2 text-xs px-1"
         >
           x
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-stone-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-          <button type="button" onMouseDown={() => pick(null)} className="w-full text-left px-3 py-2 text-xs text-stone-400 hover:bg-stone-50">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          <button type="button" onMouseDown={() => pick(null)} className="w-full text-left px-3 py-2 text-xs text-mute hover:bg-white/40">
             No contact
           </button>
           {filtered.map(c => (
@@ -108,14 +108,14 @@ function ContactPicker({ contacts, value, onChange }: { contacts: ContactRow[]; 
               key={c.id}
               type="button"
               onMouseDown={() => pick(c.id)}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-stone-50 ${c.id === value ? 'text-orange-600 font-medium' : 'text-stone-800'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {c.full_name}
-              {c.handle && <span className="ml-1 text-xs text-stone-400">@{c.handle}</span>}
+              {c.handle && <span className="ml-1 text-xs text-mute">@{c.handle}</span>}
             </button>
           ))}
           {filtered.length === 0 && (
-            <p className="px-3 py-2 text-xs text-stone-400">No match</p>
+            <p className="px-3 py-2 text-xs text-mute">No match</p>
           )}
         </div>
       )}
@@ -240,7 +240,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
         type="button"
         onClick={onClose}
         disabled={confirming}
-        className="flex-1 rounded-lg border border-stone-200 px-4 py-2 text-sm font-medium text-stone-600 transition-colors hover:bg-stone-50 disabled:opacity-50"
+        className="flex-1 rounded-lg border border-ink/15 px-4 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-white/40 disabled:opacity-50"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       >
         Cancel
@@ -284,7 +284,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
               <TextInput value={prespentAmount} onChange={setPrespentAmount} />
             </Field>
             <Field label="Promised to">
-              <p className="text-sm text-stone-700" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+              <p className="text-sm text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
                 {preview.prespent.promised_to_label || 'Unknown'}
               </p>
             </Field>
@@ -305,14 +305,14 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
                 </Field>
               </div>
               <div className="shrink-0">
-                <div className="flex overflow-hidden rounded-lg border border-stone-200">
+                <div className="flex overflow-hidden rounded-lg border border-ink/15">
                   {(['out', 'in'] as const).map(d => (
                     <button
                       key={d}
                       type="button"
                       onClick={() => setDirection(d)}
                       className={`px-3 py-1.5 text-xs font-bold transition-colors ${
-                        direction === d ? 'bg-[#EA580C] text-white' : 'bg-white text-stone-500 hover:bg-stone-50'
+                        direction === d ? 'bg-[#EA580C] text-white' : 'bg-white text-ink-2 hover:bg-white/40'
                       }`}
                       style={{ fontFamily: 'Inter, ui-sans-serif' }}
                     >
@@ -359,8 +359,8 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
 
             {/* Debt section */}
             {preview.debt_action === 'new_debt' && (
-              <div className="rounded-lg border border-stone-100 bg-stone-50 p-3 space-y-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              <div className="rounded-lg border border-ink/10 bg-white/40 p-3 space-y-3">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
                   Also creating debt record
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -380,16 +380,16 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
                     type="checkbox"
                     checked={skipDebt}
                     onChange={e => setSkipDebt(e.target.checked)}
-                    className="rounded border-stone-300 accent-orange-600"
+                    className="rounded border-ink/20 accent-orange-600"
                   />
-                  <span className="text-xs text-stone-500">Skip - don't create a debt record</span>
+                  <span className="text-xs text-ink-2">Skip - don't create a debt record</span>
                 </label>
               </div>
             )}
 
             {preview.debt_action === 'repayment' && preview.all_debts.length > 0 && (
-              <div className="rounded-lg border border-stone-100 bg-stone-50 p-3 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              <div className="rounded-lg border border-ink/10 bg-white/40 p-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
                   Repaying debt
                 </p>
                 <Select value={String(debtId ?? '')} onChange={v => setDebtId(v ? Number(v) : null)}>

@@ -24,10 +24,10 @@ function TokenHelp() {
         {open ? 'Hide token instructions' : 'How do I get a token?'}
       </button>
       {open && (
-        <ol className="mt-3 space-y-1.5 text-xs text-stone-600 list-decimal list-inside leading-relaxed">
+        <ol className="mt-3 space-y-1.5 text-xs text-ink-2 list-decimal list-inside leading-relaxed">
           <li>
             Go to{' '}
-            <span className="font-mono bg-stone-100 px-1 rounded text-stone-700">
+            <span className="font-mono bg-ink/5 px-1 rounded text-ink-2">
               github.com/settings/tokens
             </span>
           </li>
@@ -35,10 +35,10 @@ function TokenHelp() {
           <li>Give it a note, e.g. "ADAM"</li>
           <li>
             Select scope:{' '}
-            <span className="font-mono bg-stone-100 px-1 rounded text-stone-700">public_repo</span>
+            <span className="font-mono bg-ink/5 px-1 rounded text-ink-2">public_repo</span>
             {' '}(read-only is enough for public repos)
           </li>
-          <li>Click "Generate token" and copy it — it starts with <span className="font-mono bg-stone-100 px-1 rounded text-stone-700">ghp_</span></li>
+          <li>Click "Generate token" and copy it — it starts with <span className="font-mono bg-ink/5 px-1 rounded text-ink-2">ghp_</span></li>
           <li>Paste it in the field above and save</li>
         </ol>
       )}
@@ -88,8 +88,8 @@ function AddRepoForm({ onAdded }: { onAdded: () => void }) {
   };
 
   return (
-    <div className="px-5 py-3 border-t border-stone-100">
-      <p className="text-xs font-medium text-stone-600 mb-2">Add repository</p>
+    <div className="px-5 py-3 border-t border-ink/10">
+      <p className="text-xs font-medium text-ink-2 mb-2">Add repository</p>
       <div className="flex gap-2">
         <input
           type="text"
@@ -97,12 +97,12 @@ function AddRepoForm({ onAdded }: { onAdded: () => void }) {
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && submit()}
           placeholder="owner/repo or full GitHub URL"
-          className="flex-1 min-h-[36px] rounded-lg border border-stone-200 px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+          className="flex-1 min-h-[36px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
         />
         <select
           value={contextSlug}
           onChange={e => setContextSlug(e.target.value)}
-          className="min-h-[36px] rounded-lg border border-stone-200 px-2 text-sm text-stone-800 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100 bg-white"
+          className="min-h-[36px] rounded-lg border border-ink/15 px-2 text-sm text-ink focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100 bg-white"
         >
           <option value="">Context</option>
           {contexts.map(c => (
@@ -112,7 +112,7 @@ function AddRepoForm({ onAdded }: { onAdded: () => void }) {
         <button
           onClick={submit}
           disabled={mutation.isPending}
-          className="px-3 py-1.5 bg-[#111827] text-white text-xs font-semibold rounded-lg hover:bg-stone-800 transition-colors disabled:opacity-50"
+          className="px-3 py-1.5 bg-[#111827] text-white text-xs font-semibold rounded-lg hover:bg-ink-2 transition-colors disabled:opacity-50"
         >
           {mutation.isPending ? 'Adding…' : 'Add'}
         </button>
@@ -170,9 +170,9 @@ export function GitHubConfigSection() {
         {/* Status row */}
         <SettingsRow label="Connection status">
           {configLoading ? (
-            <div className="h-4 w-20 rounded bg-stone-100 animate-pulse" />
+            <div className="h-4 w-20 rounded bg-ink/5 animate-pulse" />
           ) : (
-            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-green-600' : 'text-stone-400'}`}>
+            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${isConnected ? 'text-green-600' : 'text-mute'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-green-500' : 'bg-stone-300'}`} />
               {isConnected ? 'Connected' : 'Not configured'}
             </span>
@@ -186,7 +186,7 @@ export function GitHubConfigSection() {
             value={username || configStatus?.github_username || ''}
             onChange={e => setUsername(e.target.value.replace(/^@+/, ''))}
             placeholder="e.g. octocat (not @octocat or email)"
-            className="w-44 min-h-[34px] rounded-lg border border-stone-200 px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
           />
         </SettingsRow>
 
@@ -200,12 +200,12 @@ export function GitHubConfigSection() {
             value={token}
             onChange={e => setToken(e.target.value)}
             placeholder={configStatus?.has_token ? '●●●●●●●● (set)' : 'ghp_...'}
-            className="w-44 min-h-[34px] rounded-lg border border-stone-200 px-3 text-sm text-stone-800 placeholder:text-stone-400 focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
           />
         </SettingsRow>
 
         {/* Save button */}
-        <div className="px-5 py-3 border-t border-stone-100 flex items-center gap-3">
+        <div className="px-5 py-3 border-t border-ink/10 flex items-center gap-3">
           <button
             onClick={handleSave}
             disabled={saveMutation.isPending}
@@ -229,9 +229,9 @@ export function GitHubConfigSection() {
         description={`${repos.filter(r => r.is_active).length} active repo${repos.length !== 1 ? 's' : ''}`}
       >
         {reposLoading ? (
-          [1, 2].map(i => <div key={i} className="h-10 mx-4 mb-2 rounded-lg bg-stone-100 animate-pulse" />)
+          [1, 2].map(i => <div key={i} className="h-10 mx-4 mb-2 rounded-lg bg-ink/5 animate-pulse" />)
         ) : repos.length === 0 ? (
-          <p className="px-5 py-3 text-sm text-stone-400 italic">
+          <p className="px-5 py-3 text-sm text-mute italic">
             No repos tracked yet. Add one below.
           </p>
         ) : (
@@ -269,8 +269,8 @@ function RepoRow({ repo, onRemoved }: { repo: TrackedRepo; onRemoved: () => void
   return (
     <div className="flex items-center justify-between px-5 py-3 border-t border-stone-50 first:border-t-0">
       <div>
-        <p className="text-sm text-stone-800 font-mono">{repo.repo_full_name}</p>
-        <p className="text-xs text-stone-400 mt-0.5">
+        <p className="text-sm text-ink font-mono">{repo.repo_full_name}</p>
+        <p className="text-xs text-mute mt-0.5">
           {[
             repo.track_prs_by_author && 'my PRs',
             repo.track_review_requests && 'review requests',
@@ -281,21 +281,21 @@ function RepoRow({ repo, onRemoved }: { repo: TrackedRepo; onRemoved: () => void
       </div>
       {confirming ? (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-stone-500">Remove?</span>
+          <span className="text-xs text-ink-2">Remove?</span>
           <button
             onClick={() => deleteMutation.mutate()}
             className="text-xs text-red-500 hover:text-red-700 font-medium"
           >
             Yes
           </button>
-          <button onClick={() => setConfirming(false)} className="text-xs text-stone-400 hover:text-stone-600">
+          <button onClick={() => setConfirming(false)} className="text-xs text-mute hover:text-ink-2">
             Cancel
           </button>
         </div>
       ) : (
         <button
           onClick={() => setConfirming(true)}
-          className="text-xs text-stone-400 hover:text-red-500 transition-colors"
+          className="text-xs text-mute hover:text-red-500 transition-colors"
         >
           Remove
         </button>

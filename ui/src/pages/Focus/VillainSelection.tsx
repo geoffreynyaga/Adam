@@ -68,18 +68,18 @@ export function VillainSelection() {
           onClick={() => setActiveFilter(null)}
           className={`text-xs px-3 py-1 rounded-full border transition-colors ${
             activeFilter === null
-              ? 'bg-stone-900 text-white border-stone-900'
-              : 'text-stone-500 border-stone-200 hover:border-stone-400'
+              ? 'bg-ink text-white border-ink'
+              : 'text-ink-2 border-ink/15 hover:border-ink/30'
           }`}
         >
           All
         </button>
         {contextsLoading ? (
           [80, 96, 72].map(w => (
-            <div key={w} className="h-6 rounded-full bg-stone-100 animate-pulse" style={{ width: w }} />
+            <div key={w} className="h-6 rounded-full bg-ink/5 animate-pulse" style={{ width: w }} />
           ))
         ) : jobContexts.length === 0 ? (
-          <span className="text-xs text-stone-400 italic">No contexts configured.</span>
+          <span className="text-xs text-mute italic">No contexts configured.</span>
         ) : (
           (jobContexts as JobContextSetting[]).map(ctx => (
             <button
@@ -87,8 +87,8 @@ export function VillainSelection() {
               onClick={() => setActiveFilter(ctx.slug === activeFilter ? null : ctx.slug as JobContext)}
               className={`text-xs px-3 py-1 rounded-full border transition-colors ${
                 activeFilter === ctx.slug
-                  ? 'bg-stone-900 text-white border-stone-900'
-                  : 'text-stone-500 border-stone-200 hover:border-stone-400'
+                  ? 'bg-ink text-white border-ink'
+                  : 'text-ink-2 border-ink/15 hover:border-ink/30'
               }`}
             >
               {ctx.name}
@@ -97,11 +97,11 @@ export function VillainSelection() {
         )}
       </div>
 
-      {isLoading && <p className="text-sm text-stone-400">Loading tasks…</p>}
+      {isLoading && <p className="text-sm text-mute">Loading tasks…</p>}
       {isError && <p className="text-sm text-red-400">Could not load tasks.</p>}
 
       {!isLoading && !isError && sorted.length === 0 && (
-        <p className="text-sm text-stone-400">No open tasks. Add one from the Tasks page.</p>
+        <p className="text-sm text-mute">No open tasks. Add one from the Tasks page.</p>
       )}
 
       {featured && (

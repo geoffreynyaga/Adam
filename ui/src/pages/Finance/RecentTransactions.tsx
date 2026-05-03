@@ -42,7 +42,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         const tx = row.original;
         const pending = tx.status === 'pending';
         const voided = tx.status === 'voided';
-        const colourClass = tx.direction === 'in' ? 'text-green-700' : 'text-stone-800';
+        const colourClass = tx.direction === 'in' ? 'text-green-700' : 'text-ink';
         return (
           <span className={cn('text-sm', colourClass, pending && 'italic', voided && 'line-through opacity-50')}>
             {tx.direction === 'in' && '+'}{parseFloat(tx.amount_kes).toLocaleString()} KES
@@ -58,16 +58,16 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       cell: ({ row }) => {
         const tx = row.original;
         if (!tx.envelope) {
-          return <span className="text-sm text-stone-300">—</span>;
+          return <span className="text-sm text-mute">—</span>;
         }
         const envelope = envelopeById.get(tx.envelope);
         if (!envelope) {
-          return <span className="text-sm text-stone-300">—</span>;
+          return <span className="text-sm text-mute">—</span>;
         }
         return (
           <div className="flex flex-col">
-            <span className="text-sm text-stone-700">{envelope.name}</span>
-            <span className="text-[11px] uppercase tracking-wide text-stone-400">{envelope.category}</span>
+            <span className="text-sm text-ink-2">{envelope.name}</span>
+            <span className="text-[11px] uppercase tracking-wide text-mute">{envelope.category}</span>
           </div>
         );
       },
@@ -88,7 +88,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         }
         if (v === 'voided') {
           return (
-            <span className="text-xs border border-stone-300 text-stone-400 rounded px-1.5 py-0.5">
+            <span className="text-xs border border-ink/20 text-mute rounded px-1.5 py-0.5">
               voided
             </span>
           );
@@ -104,7 +104,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         const tx = row.original;
         const value = tx.counterparty || (tx.counterparty_contact ? String(tx.counterparty_contact) : '');
         const v = String(value ?? '');
-        return v ? <span className="text-sm text-stone-600">{v}</span> : <span className="text-sm text-stone-300">—</span>;
+        return v ? <span className="text-sm text-ink-2">{v}</span> : <span className="text-sm text-mute">—</span>;
       },
       enableSorting: false,
     },
@@ -135,7 +135,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       accessorKey: 'occurred_at',
       header: 'Date',
       cell: ({ getValue }) => (
-        <span className="text-xs text-stone-400">
+        <span className="text-xs text-mute">
           {new Date(String(getValue())).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
         </span>
       ),
@@ -160,10 +160,10 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
     <>
       <section>
         {rows.length === 0 ? (
-          <p className="text-sm text-stone-400">No transactions yet this cycle.</p>
+          <p className="text-sm text-mute">No transactions yet this cycle.</p>
         ) : (
           <>
-            <div className="divide-y divide-stone-100 overflow-hidden rounded-[16px] border border-stone-200 bg-white md:hidden">
+            <div className="divide-y divide-stone-100 overflow-hidden rounded-[16px] border border-ink/15 bg-white md:hidden">
               {rows.map((row, index) => {
                 const tx = row.original;
                 const envelope = tx.envelope ? envelopeById.get(tx.envelope) : null;
@@ -179,19 +179,19 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.15, delay: index * 0.02 }}
                     onClick={() => setSelected(tx)}
-                    className="block w-full appearance-none border-0 bg-white px-4 py-3.5 text-left outline-none transition-colors active:bg-stone-50"
+                    className="block w-full appearance-none border-0 bg-white px-4 py-3.5 text-left outline-none transition-colors active:bg-white/40"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className={cn('truncate text-sm font-semibold', isIn ? 'text-green-700' : 'text-stone-900')}>
+                        <p className={cn('truncate text-sm font-semibold', isIn ? 'text-green-700' : 'text-ink')}>
                           {amount}
                         </p>
-                        <p className="mt-1 truncate text-xs text-stone-500">
+                        <p className="mt-1 truncate text-xs text-ink-2">
                           {counterparty || envelope?.name || 'No counterparty'}
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-[11px] text-stone-400">
+                        <span className="text-[11px] text-mute">
                           {new Date(tx.occurred_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                         </span>
                         {tx.status === 'pending' && (
@@ -200,16 +200,16 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                           </span>
                         )}
                         {tx.status === 'voided' && (
-                          <span className="rounded-full border border-stone-300 px-2 py-0.5 text-[10px] text-stone-400">
+                          <span className="rounded-full border border-ink/20 px-2 py-0.5 text-[10px] text-mute">
                             voided
                           </span>
                         )}
                       </div>
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
                       {envelope && (
-                        <span className="inline-flex rounded-full border border-stone-200 bg-stone-50 px-2 py-1">
+                        <span className="inline-flex rounded-full border border-ink/15 bg-white/40 px-2 py-1">
                           {envelope.name}
                         </span>
                       )}
@@ -229,7 +229,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
               })}
             </div>
 
-            <div className="hidden overflow-hidden rounded-[16px] border border-stone-200 bg-white md:block">
+            <div className="hidden overflow-hidden rounded-[16px] border border-ink/15 bg-white md:block">
               <table className="w-full border-separate border-spacing-0">
               <thead>
                 {table.getHeaderGroups().map(hg => (
@@ -237,13 +237,13 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                     {hg.headers.map(h => (
                       <th
                         key={h.id}
-                        className="border-b border-stone-200 bg-stone-50 px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.15em] text-stone-400 first:pl-4 last:pr-4"
+                        className="border-b border-ink/15 bg-white/40 px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.15em] text-mute first:pl-4 last:pr-4"
                       >
                         {h.isPlaceholder ? null : h.column.getCanSort() ? (
                           <button
                             type="button"
                             onClick={h.column.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1 transition-colors hover:text-stone-600"
+                            className="inline-flex items-center gap-1 transition-colors hover:text-ink-2"
                           >
                             {flexRender(h.column.columnDef.header, h.getContext())}
                           </button>
@@ -265,12 +265,12 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                       transition={{ duration: 0.15, delay: index * 0.02 }}
                       whileHover={{ x: 3, transition: { duration: 0.12 } }}
                       onClick={() => setSelected(row.original)}
-                      className="transition-colors cursor-pointer hover:bg-stone-50"
+                      className="transition-colors cursor-pointer hover:bg-white/40"
                     >
                       {row.getVisibleCells().map(cell => (
                         <td
                           key={cell.id}
-                          className="border-b border-stone-100 last:border-b-0 px-4 py-2.5 align-middle"
+                          className="border-b border-ink/10 last:border-b-0 px-4 py-2.5 align-middle"
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>
@@ -287,7 +287,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         {(hasMore || canCollapse) && (
           <button
             onClick={() => setExpanded(v => !v)}
-            className="mt-2 text-xs text-stone-400 hover:text-stone-700"
+            className="mt-2 text-xs text-mute hover:text-ink-2"
           >
             {hasMore
               ? `Show ${Math.min(MAX_LIMIT, transactions.length) - DEFAULT_LIMIT} more`

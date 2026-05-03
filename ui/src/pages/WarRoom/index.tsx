@@ -178,7 +178,7 @@ function PendingSuggestionsCard() {
 
   return (
     <div
-      className="rounded-xl bg-white border border-stone-200 px-4 py-3 cursor-pointer hover:border-stone-300 transition-colors"
+      className="rounded-xl bg-white border border-stone-200 px-4 py-3 cursor-pointer hover:border-ink/30 transition-colors"
       onClick={() => navigate('/ui/suggestions/')}
     >
       <div className="flex items-center justify-between gap-2">

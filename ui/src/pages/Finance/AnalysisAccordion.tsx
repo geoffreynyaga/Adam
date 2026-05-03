@@ -15,7 +15,7 @@ const KIND_LABEL: Record<FinanceAnalysisKind, string> = {
 const STATUS_DOT: Record<FinanceAnalysis['status'], string> = {
   pending: 'bg-stone-300',
   running: 'bg-stone-400 animate-pulse',
-  ok: 'bg-stone-500',
+  ok: 'bg-white/400',
   failed: 'bg-red-500',
 };
 
@@ -38,37 +38,37 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
   const canExpand = analysis.status === 'ok';
 
   return (
-    <div className="border-b border-stone-100 last:border-b-0">
+    <div className="border-b border-ink/10 last:border-b-0">
       <button
         onClick={() => canExpand && setExpanded(!expanded)}
         disabled={!canExpand}
-        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50 transition-colors disabled:cursor-default disabled:hover:bg-transparent"
+        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors disabled:cursor-default disabled:hover:bg-transparent"
       >
         <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[analysis.status]}`} />
 
         <span
-          className="text-[10px] font-bold uppercase tracking-widest text-stone-400 w-14 flex-shrink-0"
-          style={{ fontFamily: 'Syne, ui-sans-serif' }}
+          className="text-[10px] font-bold uppercase tracking-widest text-mute w-14 flex-shrink-0"
+          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
         >
           {KIND_LABEL[analysis.kind]}
         </span>
 
         <span
-          className="text-xs text-stone-500 flex-shrink-0"
+          className="text-xs text-ink-2 flex-shrink-0"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           {formatPeriod(analysis)}
         </span>
 
         <span
-          className="text-[10px] font-medium uppercase tracking-wider text-stone-600 flex-shrink-0"
+          className="text-[10px] font-medium uppercase tracking-wider text-ink-2 flex-shrink-0"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           · {analysis.context_name}
         </span>
 
         <span
-          className="flex-1 truncate text-sm text-stone-700"
+          className="flex-1 truncate text-sm text-ink-2"
           style={{ fontFamily: '"Plus Jakarta Sans", ui-sans-serif' }}
         >
           {analysis.status === 'ok' && analysis.summary}
@@ -76,7 +76,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
             <span className="text-red-600">Failed: {String(analysis.error_detail?.message || '').slice(0, 120)}</span>
           )}
           {(analysis.status === 'pending' || analysis.status === 'running') && (
-            <span className="text-stone-400">{analysis.status === 'running' ? 'Running...' : 'Queued'}</span>
+            <span className="text-mute">{analysis.status === 'running' ? 'Running...' : 'Queued'}</span>
           )}
         </span>
 
@@ -86,7 +86,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
             height="10"
             viewBox="0 0 12 12"
             fill="none"
-            className={`transition-transform duration-200 text-stone-400 flex-shrink-0 ${expanded ? 'rotate-180' : ''}`}
+            className={`transition-transform duration-200 text-mute flex-shrink-0 ${expanded ? 'rotate-180' : ''}`}
           >
             <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -98,7 +98,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
           <button
             onClick={() => retry.mutate()}
             disabled={retry.isPending}
-            className="text-[11px] font-medium px-2 py-0.5 rounded border border-stone-200 text-stone-600 hover:bg-stone-50 disabled:opacity-50"
+            className="text-[11px] font-medium px-2 py-0.5 rounded border border-ink/15 text-ink-2 hover:bg-white/40 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {retry.isPending ? 'Queuing...' : `Retry (attempt ${analysis.retry_count + 1})`}
@@ -107,9 +107,9 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
       )}
 
       {expanded && canExpand && (
-        <div className="px-4 pb-4 pt-1 bg-stone-50/50">
+        <div className="px-4 pb-4 pt-1 bg-white/40/50">
           <BriefingContent text={analysis.body_md} />
-          <div className="mt-3 text-[10px] text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+          <div className="mt-3 text-[10px] text-mute" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {analysis.model_used} · ${analysis.cost_usd}
           </div>
         </div>
@@ -153,26 +153,26 @@ export function AnalysisAccordion() {
   const latest = analyses[0];
 
   return (
-    <div className="rounded-xl bg-white border border-stone-200">
+    <div className="rounded-xl bg-white border border-ink/15">
       <button
         onClick={toggle}
-        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-stone-50 transition-colors"
+        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors"
       >
         <span
-          className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-          style={{ fontFamily: 'Syne, ui-sans-serif' }}
+          className="text-[10px] font-bold uppercase tracking-widest text-mute"
+          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
         >
           Analysis log
         </span>
 
-        <span className="flex-1 text-xs text-stone-500 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <span className="flex-1 text-xs text-ink-2 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           {isLoading && 'Loading...'}
           {!isLoading && analyses.length === 0 && 'No briefs yet. Daily runs at 23:50.'}
           {!isLoading && latest && (
             <>
-              <span className="text-stone-600 font-medium">{KIND_LABEL[latest.kind]}</span>
-              <span className="text-stone-400"> · {formatPeriod(latest)} · {latest.context_name}</span>
-              {latest.status === 'ok' && <span className="text-stone-500"> — {latest.summary.slice(0, 60)}</span>}
+              <span className="text-ink-2 font-medium">{KIND_LABEL[latest.kind]}</span>
+              <span className="text-mute"> · {formatPeriod(latest)} · {latest.context_name}</span>
+              {latest.status === 'ok' && <span className="text-ink-2"> — {latest.summary.slice(0, 60)}</span>}
             </>
           )}
         </span>
@@ -183,7 +183,7 @@ export function AnalysisAccordion() {
           </span>
         )}
 
-        <span className="text-[11px] text-stone-400 flex-shrink-0" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <span className="text-[11px] text-mute flex-shrink-0" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           {analyses.length}
         </span>
 
@@ -192,16 +192,16 @@ export function AnalysisAccordion() {
           height="10"
           viewBox="0 0 12 12"
           fill="none"
-          className={`transition-transform duration-200 text-stone-400 flex-shrink-0 ${open ? 'rotate-180' : ''}`}
+          className={`transition-transform duration-200 text-mute flex-shrink-0 ${open ? 'rotate-180' : ''}`}
         >
           <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
       {open && (
-        <div className="border-t border-stone-100 max-h-[32rem] overflow-y-auto">
+        <div className="border-t border-ink/10 max-h-[32rem] overflow-y-auto">
           {analyses.length === 0 ? (
-            <p className="p-4 text-xs text-stone-400">
+            <p className="p-4 text-xs text-mute">
               No briefs yet. Daily runs at 23:50, weekly on Sunday at 23:50, monthly on the 24th at 22:00.
             </p>
           ) : (
