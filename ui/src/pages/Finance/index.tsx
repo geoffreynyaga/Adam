@@ -23,8 +23,8 @@ function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
     <div className="flex items-center gap-3 mb-3">
       <span className="h-px w-3 bg-[#EA580C]" />
       <div>
-        <h2 className="text-sm font-semibold text-ink">{title}</h2>
-        <p className="text-xs text-ink-2">{blurb}</p>
+        <h2 className="text-[15px] font-semibold tracking-[-0.005em] text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>{title}</h2>
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>{blurb}</p>
       </div>
     </div>
   );
@@ -111,7 +111,6 @@ export function Finance() {
     <>
       <PageWrapper
         title="Finance"
-        subtitle="Runway first. Capture fast. Review calmly."
         hideSubtitleOnMobile
         headerClassName="py-3.5 md:py-5"
         mainClassName="pt-3 md:pt-5"

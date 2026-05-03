@@ -44,7 +44,10 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         const voided = tx.status === 'voided';
         const colourClass = tx.direction === 'in' ? 'text-green-700' : 'text-ink';
         return (
-          <span className={cn('text-sm', colourClass, pending && 'italic', voided && 'line-through opacity-50')}>
+          <span
+            className={cn('text-[13px] font-semibold tracking-[0.01em]', colourClass, pending && 'italic', voided && 'line-through opacity-50')}
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
             {tx.direction === 'in' && '+'}{parseFloat(tx.amount_kes).toLocaleString()} KES
           </span>
         );
@@ -65,10 +68,12 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
           return <span className="text-sm text-mute">—</span>;
         }
         return (
-          <div className="flex flex-col">
-            <span className="text-sm text-ink-2">{envelope.name}</span>
-            <span className="text-[11px] uppercase tracking-wide text-mute">{envelope.category}</span>
-          </div>
+          <span
+            className="inline-flex rounded-full bg-ink/5 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.04em] text-ink"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
+            {envelope.name}
+          </span>
         );
       },
       enableSorting: false,
@@ -81,14 +86,20 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         const v = getValue() as string;
         if (v === 'pending') {
           return (
-            <span className="text-xs border border-amber-300 text-amber-700 rounded px-1.5 py-0.5">
+            <span
+              className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-amber-700"
+              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            >
               pending
             </span>
           );
         }
         if (v === 'voided') {
           return (
-            <span className="text-xs border border-ink/20 text-mute rounded px-1.5 py-0.5">
+            <span
+              className="rounded-full border border-ink/20 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-mute"
+              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            >
               voided
             </span>
           );
@@ -104,7 +115,9 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         const tx = row.original;
         const value = tx.counterparty || (tx.counterparty_contact ? String(tx.counterparty_contact) : '');
         const v = String(value ?? '');
-        return v ? <span className="text-sm text-ink-2">{v}</span> : <span className="text-sm text-mute">—</span>;
+        return v
+          ? <span className="text-[13px] text-ink">{v}</span>
+          : <span className="text-sm text-mute">—</span>;
       },
       enableSorting: false,
     },
@@ -116,12 +129,18 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         return (
           <div className="flex items-center gap-1.5">
             {tx.alcohol_involved && tx.location_class === 'out_of_home' && (
-              <span className="text-xs border border-amber-300 text-amber-700 rounded px-1.5 py-0.5">
+              <span
+                className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-amber-700"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              >
                 trigger
               </span>
             )}
             {tx.is_cash_advance && (
-              <span className="text-xs border border-red-300 text-red-700 rounded px-1.5 py-0.5">
+              <span
+                className="rounded-full border border-red-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-red-700"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              >
                 cash adv.
               </span>
             )}
@@ -135,7 +154,10 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       accessorKey: 'occurred_at',
       header: 'Date',
       cell: ({ getValue }) => (
-        <span className="text-xs text-mute">
+        <span
+          className="block text-right text-[10.5px] font-medium tracking-[0.04em] text-mute"
+          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        >
           {new Date(String(getValue())).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
         </span>
       ),
@@ -237,7 +259,8 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                     {hg.headers.map(h => (
                       <th
                         key={h.id}
-                        className="border-b border-ink/15 bg-white/40 px-4 py-2.5 text-left text-[11px] font-bold uppercase tracking-[0.15em] text-mute first:pl-4 last:pr-4"
+                        className="border-b border-ink/15 bg-white/40 px-4 py-2.5 text-left text-[10px] font-medium uppercase tracking-[0.12em] text-mute first:pl-4 last:pr-4"
+                        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
                       >
                         {h.isPlaceholder ? null : h.column.getCanSort() ? (
                           <button
@@ -287,7 +310,8 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         {(hasMore || canCollapse) && (
           <button
             onClick={() => setExpanded(v => !v)}
-            className="mt-2 text-xs text-mute hover:text-ink-2"
+            className="mt-2 text-[12px] font-medium text-[#EA580C] hover:text-[#D44A07] md:ml-4"
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
             {hasMore
               ? `Show ${Math.min(MAX_LIMIT, transactions.length) - DEFAULT_LIMIT} more`
