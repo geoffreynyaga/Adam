@@ -36,6 +36,8 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
+const MOBILE_LIMIT = 5;
+
 function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (task: Task) => void }) {
   if (!tasks.length) return null;
   const tilts = useMemo(() => shuffle(TILT_POOL), []);
@@ -45,7 +47,7 @@ function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick
       {tasks.map((task, i) => (
         <motion.div
           key={task.id}
-          className="mb-7 break-inside-avoid"
+          className={`mb-3 sm:mb-7 break-inside-avoid ${i >= MOBILE_LIMIT ? 'hidden md:block' : ''}`}
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: i * 0.07, ease: 'easeOut' }}
@@ -92,29 +94,28 @@ function MorningHeader({ firstName }: { firstName?: string }) {
           style={{
             fontFamily: 'Fraunces, ui-serif',
             fontWeight: 300,
-            fontSize: 'clamp(28px, 4.2vw, 40px)',
+            fontSize: 'clamp(22px, 4.2vw, 40px)',
             fontVariationSettings: '"opsz" 144, "SOFT" 80',
           }}
         >
           {prefix}
-          <span className="relative inline-block text-primary italic font-normal">
+          <span className="relative inline-block text-primary italic font-normal whitespace-nowrap">
             {emphasized}
             <span
               aria-hidden="true"
               className="absolute left-[-2%] right-[-4%] -bottom-2 h-[11px] pointer-events-none"
               style={{ background: SQUIGGLE_BG }}
             />
+            <span aria-hidden="true" className="text-ink not-italic">.</span>
           </span>
-          .
         </h1>
         <span
-          className="mt-2 text-primary self-start"
+          className="hidden md:inline-block mt-2 text-primary self-start"
           style={{
             fontFamily: 'Caveat, cursive',
             fontSize: 20,
             fontWeight: 500,
             transform: 'rotate(-1.2deg)',
-            display: 'inline-block',
           }}
         >
           the deck is stacked. let's clear it.
@@ -251,16 +252,13 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
     }
   }
 
-  const time = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-
   return (
     <div
       className="card-frost px-6 py-5 shadow-[0_10px_30px_-20px_rgba(42,36,64,.18)]"
       style={{ borderRadius: 22 }}
     >
       <div className="flex items-center gap-2.5 mb-3">
-        <span className="inline-block w-1.5 h-1.5 rounded-full bg-mute opacity-60" />
-        <span className="eyebrow">Threat brief · {time}</span>
+        <span className="eyebrow">Threat brief</span>
         <span
           className="ml-auto text-primary lowercase"
           style={{
@@ -391,7 +389,16 @@ export function WarRoom() {
 
           {!isLoading && upNext.length > 0 && (
             <div>
-              <p className="eyebrow mb-3">Up next</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="eyebrow">Up next</p>
+                <button
+                  onClick={() => navigate('/ui/tasks/')}
+                  className="text-[11px] text-mute hover:text-ink transition-colors flex items-center gap-1"
+                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', letterSpacing: '.06em' }}
+                >
+                  VIEW ALL <span aria-hidden="true">→</span>
+                </button>
+              </div>
               <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
             </div>
           )}

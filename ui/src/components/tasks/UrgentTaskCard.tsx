@@ -76,10 +76,10 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
     <div
       onClick={onClick}
       className={cn(
-        'card-frost relative cursor-pointer transition-all duration-300 group flex flex-col gap-2.5 overflow-hidden',
+        'card-frost relative cursor-pointer transition-all duration-300 group flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden',
         'hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_18px_30px_-20px_rgba(42,36,64,.18)] hover:bg-white/80',
         tilt,
-        isLarge ? 'p-5 min-h-[180px]' : 'p-4 min-h-[160px]',
+        isLarge ? 'p-3 sm:p-5 sm:min-h-[180px]' : 'p-3 sm:p-4 sm:min-h-[160px]',
       )}
       style={{ borderRadius: 16 }}
     >

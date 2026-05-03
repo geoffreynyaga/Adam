@@ -63,7 +63,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
 
   return (
     <div
-      className="relative isolate overflow-hidden cursor-pointer text-[#F4ECDD] p-7 md:p-8 mt-2"
+      className="relative isolate overflow-hidden cursor-pointer text-[#F4ECDD] p-5 sm:p-7 md:p-8 mt-2"
       style={{
         background:
           'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1F1D38 100%)',
@@ -95,7 +95,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
         {/* Tag row */}
         <div className="flex items-center justify-between gap-3 mb-5">
           <div
-            className="inline-flex items-center gap-2.5 text-[11px] font-medium tracking-[.16em] uppercase text-[#FFB494]"
+            className="inline-flex items-center gap-2 sm:gap-2.5 text-[9.5px] sm:text-[11px] font-medium tracking-[.12em] sm:tracking-[.16em] uppercase text-[#FFB494] whitespace-nowrap"
             style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
             <span
@@ -105,7 +105,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             {tag}
           </div>
           <span
-            className="text-[12px] tracking-[.04em] text-[#C4BBA9]"
+            className="text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
             style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
             priority {task.priority} / 5
@@ -119,7 +119,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             style={{
               fontFamily: 'Fraunces, ui-serif',
               fontWeight: 300,
-              fontSize: 'clamp(28px, 3.4vw, 44px)',
+              fontSize: 'clamp(22px, 3.4vw, 44px)',
               lineHeight: 1.1,
               letterSpacing: '-0.01em',
               fontVariationSettings: '"opsz" 144, "SOFT" 90',
@@ -144,7 +144,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
                 className="flex items-center gap-1.5 text-white"
                 style={{
                   fontFamily: 'JetBrains Mono, ui-monospace, monospace',
-                  fontSize: 'clamp(26px, 3vw, 40px)',
+                  fontSize: 'clamp(22px, 3vw, 40px)',
                   letterSpacing: '.04em',
                   lineHeight: 1,
                 }}
@@ -180,7 +180,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             event.stopPropagation();
             onFocus?.();
           }}
-          className="group relative w-full overflow-hidden flex items-center justify-between gap-3.5 mt-6 px-6 py-4 rounded-2xl text-white text-[15.5px] font-medium transition-[transform,box-shadow] duration-300 hover:-translate-y-px"
+          className="group relative w-full overflow-hidden flex items-center justify-between gap-2.5 sm:gap-3.5 mt-5 sm:mt-6 px-4 sm:px-6 py-3 sm:py-4 rounded-2xl text-white text-[13.5px] sm:text-[15.5px] font-medium transition-[transform,box-shadow] duration-300 hover:-translate-y-px"
           style={{
             background: '#E8540D',
             boxShadow: '0 14px 30px -14px rgba(232,84,13,.65)',
