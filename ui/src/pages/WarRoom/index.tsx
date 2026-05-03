@@ -1,3 +1,4 @@
+import { BalanceSection } from './BalanceSection';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
 import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { CalendarPreview } from './CalendarPreview';
@@ -259,11 +260,9 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
     >
       <div className="flex items-center gap-2.5 mb-3">
         <span className="inline-block w-1.5 h-1.5 rounded-full bg-mute opacity-60" />
-        <span className="eyebrow">
-          Threat brief · {time} · {briefingStatusLabel[status]}
-        </span>
+        <span className="eyebrow">Threat brief · {time}</span>
         <span
-          className="ml-auto text-primary"
+          className="ml-auto text-primary lowercase"
           style={{
             fontFamily: 'Caveat, cursive',
             fontSize: 19,
@@ -272,7 +271,7 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
             display: 'inline-block',
           }}
         >
-          read me first
+          {briefingStatusLabel[status].toLowerCase()}
         </span>
       </div>
 
@@ -395,6 +394,10 @@ export function WarRoom() {
               <p className="eyebrow mb-3">Up next</p>
               <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
             </div>
+          )}
+
+          {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
+            <BalanceSection breakdown={weeklyStats.context_breakdown} />
           )}
 
           <StaleItemsSection tasks={staleTasks} onTaskClick={setEditingTask} />
