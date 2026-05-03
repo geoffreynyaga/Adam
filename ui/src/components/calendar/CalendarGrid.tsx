@@ -72,28 +72,28 @@ export function CalendarGrid({ date, events, eventStyleGetter, onSelectEvent, sc
   }, [scrollToTime]);
 
   return (
-    <div className="overflow-hidden rounded-b-xl border-x border-b border-stone-100 bg-white" data-testid="calendar-grid">
-      <div className="grid border-b border-stone-100 bg-stone-50/70" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}>
-        <div className="border-r border-stone-100" />
+    <div className="card-frost overflow-hidden rounded-b-xl border-t-0" data-testid="calendar-grid" style={{ borderRadius: '0 0 18px 18px' }}>
+      <div className="grid border-b border-ink/10 bg-white/30" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))` }}>
+        <div className="border-r border-ink/10" />
         {days.map(day => (
           <div
             key={day.toISOString()}
-            className={["px-2 py-2 text-center border-r border-stone-100 last:border-r-0", isSameDay(day, new Date()) ? 'bg-amber-50/70' : ''].join(' ')}
+            className={["px-2 py-2 text-center border-r border-ink/10 last:border-r-0", isSameDay(day, new Date()) ? 'bg-peach/40' : ''].join(' ')}
           >
-            <div className="text-[0.62rem] uppercase tracking-[0.16em] text-stone-400">{format(day, 'EEE')}</div>
-            <div className="mt-0.5 text-sm font-semibold text-stone-800">{format(day, 'd MMM')}</div>
+            <div className="text-[0.62rem] uppercase tracking-[0.16em] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>{format(day, 'EEE')}</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">{format(day, 'd MMM')}</div>
           </div>
         ))}
       </div>
 
       <div ref={scrollRef} className="max-h-[calc(100vh-15rem)] min-h-[28rem] overflow-y-auto" data-testid="calendar-scroll-area">
         <div className="grid" style={{ gridTemplateColumns: `52px repeat(${days.length}, minmax(0, 1fr))`, height: timelineHeight }}>
-          <div className="relative border-r border-stone-100 bg-stone-50/40">
+          <div className="relative border-r border-ink/10 bg-white/20">
             {HOURS.map(hour => (
               <div
                 key={hour}
-                className="absolute right-1 pr-1 text-[0.65rem] font-normal tracking-[0.02em] text-stone-400"
-                style={{ top: hour * HOUR_HEIGHT - 7 }}
+                className="absolute right-1 pr-1 text-[0.65rem] font-normal tracking-[0.02em] text-mute"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', top: hour * HOUR_HEIGHT - 7 }}
               >
                 {format(new Date(2020, 0, 1, hour), 'HH:mm')}
               </div>
@@ -101,9 +101,9 @@ export function CalendarGrid({ date, events, eventStyleGetter, onSelectEvent, sc
           </div>
 
           {days.map(day => (
-            <div key={day.toISOString()} className="relative border-r border-stone-100 last:border-r-0">
+            <div key={day.toISOString()} className="relative border-r border-ink/10 last:border-r-0">
               {HOURS.map(hour => (
-                <div key={hour} className="absolute inset-x-0 border-t border-stone-100/80" style={{ top: hour * HOUR_HEIGHT }} />
+                <div key={hour} className="absolute inset-x-0 border-t border-ink/10/80" style={{ top: hour * HOUR_HEIGHT }} />
               ))}
 
               {events.map(event => {

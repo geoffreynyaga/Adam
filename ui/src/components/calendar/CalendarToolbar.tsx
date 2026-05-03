@@ -18,7 +18,7 @@ export function CalendarToolbar({ label, date, view, views, onNavigate, onView }
   const dayLabel = isDay ? format(date, 'EEE d MMM') : format(date, 'MMM yyyy');
 
   return (
-    <div className="flex items-center justify-between gap-2 px-1 py-2 border-b border-stone-100 bg-white">
+    <div className="flex items-center justify-between gap-2 px-1 py-2 border-b border-ink/10">
       {/* Navigation */}
       <div className="flex items-center gap-1 min-w-0">
         <button
