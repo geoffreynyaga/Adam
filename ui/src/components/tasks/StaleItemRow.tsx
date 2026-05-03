@@ -8,13 +8,11 @@ interface StaleItemRowProps {
 }
 
 export function StaleItemRow({ item, onClick, onDismiss, onReactivate }: StaleItemRowProps) {
-  // Escalate colour as days grow: amber → red past 7d
   const isCritical = item.daysSinceTouch >= 7;
-  const counterColor = isCritical ? '#DC2626' : '#D97706';
 
   return (
     <div
-      className="bg-white border border-stone-200 rounded-lg px-4 py-3 flex items-center gap-3 transition-colors cursor-pointer hover:bg-stone-50"
+      className="flex items-center gap-3 px-3 py-2.5 rounded-[10px] cursor-pointer transition-colors"
       onClick={onClick}
       role="button"
       tabIndex={0}
@@ -24,34 +22,41 @@ export function StaleItemRow({ item, onClick, onDismiss, onReactivate }: StaleIt
           onClick();
         }
       }}
+      onMouseEnter={e => (e.currentTarget.style.background = 'rgba(90,138,110,.08)')}
+      onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
     >
-      {/* ── Large day counter — the scream ───────────────────────────── */}
-      <div className="flex-shrink-0 text-center w-10">
-        <p
-          className="font-black leading-none tabular-nums"
-          style={{ fontFamily: 'Inter Tight, Inter, ui-sans-serif', fontSize: '1.5rem', color: counterColor }}
-        >
-          {item.daysSinceTouch}
-        </p>
-        <p className="text-[9px] font-semibold uppercase tracking-widest mt-0.5" style={{ color: counterColor }}>
-          days
-        </p>
-      </div>
+      {/* Dust glyph + title */}
+      <span
+        className="text-[#5A8A6E]/60 select-none"
+        style={{ fontSize: 14 }}
+        aria-hidden="true"
+      >
+        ∿
+      </span>
+      <span className="flex-1 min-w-0 text-[14px] text-[#3F5944] truncate">
+        {item.title}
+      </span>
 
-      {/* ── Title + context ──────────────────────────────────────────── */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-stone-900 leading-snug truncate">{item.title}</p>
-        <p className="text-xs text-stone-400 mt-0.5">{item.jobContext.replace('_', ' ')}</p>
-      </div>
+      {/* Days since meta */}
+      <span
+        className="text-[11px] tracking-[.04em] font-medium flex-shrink-0"
+        style={{
+          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+          color: isCritical ? '#B45309' : '#6F8973',
+        }}
+      >
+        untouched · {item.daysSinceTouch}d
+      </span>
 
-      {/* ── Actions ──────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-0.5 flex-shrink-0">
+      {/* Actions */}
+      <div className="flex items-center gap-1 flex-shrink-0">
         <button
           onClick={event => {
             event.stopPropagation();
             onReactivate?.();
           }}
-          className="text-xs text-stone-500 hover:text-stone-900 px-2 py-1.5 rounded hover:bg-stone-100 transition-colors font-medium"
+          className="text-xs text-[#3F5944] font-medium px-2.5 py-1.5 rounded-[8px] border bg-white/60 hover:bg-white transition-colors"
+          style={{ borderColor: 'rgba(90,138,110,.25)' }}
         >
           Reactivate
         </button>
@@ -60,7 +65,7 @@ export function StaleItemRow({ item, onClick, onDismiss, onReactivate }: StaleIt
             event.stopPropagation();
             onDismiss?.();
           }}
-          className="text-xs text-stone-300 hover:text-stone-500 px-2 py-1.5 rounded hover:bg-stone-100 transition-colors"
+          className="text-xs text-[#3F5944]/70 hover:text-[#3F5944] px-2.5 py-1.5 rounded-[8px] transition-colors"
         >
           Dismiss
         </button>

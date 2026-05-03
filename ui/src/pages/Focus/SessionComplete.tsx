@@ -1,38 +1,221 @@
+import type { DistractionType, MoodScore, Task } from '@/types';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { SessionReportCard } from '@/components/focus/SessionReportCard';
+
+import { Button } from '@/components/ui/Button';
 import { DUMMY_FOCUS_SESSION } from '@/data/dummy';
-import type { DistractionLog, Task } from '@/types';
+import { SessionReportCard } from '@/components/focus/SessionReportCard';
+import { parseSessionText } from '@/api/focus.api';
+import { useCreateMood } from '@/lib/mood';
+import { useState } from 'react';
 
 interface SessionState {
   task: Task;
-  distractions: DistractionLog[];
+  distractionCounts: Partial<Record<DistractionType, number>>;
   elapsedMinutes: number;
   status: 'completed' | 'ended_early';
+  sessionId: number | null;
+}
+
+function PostSessionMoodPrompt({
+  sessionId,
+  onSkip,
+}: {
+  sessionId: number | null;
+  onSkip: () => void;
+}) {
+  const [score, setScore] = useState<MoodScore | null>(null);
+  const [energy, setEnergy] = useState<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [note, setNote] = useState('');
+  const [sentenceMode, setSentenceMode] = useState(false);
+  const [sentence, setSentence] = useState('');
+  const [parsePending, setParsePending] = useState(false);
+  const [parseResult, setParseResult] = useState<string | null>(null);
+  const createMood = useCreateMood();
+
+  function handleSave() {
+    createMood.mutate(
+      {
+        score: score ?? undefined,
+        energy: energy ?? undefined,
+        note: note.trim() || undefined,
+        role: 'post',
+        source_kind: 'focus_session_ui',
+        focus_session: sessionId ?? undefined,
+        captured_at: new Date().toISOString(),
+      },
+      { onSuccess: onSkip },
+    );
+  }
+
+  async function handleParseSentence() {
+    if (!sessionId || !sentence.trim()) return;
+    setParsePending(true);
+    setParseResult(null);
+    try {
+      const res = await parseSessionText(sessionId, sentence, 0);
+      const count = res.actions.length;
+      setParseResult(count === 0 ? 'Nothing to parse' : `Saved ${count} event${count !== 1 ? 's' : ''}`);
+      setSentence('');
+    } catch {
+      setParseResult('Parse failed');
+    } finally {
+      setParsePending(false);
+    }
+  }
+
+  const canSave = score !== null || energy !== null;
+
+  return (
+    <div className="border border-ink/10 rounded-xl bg-white/40 p-5 max-w-sm mx-auto space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-ink">How did that session feel?</p>
+        <button onClick={onSkip} className="text-xs text-mute hover:text-ink-2">Skip</button>
+      </div>
+
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-mute mb-2">Mood</p>
+        <div className="flex gap-2">
+          {[0, 1, 2, 3, 4, 5].map(v => (
+            <button
+              key={v}
+              onClick={() => setScore(v as MoodScore)}
+              className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
+                score === v
+                  ? 'border-stone-400 bg-white text-ink font-semibold'
+                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <p className="text-[11px] font-medium uppercase tracking-wide text-mute mb-2">Energy</p>
+        <div className="flex gap-2">
+          {[0, 1, 2, 3, 4, 5].map(v => (
+            <button
+              key={v}
+              onClick={() => setEnergy(v)}
+              className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
+                energy === v
+                  ? 'border-stone-400 bg-ink/5 text-ink font-semibold'
+                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {!sentenceMode ? (
+        <button
+          onClick={() => setSentenceMode(true)}
+          className="text-xs text-mute hover:text-ink-2 transition-colors"
+        >
+          Or describe in a sentence
+        </button>
+      ) : (
+        <div className="space-y-1.5">
+          <textarea
+            value={sentence}
+            onChange={e => setSentence(e.target.value)}
+            placeholder="e.g. got distracted by Slack and felt anxious about the deploy"
+            rows={2}
+            className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
+            autoFocus
+          />
+          {parseResult && (
+            <p className="text-[11px] text-mute">{parseResult}</p>
+          )}
+          <Button
+            size="sm"
+            className="w-full"
+            onClick={handleParseSentence}
+            disabled={!sentence.trim() || parsePending}
+          >
+            {parsePending ? 'Parsing...' : 'Parse with Sonnet'}
+          </Button>
+        </div>
+      )}
+
+      {!expanded && !sentenceMode && (
+        <button
+          onClick={() => setExpanded(true)}
+          className="text-xs text-mute hover:text-ink-2 transition-colors"
+        >
+          + Add a note
+        </button>
+      )}
+
+      {expanded && (
+        <textarea
+          value={note}
+          onChange={e => setNote(e.target.value)}
+          placeholder="Optional. A sentence is enough."
+          rows={2}
+          className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
+        />
+      )}
+
+      <Button
+        size="sm"
+        className="w-full"
+        onClick={handleSave}
+        disabled={!canSave || createMood.isPending}
+      >
+        {createMood.isPending ? 'Saving...' : 'Save'}
+      </Button>
+    </div>
+  );
 }
 
 export function SessionComplete() {
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as SessionState | null;
+  const [moodSaved, setMoodSaved] = useState(false);
 
-  // Guard: if someone lands here directly with no state, go back to selection
   if (!state?.task) {
     navigate('/ui/focus/', { replace: true });
     return null;
   }
 
-  const { task, distractions, elapsedMinutes, status } = state;
+  const { task, distractionCounts, elapsedMinutes, status, sessionId } = state;
+
+  // Convert the count map back to DistractionLog[] for SessionReportCard display
+  const distractions = Object.entries(distractionCounts ?? {}).map(([type, count]) => ({
+    type: type as DistractionType,
+    count: count as number,
+  }));
+
+  function handleDone() {
+    navigate('/ui/focus/', { replace: true });
+  }
 
   return (
-    <SessionReportCard
-      session={{
-        ...DUMMY_FOCUS_SESSION,
-        distractions,
-        actualMinutes: elapsedMinutes,
-        status,
-      }}
-      taskTitle={task.title}
-      onDone={() => navigate('/ui/focus/', { replace: true })}
-    />
+    <div className="flex flex-col gap-5 py-8 max-w-sm mx-auto">
+      <SessionReportCard
+        session={{
+          ...DUMMY_FOCUS_SESSION,
+          distractions,
+          actualMinutes: elapsedMinutes,
+          status,
+        }}
+        taskTitle={task.title}
+        onDone={handleDone}
+      />
+
+      {!moodSaved && (
+        <PostSessionMoodPrompt
+          sessionId={sessionId}
+          onSkip={() => setMoodSaved(true)}
+        />
+      )}
+    </div>
   );
 }
+

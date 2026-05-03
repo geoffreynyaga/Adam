@@ -8,11 +8,27 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // ADAM design system
+        // ADAM dawn palette
         primary: {
-          DEFAULT: '#EA580C',
+          DEFAULT: '#E8540D',
           hover: '#C2400A'
         },
+        cream: '#F7F1E8',
+        mist: '#EFE6F0',
+        peach: '#FBE4D2',
+        sage: '#E5EDDF',
+        sky: '#E4ECF3',
+        ink: {
+          DEFAULT: '#2A2440',
+          2: '#3D3656'
+        },
+        mute: '#8A8499',
+        evening: '#1F1D38',
+        ctx: {
+          green: '#5A8A6E',
+          indigo: '#6E66C9'
+        },
+        // Stone retained during pivot, deprecated after step 11
         stone: {
           50:  '#FAFAF9',
           100: '#F5F5F4',
@@ -32,11 +48,11 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui'],
-        display: ['Syne', 'ui-sans-serif'],
+        sans: ['Geist', 'Inter', 'ui-sans-serif', 'system-ui'],
         serif: ['Fraunces', 'ui-serif'],
+        display: ['Fraunces', 'ui-serif'],
         handwritten: ['Caveat', 'cursive'],
-        jakarta: ['"Plus Jakarta Sans"', 'ui-sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
         lg: '0.5rem',

@@ -83,24 +83,24 @@ function EnvelopePicker({ envelopes, value, onChange }: EnvelopePickerProps) {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search envelopes..."
-        className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+        className="w-full rounded-lg border border-ink/15 px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       />
       {value && !open && (
         <button
           type="button"
           onClick={() => { onChange(''); setQuery(''); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs px-1"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-mute hover:text-ink-2 text-xs px-1"
         >
           x
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-stone-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
           <button
             type="button"
             onMouseDown={() => pick('')}
-            className="w-full text-left px-3 py-2 text-sm text-stone-400 hover:bg-stone-50"
+            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-white/40"
           >
             No envelope
           </button>
@@ -109,13 +109,13 @@ function EnvelopePicker({ envelopes, value, onChange }: EnvelopePickerProps) {
               key={e.id}
               type="button"
               onMouseDown={() => pick(String(e.id))}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-stone-50 ${String(e.id) === value ? 'text-orange-600 font-medium' : 'text-stone-800'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${String(e.id) === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {e.name}
             </button>
           ))}
           {filtered.length === 0 && (
-            <p className="px-3 py-2 text-xs text-stone-400">No match</p>
+            <p className="px-3 py-2 text-xs text-mute">No match</p>
           )}
         </div>
       )}
@@ -170,24 +170,24 @@ function ContactPicker({ contacts, value, onChange, filterContextId }: ContactPi
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search contacts..."
-        className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+        className="w-full rounded-lg border border-ink/15 px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       />
       {value !== null && !open && (
         <button
           type="button"
           onClick={() => { onChange(null); setQuery(''); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 text-xs px-1"
+          className="absolute right-2 top-1/2 -translate-y-1/2 text-mute hover:text-ink-2 text-xs px-1"
         >
           x
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-stone-200 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
           <button
             type="button"
             onMouseDown={() => pick(null)}
-            className="w-full text-left px-3 py-2 text-sm text-stone-400 hover:bg-stone-50"
+            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-white/40"
           >
             No contact
           </button>
@@ -196,14 +196,14 @@ function ContactPicker({ contacts, value, onChange, filterContextId }: ContactPi
               key={c.id}
               type="button"
               onMouseDown={() => pick(c.id)}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-stone-50 ${c.id === value ? 'text-orange-600 font-medium' : 'text-stone-800'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {c.full_name}
-              {c.handle && <span className="ml-1 text-xs text-stone-400">@{c.handle}</span>}
+              {c.handle && <span className="ml-1 text-xs text-mute">@{c.handle}</span>}
             </button>
           ))}
           {filtered.length === 0 && (
-            <p className="px-3 py-2 text-xs text-stone-400">No match</p>
+            <p className="px-3 py-2 text-xs text-mute">No match</p>
           )}
         </div>
       )}
@@ -483,32 +483,32 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
               <div>
                 <FieldLabel>Context flags</FieldLabel>
                 <label
-                  className="flex items-center gap-2.5 text-sm text-stone-600 cursor-pointer"
+                  className="flex items-center gap-2.5 text-sm text-ink-2 cursor-pointer"
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 >
                   <input
                     type="checkbox"
                     checked={form.alcohol_involved}
                     onChange={e => set('alcohol_involved', e.target.checked)}
-                    className="w-4 h-4 rounded border-stone-300 text-[#EA580C] focus:ring-orange-200"
+                    className="w-4 h-4 rounded border-ink/20 text-[#EA580C] focus:ring-orange-200"
                   />
                   Alcohol involved
                 </label>
 
                 {isCredit && !isIn && (
                   <label
-                    className="flex items-start gap-2.5 mt-2 text-sm text-stone-600 cursor-pointer"
+                    className="flex items-start gap-2.5 mt-2 text-sm text-ink-2 cursor-pointer"
                     style={{ fontFamily: 'Inter, ui-sans-serif' }}
                   >
                     <input
                       type="checkbox"
                       checked={form.is_cash_advance}
                       onChange={e => set('is_cash_advance', e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-stone-300 text-[#EA580C] focus:ring-orange-200"
+                      className="mt-0.5 w-4 h-4 rounded border-ink/20 text-[#EA580C] focus:ring-orange-200"
                     />
                     <span>
                       Cash advance
-                      <span className="block text-xs text-stone-400 mt-0.5">
+                      <span className="block text-xs text-mute mt-0.5">
                         M-Pesa send from card or ATM. Triggers 16% fee event.
                       </span>
                     </span>
@@ -531,7 +531,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
                   type="datetime-local"
                   value={form.occurred_at}
                   onChange={e => set('occurred_at', e.target.value)}
-                  className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+                  className="w-full rounded-lg border border-ink/15 px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 />
               </div>

@@ -1,4 +1,4 @@
-export const s3BaseUrl = process.env.REACT_APP_S3_ENDPOINT_URL || "";
+const s3BaseUrl = process.env.REACT_APP_S3_ENDPOINT_URL || "";
 
 export function resolveStaticAssetUrl(assetPath: string) {
 	if (!s3BaseUrl || assetPath.startsWith('http://') || assetPath.startsWith('https://')) {

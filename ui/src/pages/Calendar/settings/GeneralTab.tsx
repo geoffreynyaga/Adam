@@ -41,7 +41,7 @@ export function GeneralTab() {
         <div className="mb-1.5">
           <p
             className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
             Default job context for meeting notes
           </p>
@@ -71,7 +71,7 @@ export function GeneralTab() {
           <button
             onClick={() => save.mutate(defaultContextId)}
             disabled={save.isPending}
-            className="flex-shrink-0 rounded-lg bg-stone-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-stone-700 disabled:opacity-40"
+            className="flex-shrink-0 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-ink-2 disabled:opacity-40"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {save.isPending ? 'Saving...' : saved ? 'Saved' : 'Save'}

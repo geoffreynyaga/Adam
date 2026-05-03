@@ -196,6 +196,56 @@ def record_task_performance(self, task_pk: int):
     )
 
 
+def _build_weekly_mood_focus(user, week_start: date, week_end: date) -> dict:
+    """Aggregate mood and focus data for a week, keyed by date."""
+    from mood.models import Mood
+    from focus.models import FocusSession
+    from django.db.models import Avg
+    from collections import defaultdict, Counter
+
+    daily = {}
+    for i in range((week_end - week_start).days + 1):
+        d = week_start + timedelta(days=i)
+        moods = Mood.objects.filter(user=user, captured_at__date=d)
+        avg_score = moods.filter(score__isnull=False).aggregate(v=Avg('score'))['v']
+        avg_energy = moods.filter(energy__isnull=False).aggregate(v=Avg('energy'))['v']
+
+        label_counts: Counter = Counter()
+        for m in moods.values_list('labels', flat=True):
+            label_counts.update(m or [])
+
+        sessions = FocusSession.objects.filter(
+            user=user,
+            started_at__date=d,
+        ).prefetch_related('distractions')
+
+        total_focus_minutes = sum(s.elapsed_seconds for s in sessions) // 60
+        distraction_counts: Counter = Counter()
+        estimation_ratios = []
+        for s in sessions:
+            for dist in s.distractions.all():
+                distraction_counts[dist.type] += 1
+            if (
+                s.kind == FocusSession.Kind.TASK
+                and s.status in (FocusSession.Status.COMPLETED, FocusSession.Status.ENDED_EARLY)
+                and s.task_id
+                and getattr(s.task, 'estimated_minutes', None)
+                and s.task.estimated_minutes > 0
+            ):
+                estimation_ratios.append(round((s.elapsed_seconds / 60) / s.task.estimated_minutes, 2))
+
+        daily[d.isoformat()] = {
+            'avg_score': round(avg_score, 1) if avg_score is not None else None,
+            'avg_energy': round(avg_energy, 1) if avg_energy is not None else None,
+            'top_labels': label_counts.most_common(3),
+            'total_focus_minutes': total_focus_minutes,
+            'distraction_counts': dict(distraction_counts),
+            'avg_estimation_ratio': round(sum(estimation_ratios) / len(estimation_ratios), 2) if estimation_ratios else None,
+        }
+
+    return daily
+
+
 @shared_task(bind=True, max_retries=2, default_retry_delay=300, name='intelligence.tasks.generate_weekly_performance_analysis')
 def generate_weekly_performance_analysis(self):
     """
@@ -285,6 +335,22 @@ def generate_weekly_performance_analysis(self):
 
             msg_parts += ['', 'Performance dimensions being tracked:', dim_summary]
 
+            mood_focus = _build_weekly_mood_focus(user, week_ago, today)
+            has_mood_data = any(
+                v.get('avg_score') is not None or v.get('total_focus_minutes', 0) > 0
+                for v in mood_focus.values()
+            )
+            if has_mood_data:
+                msg_parts += ['', 'Mood and energy data (daily averages):']
+                for day_iso, data in mood_focus.items():
+                    if data['avg_score'] is not None or data['total_focus_minutes'] > 0:
+                        msg_parts.append(
+                            f"  {day_iso}: score={data['avg_score']} energy={data['avg_energy']}"
+                            f" focus={data['total_focus_minutes']}min"
+                            f" distractions={data['distraction_counts']}"
+                            f" estimation_ratio={data['avg_estimation_ratio']}"
+                        )
+
             skill_text = load_skill('weekly_performance_analysis')
             system_prompt = skill_text or (
                 'You are a performance coach reviewing a weekly activity log. '
@@ -307,10 +373,23 @@ def generate_weekly_performance_analysis(self):
                 logger.error('weekly_perf: Claude failed for user=%d ctx=%s: %s', user.pk, ctx.slug, exc)
                 raise self.retry(exc=exc)
 
+            mood_week_summary = ''
+            analysis_lines = analysis_text.splitlines()
+            clean_lines = []
+            for line in analysis_lines:
+                if line.upper().startswith('MOOD_WEEK_SUMMARY:'):
+                    mood_week_summary = line.split(':', 1)[1].strip()
+                else:
+                    clean_lines.append(line)
+            clean_analysis = '\n'.join(clean_lines).strip()
+
             section = (
                 f'\n\n## Week of {week_ago.isoformat()} to {today.isoformat()}\n\n'
-                f'{analysis_text}\n'
+                f'{clean_analysis}\n'
             )
+            if mood_week_summary:
+                section += f'\n### Mood and Focus\n\n{mood_week_summary}\n'
+
             existing = read_note(progress_path) or ''
             write_note(progress_path, existing + section, overwrite=True)
             logger.info('weekly_perf: appended analysis for user=%d ctx=%s', user.pk, ctx.slug)

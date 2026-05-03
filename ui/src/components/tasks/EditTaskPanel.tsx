@@ -2,12 +2,11 @@ import type { Task, TaskStatus } from '@/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import ReactMarkdown from 'react-markdown';
-import { WikiLinkAnchor, applyWikilinks } from '@/components/WikiLink';
+import { applyWikilinks } from '@/components/WikiLink';
+import { Markdown } from '@/components/ui/Markdown';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
-import remarkGfm from 'remark-gfm';
 import { updateTask } from '@/api/tasks.api';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -16,7 +15,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-      style={{ fontFamily: 'Syne, ui-sans-serif' }}
+      style={{ fontFamily: 'Geist, ui-sans-serif' }}
     >
       {children}
     </p>
@@ -322,14 +321,12 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
           <div>
             <FieldLabel>AI Description</FieldLabel>
             <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3">
-              <div className="prose prose-stone prose-sm max-w-none prose-p:my-2 prose-headings:mb-2 prose-headings:mt-4 first:prose-headings:mt-0 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-code:text-[0.9em]">
-                <ReactMarkdown
-                  remarkPlugins={[remarkGfm]}
-                  components={{ a: WikiLinkAnchor }}
-                >
-                  {applyWikilinks(task.aiDescription)}
-                </ReactMarkdown>
-              </div>
+              <Markdown
+                enableWikiLinks
+                className="prose prose-stone prose-sm max-w-none prose-p:my-2 prose-headings:mb-2 prose-headings:mt-4 first:prose-headings:mt-0 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-code:text-[0.9em] [&_a[href^='#wiki:']]:font-medium [&_a[href^='#wiki:']]:text-orange-600 [&_a[href^='#wiki:']]:transition-colors hover:[&_a[href^='#wiki:']]:text-orange-800 hover:[&_a[href^='#wiki:']]:underline"
+              >
+                {applyWikilinks(task.aiDescription)}
+              </Markdown>
             </div>
           </div>
         )}

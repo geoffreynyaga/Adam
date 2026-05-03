@@ -16,8 +16,22 @@ from .models import (
 
 @receiver(post_save, sender=Transaction)
 def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
+    # Mood rows come from the capture handler, not a post-save signal. See opus-mood.md locked decision 3.
     if not created:
         return
+
+    from datetime import date as _date
+    from django.core.cache import cache
+    from .tasks import redispatch_daily_for_date
+
+    transaction_date = instance.occurred_at.date()
+    if transaction_date != _date.today():
+        lock_key = f'finance:daily_rerun:{instance.cycle.user_id}:{transaction_date.isoformat()}'
+        if cache.add(lock_key, '1', timeout=660):
+            redispatch_daily_for_date.apply_async(
+                args=[instance.cycle.user_id, transaction_date.isoformat()],
+                countdown=600,
+            )
 
     if instance.status != TransactionStatus.PAID:
         return

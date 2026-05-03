@@ -4,43 +4,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IncomeSourceOption } from '@/api/finance.api';
 import { financeApi } from '@/api/finance.api';
 import { useState } from 'react';
-
-function slugify(text: string): string {
-  return text
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-}
+import { useSlugDraft } from './_shared';
 
 function NewIncomeSourceForm({ onDone }: { onDone: () => void }) {
   const qc = useQueryClient();
-  const [label, setLabel] = useState('');
-  const [slug, setSlug] = useState('');
-  const [slugDirty, setSlugDirty] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { label, slug, error, setError, onLabelChange, onSlugChange, reset } = useSlugDraft();
 
   const mutation = useMutation({
     mutationFn: (payload: Partial<IncomeSourceOption>) => financeApi.createIncomeSource(payload),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['finance', 'income-sources'] });
-      setLabel('');
-      setSlug('');
-      setSlugDirty(false);
+      reset();
       onDone();
     },
     onError: (err: Error) => setError(err.message),
   });
-
-  const onLabelChange = (v: string) => {
-    setLabel(v);
-    if (!slugDirty) setSlug(slugify(v));
-  };
-
-  const onSlugChange = (v: string) => {
-    setSlug(slugify(v));
-    setSlugDirty(true);
-  };
 
   const submit = () => {
     setError(null);
@@ -56,10 +34,10 @@ function NewIncomeSourceForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-4">
+    <div className="rounded-lg border border-ink/15 bg-white p-4">
       <p
-        className="mb-3 text-xs font-bold uppercase tracking-widest text-stone-900"
-        style={{ fontFamily: 'Syne, ui-sans-serif' }}
+        className="mb-3 text-xs font-bold uppercase tracking-widest text-ink"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
       >
         Add income source
       </p>
@@ -117,7 +95,7 @@ function IncomeSourceRow({ src }: { src: IncomeSourceOption }) {
 
   if (editing) {
     return (
-      <div className="rounded-lg border border-stone-200 bg-white p-3">
+      <div className="rounded-lg border border-ink/15 bg-white p-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <FieldLabel>Label</FieldLabel>
@@ -138,19 +116,19 @@ function IncomeSourceRow({ src }: { src: IncomeSourceOption }) {
   }
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-3">
+    <div className="rounded-lg border border-ink/15 bg-white p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-medium text-stone-900">{src.label}</span>
+            <span className="truncate text-sm font-medium text-ink">{src.label}</span>
             {!src.is_active && (
-              <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-400">
+              <span className="rounded bg-ink/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-mute">
                 inactive
               </span>
             )}
           </div>
           <p
-            className="mt-0.5 text-[11px] text-stone-400"
+            className="mt-0.5 text-[11px] text-mute"
             style={{ fontFamily: 'ui-monospace, monospace' }}
           >
             {src.slug}
@@ -195,7 +173,7 @@ export function IncomeSourcesTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           Adam uses these labels when direction=in. Slugs are stable, labels are display-only.
         </p>
         <div className="flex gap-2">
@@ -209,9 +187,9 @@ export function IncomeSourcesTab() {
       {showForm && <NewIncomeSourceForm onDone={() => setShowForm(false)} />}
 
       {isLoading ? (
-        <p className="text-sm text-stone-400">Loading...</p>
+        <p className="text-sm text-mute">Loading...</p>
       ) : visible.length === 0 ? (
-        <p className="text-sm text-stone-400">No income sources yet.</p>
+        <p className="text-sm text-mute">No income sources yet.</p>
       ) : (
         <div className="space-y-2">
           {visible.map(src => (

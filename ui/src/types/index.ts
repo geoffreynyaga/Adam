@@ -5,28 +5,29 @@ export type TaskStatus = 'active' | 'completed' | 'snoozed' | 'stale';
 export type VillainLevel = 'normal' | 'boss';
 export type MoodScore = 0 | 1 | 2 | 3 | 4 | 5;
 export type MoodCaptureMode = 'now' | 'range';
-export type MoodFactor =
-  | 'burnout'
-  | 'imbalance'
-  | 'crash_out'
-  | 'lack_of_sleep'
-  | 'anxious'
-  | 'restless'
-  | 'overstimulated'
-  | 'lonely'
-  | 'clear'
-  | 'grounded';
-export type DistractionType = 'youtube' | 'phone_call' | 'social_media' | 'procrastination' | 'other';
-export type FocusStep = 'select' | 'active' | 'complete';
-export type ChatRole = 'user' | 'ai';
-export type NoteTab = string;
+export type MoodLabel =
+  | 'angry' | 'sad' | 'anxious' | 'guilty' | 'ashamed'
+  | 'rejected' | 'criticized' | 'dismissed'
+  | 'celebratory' | 'happy' | 'appreciated'
+  | 'burnout' | 'restless' | 'lonely' | 'overstimulated'
+  | 'hyperfocused' | 'procrastinating'
+  | 'tired' | 'hungry'
+  | 'clear' | 'grounded';
+// Kept for backwards compat with any remaining references; prefer MoodLabel
+type MoodFactor = MoodLabel;
+export type DistractionType =
+  | 'mattermost' | 'phone' | 'email' | 'social_media' | 'person'
+  | 'hunger' | 'fatigue' | 'anxiety' | 'hyperfocus_drift' | 'environment' | 'other';
+type FocusStep = 'select' | 'active' | 'complete';
+type ChatRole = 'user' | 'ai';
+type NoteTab = string;
 export type AchievementStatus = 'earned' | 'locked';
-export type IntegrationStatus = 'connected' | 'disconnected';
+type IntegrationStatus = 'connected' | 'disconnected';
 export type RelationshipStrength = 'green' | 'amber' | 'red';
 export type ContactChannel = 'email' | 'whatsapp' | 'meet' | 'mattermost' | 'call' | 'sms';
 export type UrgencyLevel = 'critical' | 'overdue' | 'due-today' | 'urgent' | 'soon' | 'normal';
 export type TaskSource = 'github' | 'gmail' | 'meet' | 'mattermost' | 'calendar' | 'manual' | 'ai_meeting_extract';
-export type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
+type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
 
 export interface CaptureMetadata {
   contextHint?: JobContext;
@@ -34,7 +35,7 @@ export interface CaptureMetadata {
   mentions: string[];  // contact ids
 }
 
-export interface PendingCapture {
+interface PendingCapture {
   id: string;
   raw: string;
   meta: CaptureMetadata;
@@ -137,15 +138,21 @@ export interface FocusSession {
 // ─── Mood ─────────────────────────────────────────────────────────────────────
 
 export interface MoodEntry {
-  id: string;
-  score: MoodScore;
+  id: number;
+  score: MoodScore | null;
+  energy: number | null;
+  labels: MoodLabel[];
   note?: string;
-  factors: MoodFactor[];
-  loggedAt: string;
+  capturedAt: string;
   mode: MoodCaptureMode;
-  periodLabel: string;
-  startHour?: string;
-  endHour?: string;
+  rangeStart?: string;
+  rangeEnd?: string;
+  role: string;
+  sourceKind: string;
+  focusSession?: number | null;
+  transaction?: number | null;
+  meeting?: number | null;
+  task?: number | null;
 }
 
 // ─── Gamification ─────────────────────────────────────────────────────────────
@@ -182,7 +189,7 @@ export interface WeeklyMetrics {
 
 // ─── Calendar ─────────────────────────────────────────────────────────────────
 
-export interface CalendarEvent {
+interface CalendarEvent {
   id: string;
   title: string;
   startTime: string;
@@ -192,13 +199,13 @@ export interface CalendarEvent {
 
 // ─── Chat ─────────────────────────────────────────────────────────────────────
 
-export interface ActionCardData {
+interface ActionCardData {
   type: 'task_created' | 'draft_message';
   task?: Task;
   draftText?: string;
 }
 
-export interface ChatMessageType {
+interface ChatMessageType {
   id: string;
   role: ChatRole;
   content: string;
@@ -208,7 +215,7 @@ export interface ChatMessageType {
 
 // ─── Notes ────────────────────────────────────────────────────────────────────
 
-export interface Note {
+interface Note {
   id: string;
   title: string;
   preview: string;
@@ -229,7 +236,7 @@ export interface JobContextSetting {
   colorHex: string;
 }
 
-export interface Integration {
+interface Integration {
   name: string;
   status: IntegrationStatus;
   lastSyncAt?: string;

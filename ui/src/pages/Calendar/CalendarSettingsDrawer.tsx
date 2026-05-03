@@ -30,7 +30,7 @@ export function CalendarSettingsDrawer({ open, onClose }: Props) {
       desktopWidthClassName="sm:max-w-[480px]"
       bodyClassName="p-0"
     >
-      <div className="border-b border-stone-100 px-4 pt-3 sm:px-6">
+      <div className="border-b border-ink/10 px-4 pt-3 sm:px-6">
         <div className="flex gap-1">
           {TABS.map(t => (
             <button
@@ -39,10 +39,9 @@ export function CalendarSettingsDrawer({ open, onClose }: Props) {
               className={
                 'px-3 py-2 text-xs font-semibold border-b-2 transition-colors ' +
                 (t.id === tab
-                  ? 'border-stone-900 text-stone-900'
-                  : 'border-transparent text-stone-400 hover:text-stone-700')
+                  ? 'border-ink text-ink'
+                  : 'border-transparent text-ink-2/70 hover:text-ink')
               }
-              style={{ fontFamily: 'Inter, ui-sans-serif' }}
             >
               {t.label}
             </button>

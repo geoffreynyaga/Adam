@@ -31,6 +31,10 @@ class DailyBriefing(models.Model):
     summary = models.TextField(
         help_text='Short paragraph shown in the War Room header.',
     )
+    mood_summary = models.TextField(
+        blank=True,
+        help_text='1-2 sentence mood/energy observation extracted from the MOOD_SUMMARY line. Shown on the metrics card.',
+    )
     full_response = models.TextField(
         help_text='Full Claude response for archiving.',
     )

@@ -25,9 +25,11 @@ export interface Meeting {
     full_name: string;
     handle: string | null;
     email: string;
+    aliases: string;
     matched_email: string;
     is_fuzzy: boolean;
   }[];
+  focus_session: { id: number; status: string } | null;
   source_event_id?: number | null;
   created_at?: string;
   updated_at?: string;
@@ -61,13 +63,17 @@ export interface CalendarRangeParams {
 
 export type MeetingListParams = CalendarRangeParams;
 
-export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
+function buildRangeQuery(params: CalendarRangeParams): string {
   const query = new URLSearchParams();
   if (params.start) query.set('start', params.start);
   if (params.end) query.set('end', params.end);
   if (params.include_cancelled) query.set('include_cancelled', 'true');
   const qs = query.toString();
-  return get(`/api/calendar/meetings/${qs ? '?' + qs : ''}`);
+  return qs ? `?${qs}` : '';
+}
+
+export async function getMeetings(params: MeetingListParams = {}): Promise<Meeting[]> {
+  return get(`/api/calendar/meetings/${buildRangeQuery(params)}`);
 }
 
 export async function getMeetingDetail(id: number): Promise<Meeting> {
@@ -75,12 +81,7 @@ export async function getMeetingDetail(id: number): Promise<Meeting> {
 }
 
 export async function getStagedEvents(params: CalendarRangeParams = {}): Promise<StagedCalendarEvent[]> {
-  const query = new URLSearchParams();
-  if (params.start) query.set('start', params.start);
-  if (params.end) query.set('end', params.end);
-  if (params.include_cancelled) query.set('include_cancelled', 'true');
-  const qs = query.toString();
-  return get(`/api/calendar/staged-events/${qs ? '?' + qs : ''}`);
+  return get(`/api/calendar/staged-events/${buildRangeQuery(params)}`);
 }
 
 export interface SaveNotesPayload {
@@ -157,6 +158,30 @@ export async function dismissMeetingSuggestion(id: number): Promise<MeetingSugge
   return post(`/api/calendar/meetings/suggestions/${id}/dismiss/`, {});
 }
 
+// ─── Meeting accept / unattended ──────────────────────────────────────────────
+
+export interface AcceptMeetingResponse extends Meeting {
+  focus_session_id: number;
+  meeting_ended: boolean;
+}
+
+export async function acceptMeeting(id: number): Promise<AcceptMeetingResponse> {
+  return post(`/api/calendar/meetings/${id}/accept/`, {});
+}
+
+export async function acceptStagedEvent(id: number): Promise<AcceptMeetingResponse> {
+  return post(`/api/calendar/staged-events/${id}/accept/`, {});
+}
+
+export interface UnattendedMeetingResponse extends Meeting {
+  focus_session_id: number;
+  focus_session_status: string;
+}
+
+export async function markMeetingUnattended(id: number): Promise<UnattendedMeetingResponse> {
+  return patch(`/api/calendar/meetings/${id}/unattended/`, {});
+}
+
 // ─── People / contacts ────────────────────────────────────────────────────────
 
 export interface ContactSavePayload {
@@ -179,4 +204,10 @@ export async function saveContact(payload: ContactSavePayload): Promise<SavedCon
 
 export async function updateContactEmail(contactId: string, email: string): Promise<SavedContact> {
   return patch(`/api/people/contacts/${contactId}/`, { email });
+}
+
+export async function addContactAlias(contactId: string, currentAliases: string, newName: string): Promise<SavedContact> {
+  const trimmed = currentAliases.trim();
+  const aliases = trimmed ? `${trimmed}, ${newName}` : newName;
+  return patch(`/api/people/contacts/${contactId}/`, { aliases });
 }

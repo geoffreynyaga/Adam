@@ -1,346 +1,241 @@
-import '@xyflow/react/dist/style.css';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-
 import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  BaseEdge,
-  getBezierPath,
-  Node,
-  Edge,
-  EdgeProps,
-  NodeProps,
-  Handle,
-  Position,
-  useInternalNode,
-  useNodesState,
-  useEdgesState,
-  BackgroundVariant,
-  InternalNode,
-} from '@xyflow/react';
+  forceCenter,
+  forceCollide,
+  forceLink,
+  forceManyBody,
+  forceSimulation,
+  forceX,
+  forceY,
+  type Simulation,
+  type SimulationLinkDatum,
+  type SimulationNodeDatum,
+} from 'd3-force';
 
 import { Contact, JobContextSetting, RelationshipStrength } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
 
-// ─── Strength colours ─────────────────────────────────────────────────────────
+const WIDTH = 900;
+const HEIGHT = 620;
+const CENTER = { x: WIDTH / 2, y: HEIGHT / 2 };
+const MIN_ZOOM = 0.45;
+const MAX_ZOOM = 2.4;
+const DEFAULT_ZOOM = 0.88;
+const CONTEXT_RING_X = 250;
+const CONTEXT_RING_Y = 220;
+const CLUSTER_BASE_RADIUS = 96;
+const CLUSTER_RING_STEP = 46;
 
 const strengthColor: Record<RelationshipStrength, string> = {
   green: '#16A34A',
   amber: '#D97706',
-  red:   '#DC2626',
+  red: '#DC2626',
 };
-
-// ─── Floating edge geometry ───────────────────────────────────────────────────
-// Calculates where a line from node-center to node-center should exit/enter
-// each node's bounding box, so lines always emerge from the nearest edge face.
-
-interface Point { x: number; y: number }
-
-function nodeCenter(node: InternalNode): Point {
-  const { x, y } = node.internals.positionAbsolute;
-  const w = node.measured?.width  ?? 104;
-  const h = node.measured?.height ?? 90;
-  return { x: x + w / 2, y: y + h / 2 };
-}
-
-/** Returns the point on node's border that the line from `from` → `to` exits. */
-function borderPoint(node: InternalNode, toward: Point, isCircle = false): Point {
-  const c = nodeCenter(node);
-  const dx = toward.x - c.x;
-  const dy = toward.y - c.y;
-  if (dx === 0 && dy === 0) return c;
-
-  if (isCircle) {
-    // For the circular "You" node (r ≈ 26px)
-    const r = 26;
-    const len = Math.sqrt(dx * dx + dy * dy);
-    return { x: c.x + (dx / len) * r, y: c.y + (dy / len) * r };
-  }
-
-  // Rectangular node — find the face the line exits through
-  const w = (node.measured?.width  ?? 104) / 2;
-  const h = (node.measured?.height ?? 90)  / 2;
-  const sx = Math.abs(dx) > 0 ? w / Math.abs(dx) : Infinity;
-  const sy = Math.abs(dy) > 0 ? h / Math.abs(dy) : Infinity;
-  const s  = Math.min(sx, sy);
-  return { x: c.x + dx * s, y: c.y + dy * s };
-}
-
-// ─── Custom edge: Floating bezier ────────────────────────────────────────────
-// Uses the dominant exit direction (left/right/top/bottom) from each node
-// center so React Flow's getBezierPath produces proper S/C curves — not the
-// collinear control points that make outward-normal math look straight.
-
-type FloatingEdgeData = {
-  color: string;
-  width: number;
-  dashArray?: string;
-};
-
-/** Which face of a node should the edge exit/enter based on relative position */
-function dominantPosition(from: Point, to: Point): Position {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? Position.Right : Position.Left;
-  return dy >= 0 ? Position.Bottom : Position.Top;
-}
-
-function FloatingEdge({ id, source, target, data }: EdgeProps) {
-  const src = useInternalNode(source);
-  const tgt = useInternalNode(target);
-  if (!src || !tgt) return null;
-
-  const sc = nodeCenter(src);
-  const tc = nodeCenter(tgt);
-
-  // Border intersection points
-  const s = borderPoint(src, tc, source === 'you');
-  const t = borderPoint(tgt, sc, false);
-
-  // Tangent directions at each end
-  const sourcePosition = dominantPosition(sc, tc);
-  const targetPosition = dominantPosition(tc, sc);
-
-  const [path] = getBezierPath({
-    sourceX:        s.x,
-    sourceY:        s.y,
-    sourcePosition,
-    targetX:        t.x,
-    targetY:        t.y,
-    targetPosition,
-    curvature:      0.35,
-  });
-
-  const { color, width, dashArray } = data as FloatingEdgeData;
-
-  return (
-    <BaseEdge
-      id={id}
-      path={path}
-      style={{
-        stroke:          color,
-        strokeWidth:     width,
-        strokeOpacity:   0.65,
-        strokeDasharray: dashArray,
-      }}
-    />
-  );
-}
-
-// ─── Score ring ───────────────────────────────────────────────────────────────
-
-function ScoreBar({ score, strength }: { score: number; strength: RelationshipStrength }) {
-  return (
-    <div className="w-full h-1.5 rounded-full bg-stone-100 overflow-hidden">
-      <div
-        className="h-full rounded-full"
-        style={{ width: `${score}%`, backgroundColor: strengthColor[strength] }}
-      />
-    </div>
-  );
-}
-
-// ─── Custom node: Contact ─────────────────────────────────────────────────────
-
-type ContactNodeData = {
-  contact: Contact;
-  isSelected: boolean;
-  onSelect: (c: Contact) => void;
-};
-
-// Single centred target handle — floating edge ignores handle position anyway
-const centreStyle: React.CSSProperties = {
-  top: '50%', left: '50%',
-  transform: 'translate(-50%, -50%)',
-  opacity: 0, pointerEvents: 'none',
-};
-
-function ContactNode({ data }: NodeProps) {
-  const { contact, isSelected, onSelect } = data as ContactNodeData;
-  return (
-    <>
-      <Handle type="target" position={Position.Top} style={centreStyle} />
-      <div
-        onClick={() => onSelect(contact)}
-        className={`bg-white rounded-xl border px-3 py-2.5 cursor-pointer transition-shadow select-none
-          ${isSelected ? 'border-stone-500 shadow-md' : 'border-stone-200 hover:shadow-sm'}`}
-        style={{ width: 104 }}
-      >
-        <p className="text-[11px] font-semibold text-stone-900 text-center leading-tight truncate mb-2"
-           style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-          {contact.name.split(' ')[0]}
-        </p>
-        <ScoreBar score={contact.relationshipScore} strength={contact.relationshipStrength} />
-        {contact.hasOverdueFollowUp && (
-          <span className="absolute top-2 right-2 w-1.5 h-1.5 bg-[#D97706] rounded-full" />
-        )}
-      </div>
-    </>
-  );
-}
-
-// ─── Custom node: Group ───────────────────────────────────────────────────────
-
-function hexToRgba(hex: string, alpha: number): string {
-  const h = hex.replace('#', '');
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r},${g},${b},${alpha})`;
-}
-
-function GroupNode({ data }: NodeProps) {
-  const { label, colour } = data as { label: string; colour: string };
-  const display = label.replace(/_/g, ' ');
-  return (
-    <div
-      className="relative w-full h-full rounded-2xl"
-      style={{
-        border:     `1.5px dashed ${colour}`,
-        background: hexToRgba(colour, 0.07),
-      }}
-    >
-      <p
-        className="absolute top-3 left-4 text-[9px] font-black uppercase tracking-widest"
-        style={{ fontFamily: 'Syne, ui-sans-serif', color: colour }}
-      >
-        {display}
-      </p>
-    </div>
-  );
-}
-
-// ─── Custom node: You ─────────────────────────────────────────────────────────
-
-function YouNode(_: NodeProps) {
-  return (
-    <>
-      <Handle type="source" position={Position.Top} style={centreStyle} />
-      <div className="rounded-full bg-[#EA580C] flex items-center justify-center shadow-md"
-           style={{ width: 52, height: 52 }}>
-        <span className="text-xs font-black text-white" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-          You
-        </span>
-      </div>
-    </>
-  );
-}
-
-// ─── Node / edge builders ─────────────────────────────────────────────────────
-
-const COLS      = 2;
-const NODE_W    = 122;   // node width (104) + horizontal gap
-const NODE_H    = 100;   // node height (~90) + vertical gap
-const GP_TOP    = 48;    // room for group label
-const GP_SIDE   = 16;
-const GP_BOTTOM = 14;
-
-function groupSize(count: number) {
-  const cols = Math.min(count, COLS) || 1;
-  const rows = Math.ceil(count / COLS) || 1;
-  return {
-    width:  GP_SIDE * 2 + cols * NODE_W,
-    height: GP_TOP + rows * NODE_H + GP_BOTTOM,
-  };
-}
 
 const DEFAULT_GROUP_COLOUR = '#6B7280';
 
-function groupNode(
-  id: string, label: string,
-  position: { x: number; y: number },
-  size: { width: number; height: number },
-  colour: string,
-): Node {
-  return { id, type: 'groupNode', position, data: { label, colour }, style: { width: size.width, height: size.height }, selectable: false, zIndex: 0 };
+type GraphNodeKind = 'you' | 'context' | 'contact';
+
+interface GraphNode extends SimulationNodeDatum {
+  id: string;
+  kind: GraphNodeKind;
+  label: string;
+  color: string;
+  contact?: Contact;
+  contextSlug?: string;
+  homeX?: number;
+  homeY?: number;
 }
 
-function buildNodes(
-  contacts: Contact[],
-  contexts: JobContextSetting[],
-  onSelect: (c: Contact) => void,
-  selectedId: string | null,
-): Node[] {
-  // Group contacts by context slug — any slug not in contexts falls into an ad-hoc bucket
-  const byCtx: Record<string, Contact[]> = {};
-  contexts.forEach(ctx => { byCtx[ctx.slug] = []; });
-  contacts.forEach(c => { (byCtx[c.jobContext] ??= []).push(c); });
+interface GraphLink extends SimulationLinkDatum<GraphNode> {
+  id: string;
+  source: string | GraphNode;
+  target: string | GraphNode;
+  color: string;
+  width: number;
+  dashArray?: string;
+  linkOpacity?: number;
+  internal?: boolean;
+}
 
-  // Circular layout: groups orbit the You node at a fixed radius
-  const CENTER = { x: 416, y: 296 };
-  const RADIUS = 350;
-  const n = contexts.length || 1;
+interface Transform {
+  x: number;
+  y: number;
+  k: number;
+}
 
-  const groupNodes: Node[] = contexts.map((ctx, i) => {
-    const angle = (2 * Math.PI * i / n) - Math.PI / 2; // start at top
-    const size = groupSize(byCtx[ctx.slug]?.length ?? 0);
-    const cx = CENTER.x + RADIUS * Math.cos(angle);
-    const cy = CENTER.y + RADIUS * Math.sin(angle);
-    return groupNode(
-      `group-${ctx.slug}`,
-      ctx.name,
-      { x: Math.round(cx - size.width / 2), y: Math.round(cy - size.height / 2) },
-      size,
-      ctx.colorHex || DEFAULT_GROUP_COLOUR,
-    );
+interface DragState {
+  nodeId?: string;
+  panStart?: { x: number; y: number };
+  origin: { x: number; y: number };
+}
+
+const EMPTY_GRAPH: { nodes: GraphNode[]; links: GraphLink[] } = { nodes: [], links: [] };
+
+function linkStyle(contact: Contact) {
+  const score = contact.relationshipScore;
+  const strengthMultiplier = contact.relationshipStrength === 'green'
+    ? 1
+    : contact.relationshipStrength === 'amber'
+      ? 0.82
+      : 0.66;
+  const width = 1.4 + (score / 100) * 5.0 * strengthMultiplier;
+  const linkOpacity = 0.12 + (score / 100) * 0.76;
+  return {
+    color: strengthColor[contact.relationshipStrength],
+    width,
+    linkOpacity,
+  };
+}
+
+function groupAngle(index: number, total: number) {
+  return (2 * Math.PI * index / Math.max(total, 1)) - Math.PI / 2;
+}
+
+function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
+  const knownContexts = contexts.filter(ctx => contacts.some(c => c.jobContext === ctx.slug));
+  const contextList = knownContexts.length > 0 ? knownContexts : contexts;
+  const contextTargets = new Map(contextList.map((ctx, index) => {
+    const angle = groupAngle(index, contextList.length);
+    return [ctx.slug, {
+      x: CENTER.x + Math.cos(angle) * CONTEXT_RING_X,
+      y: CENTER.y + Math.sin(angle) * CONTEXT_RING_Y,
+      angle,
+      color: ctx.colorHex || DEFAULT_GROUP_COLOUR,
+    }];
+  }));
+  const contactsByContext = new Map<string, Contact[]>();
+
+  contacts.forEach(contact => {
+    const group = contactsByContext.get(contact.jobContext) ?? [];
+    group.push(contact);
+    contactsByContext.set(contact.jobContext, group);
   });
 
-  const knownSlugs = new Set(contexts.map(ctx => ctx.slug));
-  const contactNodes: Node[] = contacts
-    .filter(contact => knownSlugs.has(contact.jobContext))
-    .map(contact => {
-    const group = byCtx[contact.jobContext] ?? [];
-    const idx   = group.indexOf(contact);
-    const col   = idx % COLS;
-    const row   = Math.floor(idx / COLS);
-    return {
-      id:       contact.id,
-      type:     'contactNode',
-      parentId: `group-${contact.jobContext}`,
-      extent:   'parent' as const,
-      position: { x: GP_SIDE + col * NODE_W, y: GP_TOP + row * NODE_H },
-      data:     { contact, isSelected: contact.id === selectedId, onSelect },
-      zIndex:   5,
-      selectable: false,
-    };
-  });
-
-  return [
-    { id: 'you', type: 'youNode', position: { x: 390, y: 270 }, data: {}, selectable: false, zIndex: 10 },
-    ...groupNodes,
-    ...contactNodes,
+  const nodes: GraphNode[] = [
+    {
+      id: 'you',
+      kind: 'you',
+      label: 'You',
+      color: '#EA580C',
+      x: CENTER.x,
+      y: CENTER.y,
+      homeX: CENTER.x,
+      homeY: CENTER.y,
+    },
   ];
-}
 
-function buildEdges(contacts: Contact[]): Edge[] {
-  return contacts.map(contact => {
-    const score = contact.relationshipScore;
-    // Width scales linearly with score: 1px at 0, 4px at 100
-    const width = 1 + (score / 100) * 3;
-    // Dash pattern encodes strength tier:
-    //   green (70+): solid
-    //   amber (40–69): long dashes  "10 5"
-    //   red (<40): short dashes "4 5"
-    const dashArray =
-      contact.relationshipStrength === 'green' ? undefined :
-      contact.relationshipStrength === 'amber' ? '10 5' : '4 5';
-    return {
-      id:     `you-${contact.id}`,
+  contextList.forEach((ctx, index) => {
+    const target = contextTargets.get(ctx.slug);
+    nodes.push({
+      id: `context-${ctx.slug}`,
+      kind: 'context',
+      label: ctx.name,
+      color: ctx.colorHex || DEFAULT_GROUP_COLOUR,
+      contextSlug: ctx.slug,
+      x: target?.x ?? CENTER.x,
+      y: target?.y ?? CENTER.y,
+      homeX: target?.x ?? CENTER.x,
+      homeY: target?.y ?? CENTER.y,
+    });
+  });
+
+  contextList.forEach(ctx => {
+    const group = (contactsByContext.get(ctx.slug) ?? []).slice().sort((left, right) => right.relationshipScore - left.relationshipScore);
+    const target = contextTargets.get(ctx.slug);
+    const baseAngle = target?.angle ?? -Math.PI / 2;
+
+    group.forEach((contact, index) => {
+      const ring = Math.floor(index / 4);
+      const slot = index % 4;
+      const slotCount = Math.min(group.length - ring * 4, 4);
+      const spread = Math.max(0.9, 0.48 * slotCount);
+      const localAngle = baseAngle + ((slot - (slotCount - 1) / 2) * spread);
+      const radius = CLUSTER_BASE_RADIUS + ring * CLUSTER_RING_STEP;
+      const homeX = (target?.x ?? CENTER.x) + Math.cos(localAngle) * radius;
+      const homeY = (target?.y ?? CENTER.y) + Math.sin(localAngle) * radius;
+
+      nodes.push({
+        id: contact.id,
+        kind: 'contact',
+        label: contact.name,
+        color: contextTargets.get(ctx.slug)?.color ?? DEFAULT_GROUP_COLOUR,
+        contact,
+        contextSlug: contact.jobContext,
+        x: homeX,
+        y: homeY,
+        homeX,
+        homeY,
+      });
+    });
+  });
+
+  const links: GraphLink[] = [];
+  contacts.forEach(contact => {
+    const style = linkStyle(contact);
+    links.push({
+      id: `you-${contact.id}`,
       source: 'you',
       target: contact.id,
-      type:   'floating',
-      data:   { color: strengthColor[contact.relationshipStrength], width, dashArray },
-    };
+      color: style.color,
+      width: style.width,
+      linkOpacity: style.linkOpacity,
+    });
+    if (contextList.some(ctx => ctx.slug === contact.jobContext)) {
+      links.push({
+        id: `context-${contact.jobContext}-${contact.id}`,
+        source: `context-${contact.jobContext}`,
+        target: contact.id,
+        color: '#D6D3D1',
+        width: 1,
+        internal: true,
+      });
+    }
   });
+
+  return { nodes: nodes.map(n => ({ ...n })), links };
 }
 
-const nodeTypes = { contactNode: ContactNode, groupNode: GroupNode, youNode: YouNode };
-const edgeTypes = { floating: FloatingEdge };
+function firstName(contact: Contact) {
+  return contact.name.trim().split(' ')[0];
+}
 
-// ─── Component ────────────────────────────────────────────────────────────────
+function truncateLabel(label: string, max = 18) {
+  return label.length > max ? `${label.slice(0, max - 1)}…` : label;
+}
+
+function contextClassName(color: string) {
+  const lower = color.toLowerCase();
+  if (lower === '#e8540d' || lower === '#ea580c') return 'canonical';
+  if (lower === '#5a8a6e') return 'precision';
+  return 'personal';
+}
+
+function finiteCoordinate(value: number | null | undefined, fallback: number) {
+  return Number.isFinite(value) ? value as number : fallback;
+}
+
+export function resolveGraphLinkPoints(link: GraphLink, nodeById: Map<string, GraphNode>) {
+  function resolveEndpoint(value: string | GraphNode) {
+    if (typeof value === 'string') return nodeById.get(value) ?? null;
+    return nodeById.get(value.id) ?? value;
+  }
+
+  const source = resolveEndpoint(link.source);
+  const target = resolveEndpoint(link.target);
+
+  if (!source || !target) {
+    return null;
+  }
+
+  return {
+    sourceX: finiteCoordinate(source.x, CENTER.x),
+    sourceY: finiteCoordinate(source.y, CENTER.y),
+    targetX: finiteCoordinate(target.x, CENTER.x),
+    targetY: finiteCoordinate(target.y, CENTER.y),
+  };
+}
 
 interface RelationshipGraphProps {
   contacts: Contact[];
@@ -350,78 +245,331 @@ interface RelationshipGraphProps {
 
 export function RelationshipGraph({ contacts, selectedId, onSelect }: RelationshipGraphProps) {
   const { data: contexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
-
-  const initialNodes = useMemo(
-    () => contexts.length > 0 ? buildNodes(contacts, contexts, onSelect, selectedId) : [],
-    [contexts],  // eslint-disable-line react-hooks/exhaustive-deps
+  const graph = useMemo(
+    () => contexts.length > 0 ? buildGraph(contacts, contexts) : EMPTY_GRAPH,
+    [contacts, contexts],
   );
-  const initialEdges = useMemo(
-    () => contexts.length > 0 ? buildEdges(contacts) : [],
-    [contexts],  // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  const [nodes, setNodes] = useState<GraphNode[]>(graph.nodes);
+  const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: DEFAULT_ZOOM });
+  const dragRef = useRef<DragState | null>(null);
+  const simulationRef = useRef<Simulation<GraphNode, GraphLink> | null>(null);
+  const nodesRef = useRef<GraphNode[]>(graph.nodes);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-
-  // Reset graph when contacts or contexts load/change
   useEffect(() => {
-    if (contexts.length === 0) return;
-    setNodes(buildNodes(contacts, contexts, onSelect, selectedId));
-    setEdges(buildEdges(contacts));
-  }, [contacts, contexts]);  // eslint-disable-line react-hooks/exhaustive-deps
+    const simNodes = graph.nodes.map(node => ({ ...node }));
+    const simLinks = graph.links.map(link => ({ ...link }));
+    const simulation = forceSimulation<GraphNode>(simNodes)
+      .force('link', forceLink<GraphNode, GraphLink>(simLinks).id(d => d.id).distance(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : link.source.id;
+        const targetId = typeof link.target === 'string' ? link.target : link.target.id;
+        return sourceId.startsWith('context-') || targetId.startsWith('context-') ? 96 : 182;
+      }).strength(link => {
+        const sourceId = typeof link.source === 'string' ? link.source : link.source.id;
+        return sourceId.startsWith('context-') ? 0.52 : 0.14;
+      }))
+      .force('charge', forceManyBody<GraphNode>().strength(node => {
+        if (node.kind === 'you') return -1500;
+        if (node.kind === 'context') return -920;
+        return -280;
+      }))
+      .force('collide', forceCollide<GraphNode>().radius(node => {
+        if (node.kind === 'context') return 86;
+        if (node.kind === 'you') return 74;
+        return 58;
+      }).strength(1))
+      .force('center', forceCenter(CENTER.x, CENTER.y))
+      .force('x', forceX<GraphNode>(node => node.homeX ?? CENTER.x).strength(node => {
+        if (node.kind === 'contact') return 0.22;
+        return 0.32;
+      }))
+      .force('y', forceY<GraphNode>(node => node.homeY ?? CENTER.y).strength(node => {
+        if (node.kind === 'contact') return 0.22;
+        return 0.32;
+      }));
 
-  // Update selection state without resetting positions
-  useEffect(() => {
-    setNodes(prev => prev.map(n => {
-      if (n.type !== 'contactNode') return n;
-      const contact = (n.data as ContactNodeData).contact;
-      return { ...n, data: { ...n.data, isSelected: contact.id === selectedId, onSelect } };
-    }));
-  }, [selectedId, onSelect]);  // eslint-disable-line react-hooks/exhaustive-deps
+    nodesRef.current = simNodes;
+    simulationRef.current = simulation;
+    setNodes(simNodes.map(node => ({ ...node })));
+    setTransform({ x: 0, y: 0, k: DEFAULT_ZOOM });
+
+    simulation.on('tick', () => {
+      setNodes(simNodes.map(node => ({ ...node })));
+    });
+
+    simulation.alpha(0.85).restart();
+
+    return () => {
+      simulation.stop();
+      simulationRef.current = null;
+    };
+  }, [graph]);
+
+  const nodeById = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes]);
+
+  function toGraphPoint(clientX: number, clientY: number, svg: SVGSVGElement) {
+    const rect = svg.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? WIDTH / rect.width : 1;
+    const scaleY = rect.height > 0 ? HEIGHT / rect.height : 1;
+    return {
+      x: ((clientX - rect.left) * scaleX - transform.x) / transform.k,
+      y: ((clientY - rect.top) * scaleY - transform.y) / transform.k,
+    };
+  }
+
+  function handleWheel(event: React.WheelEvent<SVGSVGElement>) {
+    event.preventDefault();
+    const direction = event.deltaY > 0 ? -1 : 1;
+    const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, transform.k + direction * 0.12));
+    setTransform(prev => ({ ...prev, k: nextZoom }));
+  }
+
+  function handlePointerDown(event: React.PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      panStart: { x: event.clientX, y: event.clientY },
+      origin: { x: transform.x, y: transform.y },
+    };
+  }
+
+  function startNodeDrag(event: React.PointerEvent<SVGGElement>, node: GraphNode) {
+    event.stopPropagation();
+    const svg = event.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const point = toGraphPoint(event.clientX, event.clientY, svg);
+    const liveNode = nodesRef.current.find(candidate => candidate.id === node.id);
+    if (!liveNode) return;
+    svg.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      nodeId: node.id,
+      origin: { x: point.x - (liveNode.x ?? 0), y: point.y - (liveNode.y ?? 0) },
+    };
+    liveNode.fx = liveNode.x;
+    liveNode.fy = liveNode.y;
+    simulationRef.current?.alphaTarget(0.28).restart();
+  }
+
+  function handlePointerMove(event: React.PointerEvent<SVGSVGElement>) {
+    const drag = dragRef.current;
+    if (!drag) return;
+
+    if (drag.nodeId) {
+      const point = toGraphPoint(event.clientX, event.clientY, event.currentTarget);
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return;
+      const liveNode = nodesRef.current.find(node => node.id === drag.nodeId);
+      if (!liveNode) return;
+      const nextX = point.x - drag.origin.x;
+      const nextY = point.y - drag.origin.y;
+      liveNode.fx = nextX;
+      liveNode.fy = nextY;
+      liveNode.homeX = nextX;
+      liveNode.homeY = nextY;
+      setNodes(nodesRef.current.map(node => ({ ...node })));
+      simulationRef.current?.alphaTarget(0.28).restart();
+      return;
+    }
+
+    if (drag.panStart) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      const scaleX = WIDTH / rect.width;
+      const scaleY = HEIGHT / rect.height;
+      setTransform(prev => ({
+        ...prev,
+        x: drag.origin.x + (event.clientX - drag.panStart!.x) * scaleX,
+        y: drag.origin.y + (event.clientY - drag.panStart!.y) * scaleY,
+      }));
+    }
+  }
+
+  function endDrag(event: React.PointerEvent<SVGSVGElement>) {
+    if (dragRef.current?.nodeId) {
+      const liveNode = nodesRef.current.find(node => node.id === dragRef.current?.nodeId);
+      if (liveNode) {
+        liveNode.fx = finiteCoordinate(liveNode.fx, liveNode.x ?? CENTER.x);
+        liveNode.fy = finiteCoordinate(liveNode.fy, liveNode.y ?? CENTER.y);
+        liveNode.homeX = liveNode.fx;
+        liveNode.homeY = liveNode.fy;
+      }
+      simulationRef.current?.alphaTarget(0).restart();
+    }
+    dragRef.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
 
   if (contexts.length === 0) {
     return (
-      <div className="flex items-center justify-center w-full h-full text-sm border text-stone-400 rounded-xl border-stone-200">
+      <div className="flex h-full w-full items-center justify-center card-frost text-sm text-mute">
         Loading...
       </div>
     );
   }
 
-  return (
-    <>
-      <div className="w-full h-full overflow-hidden border rounded-xl border-stone-200">
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          nodeTypes={nodeTypes}
-          edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={{ padding: 0.15 }}
-          nodesConnectable={false}
-          connectOnClick={false}
-          minZoom={0.3}
-          maxZoom={2.5}
-          proOptions={{ hideAttribution: true }}
-        >
-          <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="#E5E7EB" />
-          <Controls
-            showInteractive={false}
-            className="!bottom-4 !left-4 !top-auto !shadow-sm !border !border-stone-200 !rounded-lg overflow-hidden"
-          />
-          <MiniMap
-            nodeColor={n => {
-              if (n.type === 'youNode')     return '#EA580C';
-              if (n.type === 'groupNode')   return '#F3F4F6';
-              if (n.type === 'contactNode') return strengthColor[(n.data as ContactNodeData).contact.relationshipStrength];
-              return '#E5E7EB';
-            }}
-            pannable zoomable
-            className="!bottom-4 !right-4 !top-auto !shadow-sm !border !border-stone-200 !rounded-lg overflow-hidden"
-          />
-        </ReactFlow>
+  if (contacts.length === 0) {
+    return (
+      <div className="flex h-full w-full items-center justify-center card-frost text-sm text-mute">
+        No people yet.
       </div>
-    </>
+    );
+  }
+
+  return (
+    <div className="card-frost relative h-full w-full overflow-hidden bg-gradient-to-b from-cream to-mist/80">
+      <svg
+        role="img"
+        aria-label="Relationship mind map"
+        data-testid="relationship-graph"
+        className="h-full w-full touch-none select-none"
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <defs>
+          <pattern id="relationship-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+            <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(42,36,64,.045)" strokeWidth="1" />
+          </pattern>
+          <filter id="relationship-node-shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#2A2440" floodOpacity=".16" />
+          </filter>
+        </defs>
+        <rect width={WIDTH} height={HEIGHT} fill="url(#relationship-grid)" />
+        <rect width={WIDTH} height={HEIGHT} fill="rgba(255,255,255,.16)" />
+        <g transform={`translate(${transform.x} ${transform.y}) scale(${transform.k})`}>
+          {graph.links
+            .filter(link => !link.internal)
+            .map(link => {
+              const points = resolveGraphLinkPoints(link, nodeById);
+              if (!points) return null;
+              return (
+                <line
+                  key={link.id}
+                  data-testid="relationship-edge"
+                  x1={points.sourceX}
+                  y1={points.sourceY}
+                  x2={points.targetX}
+                  y2={points.targetY}
+                  stroke={link.color}
+                  strokeWidth={link.width}
+                  strokeLinecap="round"
+                  opacity={link.linkOpacity ?? 0.45}
+                />
+              );
+            })}
+
+          {nodes.map(node => {
+            const x = node.x ?? CENTER.x;
+            const y = node.y ?? CENTER.y;
+            const selected = node.contact?.id === selectedId;
+            if (node.kind === 'context') {
+              const tone = contextClassName(node.color);
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${x} ${y})`}
+                  data-testid="relationship-context-node"
+                  className="cursor-grab active:cursor-grabbing"
+                  onPointerDown={event => startNodeDrag(event, node)}
+                >
+                  <circle r="38" fill="transparent" />
+                  <circle r="15" fill={`${node.color}1F`} stroke={node.color} strokeWidth="1.4" opacity="0.65" />
+                  <text
+                    textAnchor="middle"
+                    y="36"
+                    style={{
+                      fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                      fontSize: '10px',
+                      fontWeight: 600,
+                      letterSpacing: '0.15em',
+                      textTransform: 'uppercase',
+                      fill: node.color,
+                      opacity: tone === 'personal' ? 0.72 : 0.82,
+                      userSelect: 'none',
+                    }}
+                  >
+                    {truncateLabel(node.label.replace(/_/g, ' '), 14)}
+                  </text>
+                </g>
+              );
+            }
+
+            if (node.kind === 'you') {
+              return (
+                <g
+                  key={node.id}
+                  transform={`translate(${x} ${y})`}
+                  data-testid="relationship-you-node"
+                  className="cursor-grab active:cursor-grabbing"
+                  onPointerDown={event => startNodeDrag(event, node)}
+                >
+                  <circle r="36" fill="#EA580C" filter="url(#relationship-node-shadow)" />
+                  <text
+                    textAnchor="middle"
+                    y="5"
+                    style={{
+                      fill: '#fff',
+                      fontFamily: 'Fraunces, ui-serif',
+                      fontSize: '14px',
+                      fontWeight: 600,
+                      fontVariationSettings: '"opsz" 144, "SOFT" 80',
+                      pointerEvents: 'none',
+                      userSelect: 'none',
+                    }}
+                  >
+                    You
+                  </text>
+                </g>
+              );
+            }
+
+            const contact = node.contact!;
+            const name = firstName(contact);
+            return (
+              <g
+                key={node.id}
+                transform={`translate(${x} ${y})`}
+                className="cursor-grab active:cursor-grabbing"
+                data-testid="relationship-contact-node"
+                onPointerDown={event => startNodeDrag(event, node)}
+                onClick={event => {
+                  event.stopPropagation();
+                  onSelect(contact);
+                }}
+              >
+                <circle
+                  r={14}
+                  fill={node.color}
+                  stroke={selected ? '#1c1917' : 'white'}
+                  strokeWidth={selected ? 2.5 : 1.5}
+                  opacity={0.88}
+                  filter="url(#relationship-node-shadow)"
+                />
+                {contact.hasOverdueFollowUp && <circle cx="9" cy="-9" r="3.5" fill="#D97706" stroke="white" strokeWidth="1" />}
+                <text
+                  textAnchor="middle"
+                  y="30"
+                  style={{
+                    fontFamily: 'Geist, ui-sans-serif',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    fill: '#3D3656',
+                    userSelect: 'none',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {name}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      </svg>
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-xl border border-ink/10 bg-white/80 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur sm:right-auto sm:max-w-[520px]">
+        Scroll to zoom. Drag canvas to pan. Drag any node to move it and push the graph into a clearer layout.
+      </div>
+    </div>
   );
 }

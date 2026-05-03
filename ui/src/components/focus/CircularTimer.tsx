@@ -38,7 +38,7 @@ export function CircularTimer({ totalSeconds, remainingSeconds, size = 200 }: Ci
           style={{ transition: 'stroke-dashoffset 1s linear' }}
         />
       </svg>
-      <span className="absolute font-display font-bold text-3xl text-stone-900">{label}</span>
+      <span className="absolute font-serif font-bold text-3xl text-stone-900">{label}</span>
     </div>
   );
 }

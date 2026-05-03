@@ -6,13 +6,14 @@ import type { JobContextSetting } from '@/types';
 import { cn } from '@/lib/utils';
 import { createPerson } from '@/api/people.api';
 import { getJobContexts } from '@/api/contexts.api';
+import { PanelCloseButton } from '@/components/ui/PanelCloseButton';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
 function FieldLabel({ children }: { children: string }) {
   return (
     <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-       style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+       style={{ fontFamily: 'Geist, ui-sans-serif' }}>
       {children}
     </p>
   );
@@ -116,17 +117,10 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
           >
             {/* Header */}
             <div className="flex items-center justify-between flex-shrink-0 px-6 py-5 border-b border-stone-100">
-              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
                 New Person
               </p>
-              <button
-                onClick={handleClose}
-                className="p-1 -mr-1 transition-colors text-stone-400 hover:text-stone-700"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+              <PanelCloseButton onClick={handleClose} ariaLabel="Close new person panel" />
             </div>
 
             {/* Form */}
@@ -180,8 +174,8 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
                         className={cn(
                           'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                           contextSlug === ctx.slug
-                            ? 'bg-stone-900 text-white border-stone-900'
-                            : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300',
+                            ? 'bg-ink text-white border-ink'
+                            : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30',
                         )}
                       >
                         {ctx.name}

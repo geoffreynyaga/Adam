@@ -115,10 +115,10 @@ function NewCommitmentForm({ onDone }: { onDone: () => void }) {
     setForm(prev => ({ ...prev, [key]: value }));
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-4">
+    <div className="rounded-lg border border-ink/15 bg-white p-4">
       <p
-        className="mb-3 text-xs font-bold uppercase tracking-widest text-stone-900"
-        style={{ fontFamily: 'Syne, ui-sans-serif' }}
+        className="mb-3 text-xs font-bold uppercase tracking-widest text-ink"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
       >
         Add commitment
       </p>
@@ -284,37 +284,37 @@ function CommitmentRow({ c }: { c: FinancialCommitment }) {
   });
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white p-3.5">
+    <div className="rounded-lg border border-ink/15 bg-white p-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-medium text-stone-900">{c.name}</span>
-            <span className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-500">
+            <span className="truncate text-sm font-medium text-ink">{c.name}</span>
+            <span className="rounded border border-ink/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-ink-2">
               {c.envelope_category}
             </span>
             <span
               className={
                 'rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ' +
                 (c.status === 'active'
-                  ? 'bg-stone-900 text-white'
+                  ? 'bg-ink text-white'
                   : c.status === 'paused'
-                    ? 'bg-stone-200 text-stone-700'
-                    : 'bg-stone-100 text-stone-400')
+                    ? 'bg-ink/10 text-ink-2'
+                    : 'bg-ink/5 text-mute')
               }
             >
               {statusLabel(c.status)}
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-stone-400">
+          <p className="mt-1 text-[11px] text-mute">
             {parseFloat(c.monthly_amount_kes).toLocaleString()} KES / cycle · {c.kind === 'capped' ? 'capped' : 'open-ended'} ·
             {c.is_fixed ? ' fixed' : ' flexible'} · priority {c.priority}
           </p>
-          {c.notes && <p className="mt-1.5 text-xs text-stone-500">{c.notes}</p>}
+          {c.notes && <p className="mt-1.5 text-xs text-ink-2">{c.notes}</p>}
         </div>
         <div className="shrink-0 text-right text-[11px]">
-          <p className="font-medium text-stone-700">{lifetime.toLocaleString()} paid</p>
+          <p className="font-medium text-ink-2">{lifetime.toLocaleString()} paid</p>
           {total && (
-            <p className="text-stone-400">
+            <p className="text-mute">
               of {total.toLocaleString()} {pct !== null && `(${pct}%)`}
             </p>
           )}
@@ -322,7 +322,7 @@ function CommitmentRow({ c }: { c: FinancialCommitment }) {
       </div>
 
       {total && pct !== null && (
-        <div className="mt-2 h-1 overflow-hidden rounded-full bg-stone-100">
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-ink/5">
           <div className="h-full rounded-full bg-stone-400" style={{ width: `${pct}%` }} />
         </div>
       )}
@@ -367,7 +367,7 @@ export function CommitmentsTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           {commitments.length === 0
             ? 'No commitments yet.'
             : `${visible.length} shown${showAll ? '' : ` (of ${commitments.length})`}`}
@@ -385,7 +385,7 @@ export function CommitmentsTab() {
       {showForm && <NewCommitmentForm onDone={() => setShowForm(false)} />}
 
       {isLoading ? (
-        <p className="text-sm text-stone-400">Loading...</p>
+        <p className="text-sm text-mute">Loading...</p>
       ) : (
         <div className="space-y-2.5">
           {visible.map(c => (

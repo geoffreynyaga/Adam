@@ -62,13 +62,13 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
     <section className="space-y-2.5">
       <div className="flex items-center gap-3 px-1">
         <span className="h-px w-3 bg-[#EA580C]" />
-        <h2 className="text-sm font-semibold text-stone-900">Capture a money event</h2>
+        <h2 className="text-sm font-semibold text-ink">Capture a money event</h2>
       </div>
 
       <FinanceCaptureInput onCapture={handleCapture} />
 
       {previewing && (
-        <p className="text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           Reading your capture...
         </p>
       )}

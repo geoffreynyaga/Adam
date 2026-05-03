@@ -81,7 +81,7 @@ function ChevronIcon({ open }: { open: boolean }) {
       strokeWidth="2.5"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn('flex-shrink-0 text-stone-300 transition-transform', open && 'rotate-90')}
+      className={cn('flex-shrink-0 text-mute transition-transform', open && 'rotate-90')}
     >
       <polyline points="9 18 15 12 9 6" />
     </svg>
@@ -107,12 +107,12 @@ function TreeNodeRow({
       <div>
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-full flex items-center gap-1.5 px-3 py-1 text-left hover:bg-stone-50 transition-colors"
+          className="w-full flex items-center gap-1.5 px-3 py-1 text-left hover:bg-white/40 transition-colors"
           style={{ paddingLeft: `${12 + indent}px` }}
         >
           <ChevronIcon open={open} />
           <FolderIcon open={open} depth={depth} />
-          <span className="text-xs font-medium text-stone-600 truncate">{node.name}</span>
+          <span className="text-xs font-medium text-ink-2 truncate">{node.name}</span>
         </button>
         {open && node.children && (
           <div>
@@ -140,7 +140,7 @@ function TreeNodeRow({
       onClick={() => onSelect(node.path)}
       className={cn(
         'w-full flex items-center gap-1.5 px-3 py-1 text-left transition-colors',
-        isSelected ? 'bg-orange-50 text-stone-900' : 'hover:bg-stone-50 text-stone-600'
+        isSelected ? 'bg-orange-50 text-ink' : 'hover:bg-white/40 text-ink-2'
       )}
       style={{ paddingLeft: `${12 + indent}px` }}
     >

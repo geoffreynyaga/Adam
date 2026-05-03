@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AnalysisAccordion } from './AnalysisAccordion';
-import { getJobContexts } from '@/api/contexts.api';
 import { Button } from '@/components/ui/Button';
 import { CooldownSurface } from './CooldownSurface';
 import { EnvelopeGrid } from './EnvelopeGrid';
@@ -16,6 +15,7 @@ import { RecentTransactions } from './RecentTransactions';
 import { RunwayHero } from './RunwayHero';
 import { TransactionQuickAdd } from './TransactionQuickAdd';
 import { financeApi } from '@/api/finance.api';
+import { getJobContexts } from '@/api/contexts.api';
 import { useState } from 'react';
 
 function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
@@ -23,8 +23,8 @@ function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
     <div className="flex items-center gap-3 mb-3">
       <span className="h-px w-3 bg-[#EA580C]" />
       <div>
-        <h2 className="text-sm font-semibold text-stone-900">{title}</h2>
-        <p className="text-xs text-stone-500">{blurb}</p>
+        <h2 className="text-[15px] font-semibold tracking-[-0.005em] text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>{title}</h2>
+        <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>{blurb}</p>
       </div>
     </div>
   );
@@ -97,7 +97,7 @@ export function Finance() {
   if (cycleLoading || !cycle) {
     return (
       <PageWrapper title="Finance" subtitle="Runway first. Balance second.">
-        <p className="p-6 text-sm text-stone-400">Loading cycle...</p>
+        <p className="p-6 text-sm text-mute">Loading cycle...</p>
       </PageWrapper>
     );
   }
@@ -111,7 +111,6 @@ export function Finance() {
     <>
       <PageWrapper
         title="Finance"
-        subtitle="Runway first. Capture fast. Review calmly."
         hideSubtitleOnMobile
         headerClassName="py-3.5 md:py-5"
         mainClassName="pt-3 md:pt-5"
@@ -138,7 +137,7 @@ export function Finance() {
               aria-label="Add inter-context transfer"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M7 7h10l-3-3" />
+              hideSubtitleOnMobile
                 <path d="M17 17H7l3 3" />
                 <path d="M17 7 7 17" />
               </svg>
@@ -152,7 +151,7 @@ export function Finance() {
       >
         <div className="space-y-5">
           {/* Full-width runway anchor */}
-          <RunwayHero cycle={cycle} runway={runway ?? null} />
+          <RunwayHero cycle={cycle} runway={runway ?? null} transactions={transactions ?? []} />
 
           {/* Two-column body */}
           <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5 items-start">

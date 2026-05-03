@@ -1,23 +1,16 @@
-import 'react-big-calendar/lib/css/react-big-calendar.css';
-
-import { Calendar as BigCalendar, dateFnsLocalizer, View } from 'react-big-calendar';
-import { addDays, endOfWeek, format, getDay, parse, startOfWeek, subDays } from 'date-fns';
-import { enUS } from 'date-fns/locale';
+import { addDays, endOfWeek, format, startOfWeek, subDays } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 
 import { CalendarSettingsDrawer } from './CalendarSettingsDrawer';
+import { CalendarGrid, type CalendarGridEvent, type CalendarView } from '@/components/calendar/CalendarGrid';
 import { CalendarToolbar } from '@/components/calendar/CalendarToolbar';
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
 import { StagedEventDetailPanel } from '@/components/calendar/StagedEventDetailPanel';
 import { Button } from '@/components/ui/Button';
+import { CalendarGlyph } from '@/components/ui/CalendarGlyph';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { CalendarSettings, Meeting, StagedCalendarEvent, getCalendarSettings, getMeetingDetail, getMeetings, getStagedEvents } from '@/api/calendar.api';
-
-// ─── Localizer ────────────────────────────────────────────────────────────────
-
-const locales = { 'en-US': enUS };
-const localizer = dateFnsLocalizer({ format, parse, startOfWeek, getDay, locales });
 
 const DEFAULT_COLOR = '#78716c';
 const STAGED_COLOR = '#a8a29e';
@@ -32,20 +25,7 @@ function isMeetingIsh(resource: Meeting | StagedCalendarEvent): boolean {
   return false;
 }
 
-// ─── Unified event shape for RBC ─────────────────────────────────────────────
-
-type EventKind = 'confirmed' | 'staged';
-
-interface RBCEvent {
-  id: number;
-  title: string;
-  start: Date;
-  end: Date;
-  kind: EventKind;
-  resource: Meeting | StagedCalendarEvent;
-}
-
-function meetingToRBCEvent(m: Meeting): RBCEvent {
+function meetingToCalendarEvent(m: Meeting): CalendarGridEvent {
   return {
     id: m.id,
     title: m.title,
@@ -56,9 +36,8 @@ function meetingToRBCEvent(m: Meeting): RBCEvent {
   };
 }
 
-function stagedToRBCEvent(s: StagedCalendarEvent): RBCEvent {
+function stagedToCalendarEvent(s: StagedCalendarEvent): CalendarGridEvent {
   return {
-    // Use a negative id space to avoid clashes with Meeting ids
     id: -s.id,
     title: s.title,
     start: new Date(s.starts_at),
@@ -72,12 +51,18 @@ function isValidRange(start: Date, end: Date) {
   return !isNaN(start.getTime()) && !isNaN(end.getTime());
 }
 
-// ─── Range helpers ────────────────────────────────────────────────────────────
+function isSameCalendarDay(left: Date, right: Date) {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
 
-function rangeForView(date: Date, view: View): { start: string; end: string } {
+function rangeForView(date: Date, view: CalendarView): { start: string; end: string } {
   if (view === 'week') {
-    const start = startOfWeek(date, { locale: enUS });
-    const end = endOfWeek(date, { locale: enUS });
+    const start = startOfWeek(date);
+    const end = endOfWeek(date);
     return { start: start.toISOString(), end: addDays(end, 1).toISOString() };
   }
   // day view: fetch a small buffer so overnight events render cleanly
@@ -91,7 +76,7 @@ function rangeForView(date: Date, view: View): { start: string; end: string } {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function Calendar() {
-  const [view, setView] = useState<View>('day');
+  const [view, setView] = useState<CalendarView>('day');
   const [date, setDate] = useState(new Date());
   // Only Meeting (confirmed) events open the detail panel
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
@@ -125,40 +110,31 @@ export function Calendar() {
   // event that has already been promoted to a Meeting.
   const confirmedDeviceIds = new Set(meetings.map(m => m.device_event_id));
 
-  const confirmedRBC: RBCEvent[] = meetings
+  const confirmedEvents: CalendarGridEvent[] = meetings
     .filter(m => isValidRange(new Date(m.starts_at), new Date(m.ends_at)))
-    .map(meetingToRBCEvent);
+    .map(meetingToCalendarEvent);
 
-  // Only show staged events that have NOT been promoted to a confirmed Meeting
-  const stagedRBC: RBCEvent[] = stagedEvents
+  const stagedCalendarEvents: CalendarGridEvent[] = stagedEvents
     .filter(s => !s.is_confirmed && !confirmedDeviceIds.has(s.device_event_id))
     .filter(s => isValidRange(new Date(s.starts_at), new Date(s.ends_at)))
-    .map(stagedToRBCEvent);
+    .map(stagedToCalendarEvent);
 
-  const rbcEvents: RBCEvent[] = [...confirmedRBC, ...stagedRBC];
+  const calendarEvents: CalendarGridEvent[] = [...confirmedEvents, ...stagedCalendarEvents];
 
   const isLoading = meetingsLoading || stagedLoading;
 
-  const eventsForCurrentDay = rbcEvents.filter(ev => {
-    const d = ev.start;
-    return (
-      d.getFullYear() === date.getFullYear() &&
-      d.getMonth() === date.getMonth() &&
-      d.getDate() === date.getDate()
-    );
-  });
+  const eventsForCurrentDay = calendarEvents.filter(ev => isSameCalendarDay(ev.start, date));
   const noEventsToday = !isLoading && view === 'day' && eventsForCurrentDay.length === 0;
+  const now = new Date();
+  const upcomingEvents = calendarEvents
+    .filter(ev => ev.end >= now)
+    .sort((left, right) => left.start.getTime() - right.start.getTime());
+  const nextEvent = upcomingEvents[0] ?? null;
+  const confirmedCount = calendarEvents.filter(ev => ev.kind === 'confirmed').length;
+  const stagedCount = calendarEvents.filter(ev => ev.kind === 'staged').length;
 
-  // Scroll to the first event of the day, or 10 AM if there are none.
   const scrollToTime = React.useMemo(() => {
-    const todayEvents = rbcEvents.filter(ev => {
-      const d = ev.start;
-      return (
-        d.getFullYear() === date.getFullYear() &&
-        d.getMonth() === date.getMonth() &&
-        d.getDate() === date.getDate()
-      );
-    });
+    const todayEvents = calendarEvents.filter(ev => isSameCalendarDay(ev.start, date));
     if (todayEvents.length > 0) {
       const earliest = todayEvents.reduce((a, b) => (a.start < b.start ? a : b));
       // Scroll to 30 min before the first event so it's visible at the top
@@ -169,17 +145,17 @@ export function Calendar() {
     const fallback = new Date(date);
     fallback.setHours(10, 0, 0, 0);
     return fallback;
-  }, [rbcEvents, date]);
+  }, [calendarEvents, date]);
 
-  function eventStyleGetter(ev: RBCEvent) {
+  function eventStyleGetter(ev: CalendarGridEvent) {
     if (ev.kind === 'staged') {
       const meetingIsh = isMeetingIsh(ev.resource);
       return {
         style: {
-          backgroundColor: 'transparent',
-          color: STAGED_COLOR,
-          border: `2px dashed ${STAGED_COLOR}`,
-          borderRadius: '4px',
+          backgroundColor: 'rgba(255,255,255,.55)',
+          color: meetingIsh ? '#3D3656' : STAGED_COLOR,
+          border: `1px dashed rgba(42,36,64,.22)`,
+          borderRadius: '8px',
           opacity: meetingIsh ? 0.85 : 0.35,
         },
       };
@@ -188,18 +164,29 @@ export function Calendar() {
     const meeting = ev.resource as Meeting;
     const color = meeting.job_context?.color_hex ?? DEFAULT_COLOR;
     const dim = !isMeetingIsh(meeting);
+    const isCurrent = ev.start <= now && ev.end >= now;
     return {
       style: {
-        backgroundColor: dim ? '#e7e5e4' : color,
-        color: dim ? '#a8a29e' : '#fff',
-        border: 'none',
-        borderRadius: '4px',
+        backgroundColor: isCurrent ? '#E8540D' : dim ? 'rgba(255,255,255,.55)' : color,
+        color: dim && !isCurrent ? '#3D3656' : '#fff',
+        border: dim && !isCurrent ? '1px dashed rgba(42,36,64,.22)' : '1px solid transparent',
+        borderRadius: '8px',
         opacity: meeting.is_cancelled ? 0.45 : 1,
       },
     };
   }
 
-  function handleSelectEvent(ev: RBCEvent) {
+  function handleNavigate(action: 'TODAY' | 'PREV' | 'NEXT') {
+    if (action === 'TODAY') {
+      setDate(new Date());
+      return;
+    }
+
+    const delta = view === 'week' ? 7 : 1;
+    setDate(current => (action === 'PREV' ? subDays(current, delta) : addDays(current, delta)));
+  }
+
+  function handleSelectEvent(ev: CalendarGridEvent) {
     if (ev.kind === 'confirmed') {
       setSelectedStagedEvent(null);
       setSelectedMeetingId(ev.id);
@@ -215,12 +202,13 @@ export function Calendar() {
         title="Calendar"
         hideSubtitleOnMobile
         subtitle="Meetings synced from your device."
+        mainClassName="flex flex-col gap-4"
         action={
           <Button
             size="sm"
-            variant="ghost"
+            variant="light"
             onClick={() => setSettingsOpen(true)}
-            className="px-2 sm:px-3"
+            className="border border-ink/10 bg-white/55 px-2 text-ink-2 shadow-sm hover:bg-white/75 sm:px-3"
             aria-label="Calendar settings"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -231,56 +219,66 @@ export function Calendar() {
           </Button>
         }
       >
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Window</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {view === 'day' ? format(date, 'd MMM') : format(startOfWeek(date), 'd MMM')}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {view === 'day' ? format(date, 'EEEE') : `through ${format(endOfWeek(date), 'd MMM')}`}
+            </p>
+          </div>
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Synced</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {confirmedCount}
+              <span className="text-mute"> / {stagedCount}</span>
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>confirmed / staged events</p>
+          </div>
+          <div className="card-frost bg-gradient-to-br from-sky/70 to-white/55 px-4 py-3">
+            <p className="eyebrow">Up next</p>
+            <p className="mt-2 truncate text-sm font-semibold text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {nextEvent ? nextEvent.title : 'Clear runway'}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+              {nextEvent ? `${format(nextEvent.start, 'EEE HH:mm')} - ${format(nextEvent.end, 'HH:mm')}` : 'No upcoming event in this view'}
+            </p>
+          </div>
+        </section>
+
         <div className="h-full">
           {isLoading ? (
-            <div className="flex items-center justify-center h-64 text-sm text-stone-400">
+            <div className="card-frost flex h-64 items-center justify-center text-sm text-mute">
               Loading meetings...
             </div>
-          ) : noEventsToday ? (
-            <div className="flex flex-col">
-              {React.createElement(CalendarToolbar as React.ComponentType<any>, {
-                date,
-                view,
-                views: ['day', 'week'],
-                onNavigate: (action: string) => {
-                  if (action === 'PREV') setDate(subDays(date, 1));
-                  else if (action === 'NEXT') setDate(addDays(date, 1));
-                  else if (action === 'TODAY') setDate(new Date());
-                },
-                onView: setView,
-                label: format(date, 'EEE d MMM'),
-              })}
-              <div className="flex flex-col items-center justify-center py-20 text-stone-400">
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="mb-3 opacity-40">
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-                <p className="text-sm font-medium">Nothing on this day</p>
-                <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
-              </div>
-            </div>
           ) : (
-            <div className="h-full rbc-wrapper">
-              <BigCalendar
-                localizer={localizer}
-                events={rbcEvents}
-                view={view}
-                onView={setView}
+            <div className="flex flex-col">
+              <CalendarToolbar
                 date={date}
-                onNavigate={setDate}
-                defaultView="day"
+                view={view}
                 views={['day', 'week']}
-                eventPropGetter={eventStyleGetter}
-                onSelectEvent={handleSelectEvent}
-                style={{ height: '100%' }}
-                titleAccessor="title"
-                startAccessor="start"
-                endAccessor="end"
-                scrollToTime={scrollToTime}
-                components={{ toolbar: CalendarToolbar as React.ComponentType<any> }}
+                onNavigate={handleNavigate}
+                onView={setView}
+                label={view === 'day' ? format(date, 'EEE d MMM') : format(startOfWeek(date), 'd MMM') + ' - ' + format(endOfWeek(date), 'd MMM')}
               />
+              {noEventsToday ? (
+                <div className="card-frost flex flex-col items-center justify-center py-20 text-mute">
+                  <CalendarGlyph width={32} height={32} strokeWidth={1.5} className="mb-3 opacity-40" />
+                  <p className="text-sm font-medium text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Nothing on this day</p>
+                  <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
+                </div>
+              ) : (
+                <CalendarGrid
+                  date={date}
+                  events={calendarEvents}
+                  eventStyleGetter={eventStyleGetter}
+                  onSelectEvent={handleSelectEvent}
+                  scrollToTime={scrollToTime}
+                  view={view}
+                />
+              )}
             </div>
           )}
         </div>
@@ -306,4 +304,3 @@ export function Calendar() {
     </>
   );
 }
-

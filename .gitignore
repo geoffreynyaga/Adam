@@ -11,6 +11,7 @@ raw.txt
 .claude/
 settings.local.json
 .obsidian/
+.fallow/
 
 celerybeat-schedule*
 
@@ -27,6 +28,9 @@ media/
 .django_tailwind_cli/
 staticfiles/css/tailwind.css
 staticfiles/css/.gitkeep
+
+
+ui/claude-design/
 
 
 

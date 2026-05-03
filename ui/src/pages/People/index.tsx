@@ -1,3 +1,5 @@
+import type { Contact, JobContext, RelationshipStrength } from '@/types';
+import { getPeopleList, updatePerson } from '@/api/people.api';
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -7,10 +9,8 @@ import { PageWrapper } from '@/components/layout/PageWrapper';
 import { RelationshipGraph } from '@/components/people/RelationshipGraph';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { ViewToggle } from './ViewToggle';
-import { formatDate } from '@/lib/utils';
-import { getPeopleList, updatePerson } from '@/api/people.api';
+import { formatDate } from '@/lib/datetime';
 import { getJobContexts } from '@/api/contexts.api';
-import type { Contact, JobContext, RelationshipStrength } from '@/types';
 
 // ─── API shape ────────────────────────────────────────────────────────────────
 
@@ -59,7 +59,7 @@ function adaptContact(c: ApiContact): Contact {
   };
 }
 
-type PeopleView = 'list' | 'map';
+type PeopleView = 'list' | 'graph';
 
 function strengthColor(score: number) {
   if (score >= 70) return '#16A34A';
@@ -67,44 +67,64 @@ function strengthColor(score: number) {
   return '#DC2626';
 }
 
+function strengthLabel(score: number) {
+  if (score >= 70) return 'warm';
+  if (score >= 40) return 'steady';
+  return 'fading';
+}
+
+function contextTint(color: string) {
+  return {
+    backgroundColor: `${color}1A`,
+    color,
+  };
+}
+
 // ─── Row ─────────────────────────────────────────────────────────────────────
 
 function PersonRow({ contact, onClick }: { contact: ApiContact; onClick: () => void }) {
   const orgColour = contact.context?.color_hex ?? '#9CA3AF';
+  const initials = contact.full_name.trim().split(' ').map(part => part[0]).join('').slice(0, 2).toUpperCase();
   return (
     <button
       onClick={onClick}
-      className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-stone-50 transition-colors border-b border-stone-100 last:border-b-0"
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-3 border-b border-ink/5 px-4 py-3.5 text-left transition-colors last:border-b-0 hover:bg-white/45 sm:grid-cols-[minmax(0,1fr)_140px_120px] sm:items-center sm:px-[18px]"
     >
-      {/* strength dot */}
-      <span
-        className="flex-shrink-0 w-2 h-2 rounded-full"
-        style={{ backgroundColor: strengthColor(contact.relationship_strength) }}
-        title={`Strength ${contact.relationship_strength}`}
-      />
-
       {/* name + handle */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold text-stone-900 truncate" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
-          {contact.full_name}
-        </p>
-        {contact.handle && (
-          <p className="text-xs text-stone-400 truncate">@{contact.handle}</p>
-        )}
+      <div className="flex min-w-0 items-center gap-3">
+        <span
+          className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white shadow-sm"
+          style={{ backgroundColor: orgColour, fontFamily: 'Geist, ui-sans-serif' }}
+        >
+          {initials || '?'}
+        </span>
+        <span
+          className="h-2 w-2 flex-shrink-0 rounded-full"
+          style={{ backgroundColor: strengthColor(contact.relationship_strength) }}
+          title={`Strength ${contact.relationship_strength}`}
+        />
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            {contact.full_name}
+          </p>
+          <p className="truncate text-[11px] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+            {contact.handle ? `@${contact.handle}` : strengthLabel(contact.relationship_strength)}
+          </p>
+        </div>
       </div>
 
       {/* context badge — hidden on very small screens */}
       {contact.context && (
         <span
-          className="hidden sm:inline-flex flex-shrink-0 items-center px-2 py-0.5 rounded text-[10px] font-medium"
-          style={{ backgroundColor: `${orgColour}18`, color: orgColour }}
+          className="hidden w-fit flex-shrink-0 items-center rounded-full px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.08em] sm:inline-flex"
+          style={{ ...contextTint(orgColour), fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
         >
           {contact.context.name}
         </span>
       )}
 
       {/* last contact */}
-      <p className="flex-shrink-0 text-xs text-stone-400 w-24 text-right">
+      <p className="text-right text-xs text-mute sm:w-24" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
         {contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}
       </p>
     </button>
@@ -192,7 +212,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
       <div className="space-y-5">
         {/* strength bar */}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
             Relationship strength
           </p>
           <div className="flex items-center gap-2">
@@ -208,22 +228,22 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
 
         <div className="grid grid-cols-2 gap-4 text-xs text-stone-500" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Last contact</p>
             <p>{contact.last_contacted_at ? formatDate(contact.last_contacted_at) : 'Never'}</p>
           </div>
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Added</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-0.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Added</p>
             <p>{formatDate(contact.created_at)}</p>
           </div>
         </div>
 
         <div className="border-t border-stone-100 pt-5 space-y-4">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
             Edit
           </p>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Full name</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Full name</p>
             <input
               type="text"
               value={fullName}
@@ -234,7 +254,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               Description
             </p>
             <textarea
@@ -251,7 +271,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
               Aliases
             </p>
             <input
@@ -268,7 +288,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Handle</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Handle</p>
             <div className="flex items-center gap-1">
               <span className="text-sm text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>@</span>
               <input
@@ -283,13 +303,13 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
           </div>
 
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Context</p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setContextSlug('')}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                  contextSlug === '' ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                  contextSlug === '' ? 'bg-ink text-white border-ink' : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30'
                 }`}
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               >
@@ -301,7 +321,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
                   type="button"
                   onClick={() => setContextSlug(ctx.slug)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
-                    contextSlug === ctx.slug ? 'bg-stone-900 text-white border-stone-900' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+                    contextSlug === ctx.slug ? 'bg-ink text-white border-ink' : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30'
                   }`}
                   style={{ fontFamily: 'Inter, ui-sans-serif' }}
                 >
@@ -325,7 +345,7 @@ function EditPanel({ contact, open, onClose }: EditPanelProps) {
 export function People() {
   const [selected, setSelected] = useState<ApiContact | null>(null);
   const [contextFilter, setContextFilter] = useState<number | null>(null);
-  const [view, setView] = useState<PeopleView>('list');
+  const [view, setView] = useState<PeopleView>('graph');
   const [createOpen, setCreateOpen] = useState(false);
 
   const { data: apiContacts = [] as ApiContact[], isLoading, isError } = useQuery<ApiContact[]>({
@@ -358,27 +378,62 @@ export function People() {
     setSelected(prev => prev?.id === api?.id ? null : api);
   }
 
+  const dormantCount = apiContacts.filter(contact => !contact.last_contacted_at).length;
+  const warmCount = apiContacts.filter(contact => contact.relationship_strength >= 70).length;
+  const averageStrength = apiContacts.length
+    ? Math.round(apiContacts.reduce((sum, contact) => sum + contact.relationship_strength, 0) / apiContacts.length)
+    : 0;
+
   return (
     <PageWrapper
       title="People"
       subtitle={isLoading ? 'Loading...' : `${filtered.length} contacts`}
+      hideSubtitleOnMobile
+      mainClassName={view === 'graph' ? 'overflow-hidden flex flex-col gap-4' : 'flex flex-col gap-4'}
       action={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <ViewToggle active={view} onChange={setView} />
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
+          <Button size="sm" onClick={() => setCreateOpen(true)} className="whitespace-nowrap">
             + New person
           </Button>
         </div>
       }
     >
+      {!isLoading && !isError && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Network</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {apiContacts.length}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>people Adam can remember for you</p>
+          </div>
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Warm ties</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {warmCount}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>relationships above 70 strength</p>
+          </div>
+          <div className="card-frost bg-gradient-to-br from-peach/60 to-white/55 px-4 py-3">
+            <p className="eyebrow">Needs a ping</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {dormantCount}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>never contacted yet · avg strength {averageStrength}</p>
+          </div>
+        </section>
+      )}
+
       {/* Context filters */}
-      {view === 'list' && !isLoading && !isError && contexts.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-4">
+      {!isLoading && !isError && contexts.length > 0 && (
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setContextFilter(null)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-              contextFilter === null ? 'bg-stone-800 text-white' : 'bg-stone-100 text-stone-500 hover:bg-stone-200'
+            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+              contextFilter === null ? 'bg-ink text-cream' : 'bg-ink/5 text-ink-2 hover:bg-ink/10'
             }`}
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
             All
           </button>
@@ -386,8 +441,8 @@ export function People() {
             <button
               key={ctx.id}
               onClick={() => setContextFilter(prev => prev === ctx.id ? null : ctx.id)}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
-                contextFilter === ctx.id ? 'text-white border-transparent' : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300'
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                contextFilter === ctx.id ? 'text-white border-transparent' : 'bg-white/60 text-ink-2 border-ink/15 hover:border-ink/30'
               }`}
               style={contextFilter === ctx.id ? { backgroundColor: ctx.color_hex, borderColor: ctx.color_hex } : {}}
             >
@@ -402,7 +457,7 @@ export function People() {
       )}
 
       {isLoading && (
-        <div className="flex items-center justify-center py-20 text-sm text-stone-400">
+        <div className="flex items-center justify-center py-20 text-sm text-mute">
           Loading contacts...
         </div>
       )}
@@ -413,17 +468,16 @@ export function People() {
       )}
 
       {!isLoading && !isError && view === 'list' && (
-        <div className="rounded-xl border border-stone-200 bg-white overflow-hidden">
+        <div className="card-frost overflow-hidden">
           {/* Table header — desktop only */}
-          <div className="hidden sm:flex items-center gap-3 px-4 py-2 border-b border-stone-100 bg-stone-50">
-            <span className="w-2 flex-shrink-0" />
-            <p className="flex-1 text-[10px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Name</p>
-            <p className="hidden sm:block text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Context</p>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 w-24 text-right" style={{ fontFamily: 'Syne, ui-sans-serif' }}>Last contact</p>
+          <div className="hidden grid-cols-[minmax(0,1fr)_140px_120px] gap-3 border-b border-ink/10 bg-white/30 px-[18px] py-3 sm:grid">
+            <p className="eyebrow">Name</p>
+            <p className="eyebrow">Context</p>
+            <p className="eyebrow text-right">Last contact</p>
           </div>
 
           {filtered.length === 0 && (
-            <p className="px-4 py-8 text-sm text-center text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+            <p className="px-4 py-8 text-sm text-center text-mute italic" style={{ fontFamily: 'Fraunces, ui-serif' }}>
               No contacts yet.
             </p>
           )}
@@ -438,10 +492,14 @@ export function People() {
         </div>
       )}
 
-      {!isLoading && !isError && view === 'map' && (
-        <div style={{ height: '70vh' }}>
+      {!isLoading && !isError && view === 'graph' && (
+        <div className="min-h-[520px] flex-1">
           <RelationshipGraph
-            contacts={graphContacts}
+            contacts={
+              contextFilter !== null
+                ? filtered.map(adaptContact)
+                : graphContacts
+            }
             selectedId={selectedGraphContact?.id ?? null}
             onSelect={handleGraphSelect}
           />

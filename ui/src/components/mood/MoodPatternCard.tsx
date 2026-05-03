@@ -1,98 +1,131 @@
-import {
-  MOOD_FACTOR_OPTIONS,
-  formatLoggedAt,
-  formatMoodTime,
-  getAverageMood,
-  getMoodEntries,
-  getMoodMeta,
-  subscribeToMoodEntries,
-} from '@/lib/mood';
-import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
-import { MoodEntry } from '@/types';
+import { getLatestBriefing } from '@/api/intelligence.api';
+import { getMoodAggregates } from '@/api/mood.api';
+import { MOOD_LABEL_OPTIONS } from '@/lib/mood';
 
-const factorLabelMap = Object.fromEntries(
-  MOOD_FACTOR_OPTIONS.map(option => [option.value, option.label])
-);
+const labelMap = Object.fromEntries(MOOD_LABEL_OPTIONS.map(o => [o.value, o.label]));
 
-function MoodBar({ entry }: { entry: MoodEntry }) {
-  const meta = getMoodMeta(entry.score);
+function avg(values: Array<number | null | undefined>) {
+  const numbers = values.filter((v): v is number => typeof v === 'number');
+  if (!numbers.length) return null;
+  return numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
+}
 
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="flex h-28 w-10 items-end justify-center rounded-full bg-stone-100 px-1.5 py-1.5">
-        <div
-          className="w-full rounded-full"
-          style={{
-            height: `${Math.max(14, ((entry.score + 1) / 6) * 100)}%`,
-            background: `linear-gradient(180deg, ${meta.color}BB, ${meta.color})`,
-          }}
-        />
-      </div>
-      <div className="text-center">
-        <p className="text-[10px] font-semibold text-stone-700">{entry.score}</p>
-        <p className="text-[10px] text-stone-400 whitespace-nowrap">{formatMoodTime(entry)}</p>
-      </div>
-    </div>
-  );
+function tone(value: number | null) {
+  if (value === null) return 'text-stone-400';
+  if (value < 2) return 'text-red-600';
+  if (value < 3.5) return 'text-amber-600';
+  return 'text-emerald-700';
 }
 
 export function MoodPatternCard() {
-  const [entries, setEntries] = useState<MoodEntry[]>(() => getMoodEntries());
+  const { data: aggregates, isLoading } = useQuery({
+    queryKey: ['mood', 'aggregates', 7],
+    queryFn: () => getMoodAggregates(7),
+  });
+  const { data: latestBriefing } = useQuery({
+    queryKey: ['intelligence', 'briefings', 'latest'],
+    queryFn: getLatestBriefing,
+  });
 
-  useEffect(() => subscribeToMoodEntries(() => setEntries(getMoodEntries())), []);
+  const dailyMood = aggregates?.daily_mood ?? [];
+  const dailyEnergy = aggregates?.daily_energy ?? [];
+  const bySource = aggregates?.by_source ?? [];
+  const topLabels = aggregates?.top_labels ?? [];
 
-  const recentEntries = useMemo(() => entries.slice(0, 6).reverse(), [entries]);
-  const averageMood = useMemo(() => getAverageMood(entries.slice(0, 7)), [entries]);
-  const latest = entries[0];
+  const moodAvg = avg(dailyMood.map(d => d.avg_score));
+  const energyAvg = avg(dailyEnergy.map(d => d.avg_energy));
+  const maxSourceCount = Math.max(1, ...bySource.map(s => s.count));
+
+  if (isLoading) {
+    return (
+      <div className="rounded-xl border border-stone-200 bg-white p-5">
+        <p className="text-sm text-stone-400">Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="rounded-xl border border-stone-200 bg-white p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-stone-900">Mood pattern</p>
-          <p className="mt-1 text-xs text-stone-400">Recent check-ins, comments, and time windows.</p>
-        </div>
-        <div className="text-right">
-          <p className="text-[10px] font-medium uppercase tracking-wide text-stone-400">7-day avg</p>
-          <p className="text-2xl font-semibold text-stone-900">{averageMood.toFixed(1)}</p>
+          <p className="mt-1 text-xs text-stone-500">Seven-day signal from check-ins.</p>
         </div>
       </div>
 
-      <div className="mt-5 flex items-end justify-between gap-3 overflow-x-auto pb-1">
-        {recentEntries.map(entry => (
-          <MoodBar key={entry.id} entry={entry} />
-        ))}
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">Avg Mood</p>
+          <p className={`mt-1 text-2xl font-semibold ${tone(moodAvg)}`}>{moodAvg === null ? '-' : moodAvg.toFixed(1)}</p>
+        </div>
+        <div className="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-stone-500">Avg Energy</p>
+          <p className={`mt-1 text-2xl font-semibold ${tone(energyAvg)}`}>{energyAvg === null ? '-' : energyAvg.toFixed(1)}</p>
+        </div>
       </div>
 
-      {latest && (
-        <div className="mt-5 rounded-lg border border-stone-100 bg-stone-50 px-4 py-3">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-medium text-stone-700">Latest reflection</p>
-              <p className="mt-1 text-xs text-stone-400">{formatLoggedAt(latest.loggedAt)}</p>
-            </div>
-            <span className="text-xs font-semibold" style={{ color: getMoodMeta(latest.score).color }}>
-              {getMoodMeta(latest.score).label}
-            </span>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div>
+          <p className="mb-2 text-[11px] font-medium text-stone-600">Daily mood</p>
+          <div className="flex h-16 items-end gap-1.5 rounded-md border border-stone-100 px-2 py-2">
+            {dailyMood.length ? dailyMood.map((point, idx) => (
+              <div
+                key={`${point.date}-${idx}`}
+                className="w-3 rounded-sm bg-stone-700"
+                style={{ height: `${Math.max(8, ((point.avg_score ?? 0) / 5) * 100)}%` }}
+                title={`${point.date}: ${point.avg_score ?? '-'} (${point.count})`}
+              />
+            )) : <p className="text-xs text-stone-400">No mood data.</p>}
           </div>
-          <p className="mt-3 text-sm leading-relaxed text-stone-700">
-            {latest.note || 'No note added. The score stands on its own.'}
-          </p>
-          {latest.factors.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {latest.factors.map(factor => (
-                <span
-                  key={factor}
-                  className="rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-500"
-                >
-                  {factorLabelMap[factor]}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
-      )}
+        <div>
+          <p className="mb-2 text-[11px] font-medium text-stone-600">Daily energy</p>
+          <div className="flex h-16 items-end gap-1.5 rounded-md border border-stone-100 px-2 py-2">
+            {dailyEnergy.length ? dailyEnergy.map((point, idx) => (
+              <div
+                key={`${point.date}-${idx}`}
+                className="w-3 rounded-sm bg-stone-500"
+                style={{ height: `${Math.max(8, ((point.avg_energy ?? 0) / 5) * 100)}%` }}
+                title={`${point.date}: ${point.avg_energy ?? '-'} (${point.count})`}
+              />
+            )) : <p className="text-xs text-stone-400">No energy data.</p>}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        <p className="mb-2 text-xs font-medium text-stone-700">Source comparison</p>
+        <div className="space-y-2">
+          {bySource.map(source => (
+            <div key={source.source} className="grid grid-cols-[86px_1fr_auto] items-center gap-2">
+              <span className="text-xs text-stone-600 capitalize">{source.source.replace('_', ' ')}</span>
+              <div className="h-2 rounded-full bg-stone-100">
+                <div
+                  className="h-2 rounded-full bg-stone-600"
+                  style={{ width: `${(source.count / maxSourceCount) * 100}%` }}
+                />
+              </div>
+              <span className="text-xs text-stone-500">{source.count}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-3">
+        <p className="text-xs font-medium text-stone-700">Top labels + latest AI read</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {topLabels.length ? topLabels.map(item => (
+            <span key={item.label} className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[11px] text-stone-600">
+              {labelMap[item.label] ?? item.label} x{item.count}
+            </span>
+          )) : <span className="text-xs text-stone-400">No labels logged.</span>}
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-stone-700">
+          {latestBriefing?.mood_summary || 'No briefing mood summary yet.'}
+        </p>
+      </div>
     </div>
   );
 }

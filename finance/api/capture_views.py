@@ -31,6 +31,7 @@ from finance.models import (
 from finance.services import cycle as cycle_service
 from intelligence.models import AIInteraction
 from intelligence.tools import FINANCE_CAPTURE_TOOLS
+from mood.api.serializers import MoodSerializer
 from people.models import Contact
 
 from decimal import Decimal
@@ -76,15 +77,21 @@ TRIGGER_GUIDANCE = {
 
 
 class MockFinanceToolUseBlock:
-    def __init__(self, input_data):
+    def __init__(self, input_data, name='create_transaction'):
         self.type = 'tool_use'
-        self.name = 'create_transaction'
+        self.name = name
         self.input = input_data
 
 
 class MockFinanceMessage:
     def __init__(self, tool_input):
-        self.content = [MockFinanceToolUseBlock(tool_input)]
+        if isinstance(tool_input, list):
+            self.content = [
+                MockFinanceToolUseBlock(item['input'], item.get('name', 'create_transaction'))
+                for item in tool_input
+            ]
+        else:
+            self.content = [MockFinanceToolUseBlock(tool_input)]
 
 
 def _normalize(text: str) -> str:
@@ -271,6 +278,59 @@ def _create_capture_trigger_events(user, tx, raw: str, trigger_kinds: list[str])
         )
 
 
+def _extract_finance_tool_calls(message):
+    transaction_calls = []
+    mood_calls = []
+    raw_content = []
+
+    for block in message.content:
+        block_type = getattr(block, 'type', None)
+        block_name = getattr(block, 'name', None)
+        raw_content.append({
+            'type': block_type or '?',
+            'name': block_name,
+            'text': getattr(block, 'text', None),
+        })
+        if block_type != 'tool_use' or not isinstance(getattr(block, 'input', None), dict):
+            continue
+        if block_name == 'create_transaction':
+            transaction_calls.append(block.input)
+        elif block_name == 'create_mood':
+            mood_calls.append(block.input)
+
+    return transaction_calls, mood_calls, raw_content
+
+
+def _create_mood_from_tool_call(*, request, tx, mood_output: dict, resolved_context=None):
+    if not mood_output:
+        return None
+
+    payload = {
+        'captured_at': tx.occurred_at.isoformat(),
+        'score': mood_output.get('score'),
+        'energy': mood_output.get('energy'),
+        'labels': mood_output.get('labels') or [],
+        'note': str(mood_output.get('note') or ''),
+        'mode': 'point',
+        'role': mood_output.get('role') or 'spend',
+        'source_kind': mood_output.get('source_kind') or 'finance_capture',
+        'transaction': tx.pk,
+        'context': resolved_context.pk if resolved_context else None,
+    }
+    payload = {key: value for key, value in payload.items() if value is not None}
+
+    serializer = MoodSerializer(data=payload, context={'request': request})
+    if not serializer.is_valid():
+        logger.warning(
+            'finance_capture: create_mood failed validation transaction=%s errors=%s',
+            tx.pk,
+            serializer.errors,
+        )
+        return None
+
+    return serializer.save()
+
+
 def _create_prespent_from_capture(
     *,
     request_user,
@@ -437,17 +497,9 @@ class TransactionCaptureView(APIView):
                 )
                 return Response({'error': 'Could not reach the AI service.'}, status=502)
 
-        tool_calls = []
-        for block in message.content:
-            if getattr(block, 'type', None) == 'tool_use' and getattr(block, 'name', None) == 'create_transaction':
-                if isinstance(block.input, dict):
-                    tool_calls.append(block.input)
+        tool_calls, mood_tool_calls, raw_content = _extract_finance_tool_calls(message)
 
         if len(tool_calls) != 1:
-            raw_content = [
-                {'type': getattr(block, 'type', '?'), 'text': getattr(block, 'text', None)}
-                for block in message.content
-            ]
             AIInteraction.objects.create(
                 user=request.user,
                 raw_input=raw,
@@ -504,7 +556,6 @@ class TransactionCaptureView(APIView):
             'location_class': claude_output.get('location_class', 'unknown'),
             'alcohol_involved': bool(claude_output.get('alcohol_involved', False)),
             'social_context': _resolve_social_context(request.user, claude_output.get('social_context')),
-            'mood': claude_output.get('mood', ''),
             'income_source': _resolve_income_source(request.user, claude_output.get('income_source')),
         }
         trigger_kinds = _resolve_trigger_kinds(claude_output.get('trigger_kinds'))
@@ -556,15 +607,27 @@ class TransactionCaptureView(APIView):
             is_reviewed=False,
         )
         _create_capture_trigger_events(request.user, tx, raw, trigger_kinds)
+        created_mood = None
+        if mood_tool_calls:
+            created_mood = _create_mood_from_tool_call(
+                request=request,
+                tx=tx,
+                mood_output=mood_tool_calls[0],
+                resolved_context=resolved_context,
+            )
 
         AIInteraction.objects.create(
             user=request.user,
             raw_input=raw,
             context=resolved_context,
-            claude_output=claude_output,
+            claude_output={
+                'create_transaction': claude_output,
+                'create_mood': mood_tool_calls[0] if mood_tool_calls else None,
+            },
             confirmed_payload={
                 **payload,
                 'trigger_kinds': trigger_kinds,
+                'mood_id': created_mood.pk if created_mood else None,
             },
             outcome=AIInteraction.Outcome.CONFIRMED,
         )
@@ -657,9 +720,9 @@ def _resolve_contact_from_output(user, claude_output: dict, confidence: float):
 
 
 def _call_claude(raw: str, stable_context: str):
-    """Calls Claude and returns (claude_output_dict, error_msg). One must be None."""
+    """Calls Claude and returns (transaction_output, mood_output, error_msg)."""
     if config('IS_CLAUDE_TESTING', default=False, cast=bool):
-        return {'amount_kes': 1000, 'direction': 'out', 'note': raw, 'confidence': 0.99}, None
+        return {'amount_kes': 1000, 'direction': 'out', 'note': raw, 'confidence': 0.99}, None, None
     try:
         client = anthropic.Anthropic(api_key=config('ANTHROPIC_API_KEY'))
         message = client.messages.create(
@@ -670,17 +733,13 @@ def _call_claude(raw: str, stable_context: str):
             messages=[{'role': 'user', 'content': raw}],
         )
     except (anthropic.AuthenticationError, anthropic.RateLimitError, anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
-        return None, str(exc)
+        return None, None, str(exc)
 
-    tool_calls = [
-        block.input for block in message.content
-        if getattr(block, 'type', None) == 'tool_use'
-        and getattr(block, 'name', None) == 'create_transaction'
-        and isinstance(block.input, dict)
-    ]
+    tool_calls, mood_tool_calls, _raw_content = _extract_finance_tool_calls(message)
     if len(tool_calls) != 1:
-        return None, 'Capture one finance item at a time.'
-    return tool_calls[0], None
+        return None, None, 'Capture one finance item at a time.'
+    mood_output = mood_tool_calls[0] if mood_tool_calls else None
+    return tool_calls[0], mood_output, None
 
 
 def _resolve_context_from_output(claude_output, resolved_envelope, job_context_slug):
@@ -755,7 +814,7 @@ class TransactionCapturePreviewView(APIView):
         contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
         raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
         logger.debug('finance_capture_preview: contact_hints=%r', contact_hints)
-        claude_output, err = _call_claude(raw_for_claude, stable_context)
+        claude_output, mood_output, err = _call_claude(raw_for_claude, stable_context)
         if err:
             return Response({'error': err}, status=422)
 
@@ -798,6 +857,7 @@ class TransactionCapturePreviewView(APIView):
             return Response({
                 'raw': raw, 'is_prespent': True, 'confidence': confidence,
                 'trigger_kinds': trigger_kinds, 'transaction': None,
+                'mood': None,
                 'prespent': prespent_preview, 'debt_action': None,
                 'new_debt': None, 'resolved_debt': None,
                 'all_debts': all_debts, 'warnings': warnings,
@@ -815,7 +875,6 @@ class TransactionCapturePreviewView(APIView):
             'location_class': claude_output.get('location_class', 'unknown'),
             'alcohol_involved': bool(claude_output.get('alcohol_involved', False)),
             'social_context': _resolve_social_context(request.user, claude_output.get('social_context')),
-            'mood': claude_output.get('mood', ''),
             'income_source': _resolve_income_source(request.user, claude_output.get('income_source')),
             'context': resolved_context.pk if resolved_context else None,
             'context_slug': resolved_context.slug if resolved_context else job_context_slug,
@@ -828,6 +887,7 @@ class TransactionCapturePreviewView(APIView):
         return Response({
             'raw': raw, 'is_prespent': False, 'confidence': confidence,
             'trigger_kinds': trigger_kinds, 'transaction': tx_preview,
+            'mood': mood_output,
             'prespent': None, 'debt_action': debt_action,
             'new_debt': new_debt_data, 'resolved_debt': resolved_debt,
             'all_debts': all_debts, 'warnings': warnings,
@@ -882,6 +942,15 @@ class TransactionCaptureConfirmView(APIView):
 
         tx = serializer.save(cycle=cycle, source='capture', confidence=confidence, raw_capture_text=raw, is_reviewed=False)
         _create_capture_trigger_events(request.user, tx, raw, trigger_kinds)
+        mood_output = data.get('mood')
+        created_mood = None
+        if isinstance(mood_output, dict):
+            created_mood = _create_mood_from_tool_call(
+                request=request,
+                tx=tx,
+                mood_output=mood_output,
+                resolved_context=resolved_context,
+            )
 
         create_debt = data.get('create_debt')
         if create_debt and isinstance(create_debt, dict):
@@ -896,7 +965,12 @@ class TransactionCaptureConfirmView(APIView):
 
         AIInteraction.objects.create(
             user=request.user, raw_input=raw, context=resolved_context,
-            claude_output={}, confirmed_payload={**tx_payload, 'trigger_kinds': trigger_kinds},
+            claude_output={'create_mood': mood_output if isinstance(mood_output, dict) else None},
+            confirmed_payload={
+                **tx_payload,
+                'trigger_kinds': trigger_kinds,
+                'mood_id': created_mood.pk if created_mood else None,
+            },
             outcome=AIInteraction.Outcome.CONFIRMED,
         )
         return Response({'capture_type': 'transaction', 'transaction': TransactionSerializer(tx).data}, status=201)

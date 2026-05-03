@@ -28,6 +28,7 @@ from finance.models import (
 )
 from finance.services import cycle as cycle_service
 from finance.services.envelopes import remaining, spent, telescoping_check
+from mood.api.serializers import MoodSerializer
 
 
 class EnvelopeSerializer(serializers.ModelSerializer):
@@ -133,6 +134,8 @@ class FinanceCycleWriteSerializer(serializers.ModelSerializer):
 
 
 class TransactionSerializer(serializers.ModelSerializer):
+    moods = MoodSerializer(many=True, read_only=True)
+
     class Meta:
         model = Transaction
         fields = [
@@ -140,6 +143,7 @@ class TransactionSerializer(serializers.ModelSerializer):
             'amount_kes', 'occurred_at', 'payment_method',
             'counterparty', 'counterparty_contact', 'note',
             'location_class', 'alcohol_involved', 'social_context', 'mood',
+            'moods',
             'income_source', 'is_cash_advance', 'debt', 'pair_id',
             'source', 'confidence', 'raw_capture_text', 'is_reviewed',
             'created_at',

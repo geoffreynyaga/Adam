@@ -84,6 +84,22 @@ export type MoodTag =
   | 'celebratory'
   | 'neutral';
 
+export interface FinanceMood {
+  id: number;
+  context: number | null;
+  score: number | null;
+  energy: number | null;
+  labels: string[];
+  note: string;
+  captured_at: string;
+  mode: string;
+  range_start: string | null;
+  range_end: string | null;
+  role: string;
+  source_kind: string;
+  transaction: number | null;
+}
+
 export interface Transaction {
   id: number;
   cycle: number;
@@ -101,6 +117,7 @@ export interface Transaction {
   alcohol_involved: boolean;
   social_context: string;
   mood: MoodTag;
+  moods: FinanceMood[];
   income_source: string;
   is_cash_advance: boolean;
   debt: number | null;
@@ -154,13 +171,13 @@ export interface InterContextTransfer {
   outstanding_amount_kes: string;
 }
 
-export interface FinanceCaptureResult {
+interface FinanceCaptureResult {
   capture_type: 'transaction' | 'prespent';
   transaction?: Transaction;
   prespent?: PreSpentItem;
 }
 
-export interface Debt {
+interface Debt {
   id: number;
   name: string;
   kind: string;
@@ -194,13 +211,20 @@ export interface CapturePreview {
     location_class: string;
     alcohol_involved: boolean;
     social_context: string;
-    mood: string;
     income_source: string;
     context: number | null;
     context_slug: string;
     envelope: number | null;
     envelope_name: string | null;
     debt?: number;
+  } | null;
+  mood: {
+    score?: number | null;
+    energy?: number | null;
+    labels: string[];
+    note?: string;
+    role: string;
+    source_kind: string;
   } | null;
   prespent: {
     amount_kes: string;
@@ -227,11 +251,12 @@ export interface ConfirmPayload {
   confidence: number;
   trigger_kinds: string[];
   transaction?: CapturePreview['transaction'] & { debt?: number | null };
+  mood?: CapturePreview['mood'];
   prespent?: CapturePreview['prespent'];
   create_debt?: { name: string; kind: string } | null;
 }
 
-export interface RegulationSubstitute {
+interface RegulationSubstitute {
   id: number;
   name: string;
   category: string;

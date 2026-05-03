@@ -19,29 +19,49 @@ function EnvelopeCard({ env }: { env: Envelope }) {
   const telescoping = env.telescoping_notice;
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white px-3 py-2.5">
+    <div className="rounded-[14px] border border-ink/15 bg-white px-4 py-3.5">
       <div className="mb-1.5 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className={`truncate text-sm font-medium ${low ? 'text-red-700' : warn ? 'text-[#EA580C]' : 'text-stone-800'}`}>
+            <span
+              className={`truncate text-[14.5px] font-medium tracking-[-0.005em] ${low ? 'text-red-700' : warn ? 'text-[#EA580C]' : 'text-ink'}`}
+              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            >
               {env.name}
             </span>
             {env.is_fixed && (
-              <span className="rounded border border-stone-200 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-stone-400">
+              <span
+                className="rounded-full border border-ink/15 px-2 py-0.5 text-[9.5px] uppercase tracking-[0.08em] text-mute"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              >
                 fixed
               </span>
             )}
           </div>
-          <p className="mt-1 text-[11px] text-stone-400">
+          <p
+            className="mt-1 text-[10.5px] font-medium tracking-[0.04em] text-mute"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
             {spent.toLocaleString()} spent · {allocated.toLocaleString()} alloc
           </p>
         </div>
-        <span className={`shrink-0 text-[11px] font-medium ${low ? 'text-red-600' : warn ? 'text-[#EA580C]' : 'text-stone-500'}`}>
-          {low ? `${Math.abs(remaining).toLocaleString()} over` : `${remaining.toLocaleString()} left`}
-        </span>
+        <div className="shrink-0 text-right">
+          <span
+            className={`text-[13px] font-semibold tracking-[0.01em] ${low ? 'text-red-600' : warn ? 'text-[#EA580C]' : 'text-ink-2'}`}
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
+            {low ? `${Math.abs(remaining).toLocaleString()}` : `${remaining.toLocaleString()}`}
+          </span>
+          <span
+            className="ml-1 text-[11px] font-medium lowercase tracking-normal text-mute"
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          >
+            {low ? 'over' : 'left'}
+          </span>
+        </div>
       </div>
 
-      <div className="h-1 overflow-hidden rounded-full bg-stone-100">
+      <div className="h-1 overflow-hidden rounded-full bg-ink/5">
         <div
           className={`h-full rounded-full ${low ? 'bg-red-500' : warn ? 'bg-[#EA580C]' : 'bg-stone-400'}`}
           style={{ width: `${Math.min(100, used)}%` }}
@@ -49,7 +69,7 @@ function EnvelopeCard({ env }: { env: Envelope }) {
       </div>
 
       {telescoping && (
-        <p className="mt-2 text-[11px] leading-relaxed text-stone-500">
+        <p className="mt-2 text-[11px] leading-relaxed text-ink-2">
           {telescoping.message}
         </p>
       )}
@@ -59,7 +79,7 @@ function EnvelopeCard({ env }: { env: Envelope }) {
 
 export function EnvelopeGrid({ envelopes }: EnvelopeGridProps) {
   if (envelopes.length === 0) {
-    return <p className="text-stone-400 text-sm">No envelopes for this cycle.</p>;
+    return <p className="text-mute text-sm">No envelopes for this cycle.</p>;
   }
 
   const ordered = [...envelopes].sort((a, b) => a.priority - b.priority || a.name.localeCompare(b.name));

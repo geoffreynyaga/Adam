@@ -2,16 +2,16 @@
 Anthropic tool schemas for the capture pipeline.
 
 Claude receives these schemas and returns tool_use blocks.
-Django post-processes the output: resolves @handles → Contact IDs,
-resolves /slugs → Project IDs, then validates through DRF serializers.
+Django post-processes the output: resolves @handles -> Contact IDs,
+resolves /slugs -> Project IDs, then validates through DRF serializers.
 """
 
 CREATE_TASK_TOOL = {
     "name": "create_task",
     "description": (
         "Create a structured task from the user's capture note. "
-        "Return @handles and /slugs exactly as written — never resolve them to IDs. "
-        "Call this tool ONCE PER DISTINCT ACTION — emit as many calls as needed, no limit. "
+        "Return @handles and /slugs exactly as written - never resolve them to IDs. "
+        "Call this tool ONCE PER DISTINCT ACTION - emit as many calls as needed, no limit. "
         "When in doubt whether two actions are separate tasks, split them."
     ),
     "input_schema": {
@@ -21,7 +21,7 @@ CREATE_TASK_TOOL = {
                 "type": "string",
                 "description": (
                     "Rewrite the user's input into a concise task title starting with an imperative verb. "
-                    "Treat the user's input as raw material — never echo filler phrases like 'I need to', "
+                    "Treat the user's input as raw material - never echo filler phrases like 'I need to', "
                     "'should probably', 'there's a', or 'I was thinking about'. "
                     "Condense to: verb + object + key qualifier only. Max 8 words. "
                     "Examples: 'Review auth PR', 'Submit Q2 forecast', 'Chase Acme invoice', "
@@ -30,7 +30,7 @@ CREATE_TASK_TOOL = {
             },
             "job_context": {
                 "type": "string",
-                "description": "Echo the job_context slug provided in the system context exactly — never override or infer it.",
+                "description": "Echo the job_context slug provided in the system context exactly - never override or infer it.",
             },
             "priority": {
                 "type": "integer",
@@ -38,8 +38,8 @@ CREATE_TASK_TOOL = {
                 "maximum": 5,
                 "description": (
                     "1 = highest urgency. Default 3. "
-                    "Use 1–2 for: urgent, asap, critical, today, hard deadline. "
-                    "Use 4–5 for: someday, low priority, nice-to-have."
+                    "Use 1-2 for: urgent, asap, critical, today, hard deadline. "
+                    "Use 4-5 for: someday, low priority, nice-to-have."
                 ),
             },
             "deadline": {
@@ -62,12 +62,12 @@ CREATE_TASK_TOOL = {
                 "items": {"type": "string"},
                 "description": (
                     "List of @handles for people involved in this task. "
-                    "A Known Contacts list is appended to the user message — "
+                    "A Known Contacts list is appended to the user message - "
                     "each entry has handle, name, aliases, desc, and context. "
                     "RULE: for every person mentioned in the text or title, "
                     "check the Known Contacts list and use their exact handle if you match them "
                     "by name, handle, alias, OR desc field. "
-                    "Example: desc says 'my daughter', note says 'for my daughter' — match, use that handle. "
+                    "Example: desc says 'my daughter', note says 'for my daughter' - match, use that handle. "
                     "If you put @someone in the title, include @someone in collaborators too. "
                     "If no match is found in the list, return the name as written. "
                     "Omit field entirely if no people are mentioned."
@@ -113,7 +113,7 @@ CREATE_TRANSACTION_TOOL = {
     "description": (
         "Create a single finance transaction from the user's capture note. "
         "Emit exactly one tool call per capture. If the note contains multiple money events, "
-        "do not guess — return no tool call. "
+        "do not guess - return no tool call. "
         "Only the 5 required fields must be set. Omit any optional field you are not confident about; "
         "the server will fill defaults. Prefer omission over guessing."
     ),
@@ -179,7 +179,7 @@ CREATE_TRANSACTION_TOOL = {
                 "type": "string",
                 "description": (
                     "The person, merchant, or entity on the other side of the transaction. "
-                    "Set this whenever the note names or implies one — do not omit. "
+                    "Set this whenever the note names or implies one - do not omit. "
                     "Examples: 'sister', 'mum', 'dad', 'wife', 'friend', '@handle', 'Naivas', 'KCB', 'landlord', 'mechanic'. "
                     "Use the exact word or name from the note. Do not invent one if not mentioned."
                 ),
@@ -188,9 +188,9 @@ CREATE_TRANSACTION_TOOL = {
                 "type": "string",
                 "description": (
                     "The handle of the counterparty from the Known Contacts list (no @ symbol). "
-                    "RULE: if you matched the counterparty to anyone in the Known Contacts list — "
-                    "by name, handle, alias, OR desc field — you MUST set this field. "
-                    "Example: desc says 'my daughter', note says 'for my daughter' → match, set handle. "
+                    "RULE: if you matched the counterparty to anyone in the Known Contacts list - "
+                    "by name, handle, alias, OR desc field - you MUST set this field. "
+                    "Example: desc says 'my daughter', note says 'for my daughter' -> match, set handle. "
                     "Setting `counterparty` to a known contact's name without also setting this field is wrong. "
                     "Omit ONLY when the counterparty is a merchant, business, or someone not in the Known Contacts list."
                 ),
@@ -201,14 +201,14 @@ CREATE_TRANSACTION_TOOL = {
                     "Optional. Use for promissory captures when is_prespent=true. "
                     "If the user mentions a contact with @handle, return that exact handle here. "
                     "If no saved contact exists and the user names a relation or free-text person, return the plain label here "
-                    "(for example 'sister', 'friend', 'Mary')."
+                    "(for example 'sister', 'friend', 'neighbor')."
                 ),
             },
             "location_class": {
                 "type": "string",
                 "enum": ["at_home", "out_of_home", "unknown"],
                 "description": (
-                    "Set this whenever the spatial context can be inferred — do not omit when the context is obvious. "
+                    "Set this whenever the spatial context can be inferred - do not omit when the context is obvious. "
                     "Use 'out_of_home' when the spend clearly happened away from home: supermarket, shop, mall, "
                     "restaurant, bar, club, petrol station, pharmacy, hospital, office, market, CBD, town, matatu, "
                     "uber, delivery pickup, or any named place. "
@@ -224,21 +224,8 @@ CREATE_TRANSACTION_TOOL = {
                 "type": "string",
                 "description": (
                     "Optional. Slug from the social_context list injected in the system context. "
-                    "Only use a slug that appears in that list — never invent. "
+                    "Only use a slug that appears in that list - never invent. "
                     "Omit the field when the note does not clearly signal social context."
-                ),
-            },
-            "mood": {
-                "type": "string",
-                "enum": ["happy", "sad", "angry", "ashamed", "anxious", "guilty", "celebratory", "neutral"],
-                "description": (
-                    "Optional. Infer from emotional words in the note: "
-                    "'feeling like shit / guilty / bummed' → sad or guilty; "
-                    "'celebrated / finally / treat' → celebratory; "
-                    "'pissed / annoyed' → angry; "
-                    "'worried / stressed' → anxious; "
-                    "'ashamed / embarrassed / should not have' → ashamed. "
-                    "Omit if the note has no emotional signal."
                 ),
             },
             "income_source": {
@@ -324,5 +311,151 @@ CREATE_TRANSACTION_TOOL = {
     },
 }
 
+CREATE_MOOD_TOOL = {
+    "name": "create_mood",
+    "description": (
+        "Create a mood signal related to a capture. "
+        "Use this only when the user's note contains an emotional signal. "
+        "For finance capture, emit this after create_transaction with role='spend' "
+        "and source_kind='finance_capture'."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "Optional valence score from 0 empty to 5 bright. Omit if not clear.",
+            },
+            "energy": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5,
+                "description": "Optional activation score from 0 flat to 5 wired. Omit if not clear.",
+            },
+            "labels": {
+                "type": "array",
+                "items": {
+                    "type": "string",
+                    "enum": [
+                        "angry",
+                        "sad",
+                        "anxious",
+                        "guilty",
+                        "ashamed",
+                        "celebratory",
+                        "happy",
+                        "burnout",
+                        "restless",
+                        "lonely",
+                        "overstimulated",
+                        "clear",
+                        "grounded",
+                        "appreciated",
+                        "procrastinating",
+                        "hyperfocused",
+                        "rejected",
+                        "criticized",
+                        "dismissed",
+                        "tired",
+                        "hungry",
+                    ],
+                },
+                "description": "One or more mood labels inferred directly from the note. Never use neutral.",
+            },
+            "note": {
+                "type": "string",
+                "description": "Optional short note preserving the emotional wording from the capture.",
+            },
+            "role": {
+                "type": "string",
+                "enum": ["standalone", "pre", "during", "post", "spend", "inferred"],
+                "description": "Use spend for finance capture mood.",
+            },
+            "source_kind": {
+                "type": "string",
+                "enum": [
+                    "manual_ui",
+                    "focus_session_ui",
+                    "finance_capture",
+                    "meeting_post_capture",
+                    "agent_inferred",
+                    "voice",
+                ],
+                "description": "Use finance_capture for finance capture mood.",
+            },
+            "transaction_id": {
+                "type": "integer",
+                "description": "Set by the server after create_transaction succeeds. Omit in the model response.",
+            },
+            "focus_session_id": {"type": "integer"},
+            "meeting_id": {"type": "integer"},
+            "task_id": {"type": "integer"},
+        },
+        "required": ["labels", "role", "source_kind"],
+    },
+}
+
+CREATE_DISTRACTION_TOOL = {
+    "name": "create_distraction",
+    "description": (
+        "Log a single distraction event within a focus session. "
+        "Emit one call per distraction event. "
+        "at_seconds is the offset in seconds from session start."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "type": {
+                "type": "string",
+                "enum": [
+                    "mattermost",
+                    "phone",
+                    "email",
+                    "social_media",
+                    "person",
+                    "hunger",
+                    "fatigue",
+                    "anxiety",
+                    "hyperfocus_drift",
+                    "environment",
+                    "other",
+                ],
+                "description": "Category of distraction. Use hyperfocus_drift when the user got pulled into a different intense task.",
+            },
+            "at_seconds": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Seconds from session start when the distraction occurred. Compute from session_started_at if a clock time is given; otherwise use elapsed_seconds from context.",
+            },
+            "note": {
+                "type": "string",
+                "description": "Short verbatim phrase from the user's text describing the distraction. Max 100 chars.",
+            },
+        },
+        "required": ["type", "at_seconds"],
+    },
+}
+
+UPDATE_SESSION_NOTES_TOOL = {
+    "name": "update_session_notes",
+    "description": (
+        "Append text to a focus session's notes field. "
+        "Use for observations, ideas, tasks remembered, or anything that is not a distraction event or emotional signal."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "append": {
+                "type": "string",
+                "description": "The text to append to the session notes. Preserve the user's wording. Do not rewrite into a task title.",
+            },
+        },
+        "required": ["append"],
+    },
+}
+
 ALL_TOOLS = [CREATE_TASK_TOOL]
-FINANCE_CAPTURE_TOOLS = [CREATE_TRANSACTION_TOOL]
+FINANCE_CAPTURE_TOOLS = [CREATE_TRANSACTION_TOOL, CREATE_MOOD_TOOL]
+FOCUS_REVIEW_TOOLS = [CREATE_DISTRACTION_TOOL, CREATE_MOOD_TOOL, UPDATE_SESSION_NOTES_TOOL]

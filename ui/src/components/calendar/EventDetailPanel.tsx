@@ -2,19 +2,24 @@ import {
   Meeting,
   MeetingSuggestion,
   SavedContact,
+  acceptMeeting,
+  addContactAlias,
   addMeetingNotes,
   approveMeetingSuggestion,
   dismissMeetingSuggestion,
   getMeetingSuggestions,
+  markMeetingUnattended,
   patchMeetingAttendees,
   saveContact,
   updateContactEmail,
 } from '@/api/calendar.api';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { cn } from '@/lib/utils';
+import { validateAttendeeInput } from './attendeeHelpers';
+import { getEventTimeRange } from './eventTimeRange';
 import { format } from 'date-fns';
-import { useState } from 'react';
 
 // ─── Suggestion item ──────────────────────────────────────────────────────────
 
@@ -133,6 +138,8 @@ function AttendeeChip({
   const [acting, setActing] = useState(false);
   const [done, setDone] = useState<'saved' | 'updated' | null>(null);
   const [existingName, setExistingName] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState('');
+  const [showEmailInput, setShowEmailInput] = useState(false);
 
   // The address we'd hand to the backend, falling back to the name field for
   // calendar clients that stuff the address there.
@@ -158,6 +165,28 @@ function AttendeeChip({
     setActing(true);
     try {
       await updateContactEmail(contact.id, offerableEmail);
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleSetEmailManually() {
+    if (!contact || acting || !emailInput.trim()) return;
+    setActing(true);
+    try {
+      await updateContactEmail(contact.id, emailInput.trim());
+      setDone('updated');
+    } finally {
+      setActing(false);
+    }
+  }
+
+  async function handleConfirmAlias() {
+    if (!contact || acting || !name) return;
+    setActing(true);
+    try {
+      await addContactAlias(contact.id, contact.aliases ?? '', name);
       setDone('updated');
     } finally {
       setActing(false);
@@ -216,21 +245,27 @@ function AttendeeChip({
           </div>
         )}
 
-        {/* Fuzzy match — offer to merge email into the contact */}
+        {/* Fuzzy match — offer to merge email into the contact, or confirm by name */}
         {contact && contact.is_fuzzy && !done && (
           <div className="flex items-center gap-1.5 mt-0.5">
             <p className="text-[10px] text-stone-500">{contact.full_name}</p>
-            {hasEmailToOffer && (
-              <>
-                <span className="text-[10px] text-stone-300">·</span>
-                <button
-                  onClick={handleUpdate}
-                  disabled={acting}
-                  className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
-                >
-                  {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
-                </button>
-              </>
+            <span className="text-[10px] text-stone-300">·</span>
+            {hasEmailToOffer ? (
+              <button
+                onClick={handleUpdate}
+                disabled={acting}
+                className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+              >
+                {acting ? 'Merging...' : `Merge into ${contact.full_name}?`}
+              </button>
+            ) : (
+              <button
+                onClick={handleConfirmAlias}
+                disabled={acting}
+                className="text-[10px] text-stone-400 hover:text-stone-700 underline underline-offset-2 transition-colors disabled:opacity-50"
+              >
+                {acting ? 'Confirming...' : `Confirm as ${contact.full_name}?`}
+              </button>
             )}
           </div>
         )}
@@ -288,13 +323,8 @@ function AttendeeAdder({
   });
 
   function handleAdd() {
-    const name = newName.trim();
-    const email = newEmail.trim().toLowerCase();
-    if (!name && !email) { setAddError('Enter a name or email.'); return; }
-    const dup = attendees.some(
-      a => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
-    );
-    if (dup) { setAddError('Already in the list.'); return; }
+    const { name, email, error } = validateAttendeeInput(newName, newEmail, attendees);
+    if (error) { setAddError(error); return; }
     setAddError('');
     setContactNote('');
 
@@ -373,15 +403,7 @@ export function EventDetailPanel({
   isLoading: boolean;
   onClose: () => void;
 }) {
-  const startDate = event.starts_at ? new Date(event.starts_at) : null;
-  const endDate = event.ends_at ? new Date(event.ends_at) : null;
-  const startFmt = startDate && !isNaN(startDate.getTime()) ? format(startDate, 'EEE d MMM, HH:mm') : '';
-  const endFmt = endDate && !isNaN(endDate.getTime()) ? format(endDate, 'HH:mm') : '';
-  const durationMs = startDate && endDate ? endDate.getTime() - startDate.getTime() : 0;
-  const durationMin = Math.round(durationMs / 60000);
-  const durationLabel = durationMin < 60
-    ? `${durationMin}m`
-    : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
+  const { startFmt, endFmt, durationLabel } = getEventTimeRange(event.starts_at, event.ends_at);
 
   const dotColor = event.job_context?.color_hex ?? '#78716c';
   const qc = useQueryClient();
@@ -390,11 +412,30 @@ export function EventDetailPanel({
   const [notesDraft, setNotesDraft] = useState('');
   const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
   const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
+  const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    };
+  }, []);
 
   function handleAttendeesUpdated(updated: typeof localAttendees) {
     setLocalAttendees(updated);
     qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
   }
+
+  const unattendedMutation = useMutation({
+    mutationFn: () => markMeetingUnattended(event.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      setUnattendedState('marked');
+      undoTimerRef.current = setTimeout(() => {
+        setUnattendedState('idle');
+      }, 4000);
+    },
+  });
 
   const saveNotes = useMutation({
     mutationFn: () => addMeetingNotes(event.id, notesDraft),
@@ -467,6 +508,39 @@ export function EventDetailPanel({
           {event.is_cancelled && (
             <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
               This event was cancelled.
+            </div>
+          )}
+
+          {/* I wasn't there link */}
+          {event.focus_session?.status === 'completed' && (
+            <div className="flex items-center gap-2">
+              {unattendedState === 'idle' && (
+                <button
+                  onClick={() => unattendedMutation.mutate()}
+                  disabled={unattendedMutation.isPending}
+                  className="text-[11px] text-stone-400 hover:text-stone-600 transition-colors disabled:opacity-50"
+                >
+                  I wasn't there
+                </button>
+              )}
+              {unattendedState === 'marked' && (
+                <>
+                  <span className="text-[11px] text-stone-500">Marked unattended</span>
+                  <span className="text-stone-300 text-[11px]">·</span>
+                  <button
+                    onClick={() => {
+                      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                      acceptMeeting(event.id).then(() => {
+                        qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+                      }).catch(() => {});
+                      setUnattendedState('idle');
+                    }}
+                    className="text-[11px] text-stone-500 hover:text-stone-800 underline transition-colors"
+                  >
+                    Undo
+                  </button>
+                </>
+              )}
             </div>
           )}
 

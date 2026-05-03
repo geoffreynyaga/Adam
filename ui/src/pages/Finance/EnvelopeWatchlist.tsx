@@ -22,7 +22,7 @@ export function EnvelopeWatchlist({ envelopes }: EnvelopeWatchlistProps) {
     <section>
       <div className="flex items-center gap-3 mb-2">
         <span className="h-px w-3 bg-[#EA580C]" />
-        <h2 className="text-sm font-semibold text-stone-900">
+        <h2 className="text-sm font-semibold text-ink">
           Envelope pressure
         </h2>
       </div>
@@ -40,20 +40,20 @@ function EnvelopeWatchRow({ env }: { env: Envelope }) {
   const overspent = remaining < 0;
 
   return (
-    <div className="rounded-lg border border-stone-200 bg-white px-3 py-2.5">
+    <div className="rounded-lg border border-ink/15 bg-white px-3 py-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={`text-sm font-medium truncate ${overspent ? 'text-red-700' : 'text-stone-800'}`}>
+          <p className={`text-sm font-medium truncate ${overspent ? 'text-red-700' : 'text-ink'}`}>
             {env.name}
           </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-stone-500">
+          <p className="mt-0.5 text-[11px] leading-relaxed text-ink-2">
             {env.telescoping_notice!.message}
           </p>
-          <p className="mt-0.5 text-[11px] text-stone-400">
+          <p className="mt-0.5 text-[11px] text-mute">
             {parseFloat(env.spent_kes).toLocaleString()} of {parseFloat(env.allocated_kes).toLocaleString()} KES
           </p>
         </div>
-        <p className={`flex-shrink-0 text-xs font-medium ${overspent ? 'text-red-600' : 'text-stone-500'}`}>
+        <p className={`flex-shrink-0 text-xs font-medium ${overspent ? 'text-red-600' : 'text-ink-2'}`}>
           {overspent
             ? `${Math.abs(remaining).toLocaleString()} over`
             : `${remaining.toLocaleString()} left`}

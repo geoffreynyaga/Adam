@@ -1,15 +1,19 @@
 import {
+  AcceptMeetingResponse,
   SaveNotesPayload,
   StagedCalendarEvent,
+  acceptStagedEvent,
   patchStagedEventAttendees,
   saveStagedEventNotes,
 } from '@/api/calendar.api';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { format } from 'date-fns';
+import { createMood } from '@/api/mood.api';
 import { getJobContexts } from '@/api/contexts.api';
 import { getProjects } from '@/api/tasks.api';
-import { useState } from 'react';
+import { validateAttendeeInput } from './attendeeHelpers';
+import { getEventTimeRange } from './eventTimeRange';
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
 
@@ -25,7 +29,7 @@ function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors"
+      className="flex-shrink-0 p-1 transition-colors text-stone-400 hover:text-stone-700"
       aria-label="Close"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -39,7 +43,7 @@ function BackButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors flex items-center gap-1 text-xs"
+      className="flex items-center flex-shrink-0 gap-1 p-1 text-xs transition-colors text-stone-400 hover:text-stone-700"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <polyline points="15 18 9 12 15 6" />
@@ -76,19 +80,9 @@ function AttendeeEditor({
   });
 
   function handleAdd() {
-    const name = newName.trim();
-    const email = newEmail.trim().toLowerCase();
-
-    if (!name && !email) {
-      setAddError('Enter a name or email.');
-      return;
-    }
-
-    const duplicate = attendees.some(
-      (a) => (email && a.email?.toLowerCase() === email) || (name && a.name === name),
-    );
-    if (duplicate) {
-      setAddError('Already in the list.');
+    const { name, email, error } = validateAttendeeInput(newName, newEmail, attendees);
+    if (error) {
+      setAddError(error);
       return;
     }
 
@@ -111,13 +105,13 @@ function AttendeeEditor({
       </SectionLabel>
 
       {attendees.length === 0 && (
-        <p className="text-xs text-stone-400 mb-2">No attendees synced.</p>
+        <p className="mb-2 text-xs text-stone-400">No attendees synced.</p>
       )}
 
       {attendees.map((a, i) => (
         <div key={i} className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50 last:border-0">
           <div className="min-w-0">
-            {a.name && <p className="text-xs font-medium text-stone-700 truncate">{a.name}</p>}
+            {a.name && <p className="text-xs font-medium truncate text-stone-700">{a.name}</p>}
             {a.email && <p className="text-[10px] text-stone-400 truncate">{a.email}</p>}
             {!a.name && !a.email && <p className="text-xs text-stone-400">Unknown</p>}
           </div>
@@ -171,7 +165,7 @@ function NotesForm({
   defaultContextSlug,
 }: {
   event: StagedCalendarEvent;
-  onSaved: () => void;
+  onSaved: (result: AcceptMeetingResponse) => void;
   onBack: () => void;
   defaultContextSlug?: string;
 }) {
@@ -203,11 +197,14 @@ function NotesForm({
   const selectedProject = allProjects.find((p) => p.id === projectId) ?? null;
 
   const saveNotesMutation = useMutation({
-    mutationFn: (payload: SaveNotesPayload) => saveStagedEventNotes(event.id, payload),
-    onSuccess: () => {
+    mutationFn: async (payload: SaveNotesPayload) => {
+      await saveStagedEventNotes(event.id, payload);
+      return acceptStagedEvent(event.id);
+    },
+    onSuccess: (acceptResult) => {
       queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
       queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
-      onSaved();
+      onSaved(acceptResult);
     },
   });
 
@@ -226,7 +223,7 @@ function NotesForm({
     : '';
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+    <div className="flex-1 px-4 py-3 space-y-4 overflow-y-auto text-sm">
       <p className="text-xs text-stone-500">
         Paste the Gemini summary, choose where it belongs, then save it to your notes vault.
       </p>
@@ -239,7 +236,7 @@ function NotesForm({
           placeholder="Paste the Gemini meeting summary here..."
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          className="w-full text-xs border border-stone-200 rounded px-3 py-2 focus:outline-none focus:border-stone-400 resize-none"
+          className="w-full px-3 py-2 text-xs border rounded resize-none border-stone-200 focus:outline-none focus:border-stone-400"
         />
       </div>
 
@@ -280,7 +277,7 @@ function NotesForm({
         <SectionLabel>Project</SectionLabel>
         <button
           onClick={() => setProjectDropdownOpen((v) => !v)}
-          className="w-full flex items-center justify-between text-xs border border-stone-200 rounded px-3 py-2 hover:border-stone-300 transition-colors"
+          className="flex items-center justify-between w-full px-3 py-2 text-xs transition-colors border rounded border-stone-200 hover:border-stone-300"
         >
           <span className={selectedProject ? 'text-stone-700' : 'text-stone-400'}>
             {selectedProject ? selectedProject.title : 'None'}
@@ -300,9 +297,9 @@ function NotesForm({
         </button>
 
         {projectDropdownOpen && (
-          <div className="border border-t-0 border-stone-200 rounded-b overflow-hidden">
+          <div className="overflow-hidden border border-t-0 rounded-b border-stone-200">
             <div className="flex items-center gap-1.5 px-3 py-1.5 border-b border-stone-100">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-stone-400 flex-shrink-0">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="flex-shrink-0 text-stone-400">
                 <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
               <input
@@ -345,7 +342,7 @@ function NotesForm({
       {/* 1-on-1 toggle */}
       <button
         onClick={() => setIsOneOnOne((v) => !v)}
-        className="w-full flex items-center justify-between py-2 border-t border-stone-100"
+        className="flex items-center justify-between w-full py-2 border-t border-stone-100"
       >
         <div className="text-left">
           <p className="text-xs font-medium text-stone-700">1-on-1</p>
@@ -367,12 +364,12 @@ function NotesForm({
         disabled={!contextSlug || saveNotesMutation.isPending}
         className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
       >
-        {saveNotesMutation.isPending ? 'Saving...' : 'Save notes'}
+        {saveNotesMutation.isPending ? 'Saving...' : 'Save notes and accept'}
       </button>
 
       <button
         onClick={onBack}
-        className="w-full text-xs text-stone-400 hover:text-stone-600 transition-colors py-1"
+        className="w-full py-1 text-xs transition-colors text-stone-400 hover:text-stone-600"
       >
         Cancel
       </button>
@@ -381,6 +378,105 @@ function NotesForm({
 }
 
 // ─── Main panel ───────────────────────────────────────────────────────────────
+
+interface PostMeetingMoodPromptProps {
+  meetingId: number;
+  onDone: () => void;
+}
+
+function PostMeetingMoodPrompt({ meetingId, onDone }: PostMeetingMoodPromptProps) {
+  const [score, setScore] = React.useState<number | null>(null);
+  const [energy, setEnergy] = React.useState<number | null>(null);
+  const pendingRef = React.useRef<{ score: number | null; energy: number | null }>({ score: null, energy: null });
+
+  const save = useMutation({
+    mutationFn: (payload: { score: number | null; energy: number | null }) =>
+      createMood({
+        score: payload.score,
+        energy: payload.energy,
+        role: 'post',
+        meeting: meetingId,
+        source_kind: 'meeting_post_capture',
+      }),
+    onSuccess: () => onDone(),
+  });
+
+  function handlePillClick(kind: 'score' | 'energy', val: number) {
+    if (kind === 'score') {
+      setScore(val);
+      pendingRef.current.score = val;
+    } else {
+      setEnergy(val);
+      pendingRef.current.energy = val;
+    }
+    const { score: s, energy: e } = pendingRef.current;
+    if (s !== null && e !== null) {
+      save.mutate({ score: s, energy: e });
+    }
+  }
+
+  const pills = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <div className="px-4 py-4 border-t border-stone-100 bg-stone-50">
+      <div className="flex items-start justify-between mb-3">
+        <p className="text-xs font-semibold text-stone-800">How did that meeting feel?</p>
+        <button
+          onClick={onDone}
+          className="text-[10px] text-stone-400 hover:text-stone-600 transition-colors ml-2"
+        >
+          Skip
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <div>
+          <p className="text-[10px] text-stone-400 mb-1.5">Mood</p>
+          <div className="flex gap-1">
+            {pills.map((v) => (
+              <button
+                key={v}
+                onClick={() => handlePillClick('score', v)}
+                className={[
+                  'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
+                  score === v
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                ].join(' ')}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="text-[10px] text-stone-400 mb-1.5">Energy</p>
+          <div className="flex gap-1">
+            {pills.map((v) => (
+              <button
+                key={v}
+                onClick={() => handlePillClick('energy', v)}
+                className={[
+                  'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
+                  energy === v
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                ].join(' ')}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {save.isPending && (
+        <p className="text-[10px] text-stone-400 mt-2">Saving...</p>
+      )}
+    </div>
+  );
+}
 
 export function StagedEventDetailPanel({
   event: initialEvent,
@@ -395,19 +491,26 @@ export function StagedEventDetailPanel({
   // Track attendees locally so edits reflect immediately without a full refetch
   const [attendees, setAttendees] = useState(initialEvent.attendees_json);
   const [savedAsConfirmed, setSavedAsConfirmed] = useState(false);
+  const [acceptResult, setAcceptResult] = useState<AcceptMeetingResponse | null>(null);
+  const [showMoodPrompt, setShowMoodPrompt] = useState(false);
+  const queryClient = useQueryClient();
+
+  const acceptMutation = useMutation({
+    mutationFn: () => acceptStagedEvent(initialEvent.id),
+    onSuccess: (data) => {
+      setAcceptResult(data);
+      setSavedAsConfirmed(true);
+      queryClient.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      queryClient.invalidateQueries({ queryKey: ['calendar-staged-events'] });
+      if (data.meeting_ended) {
+        setShowMoodPrompt(true);
+      }
+    },
+  });
 
   const event = { ...initialEvent, attendees_json: attendees };
 
-  const startDate = event.starts_at ? new Date(event.starts_at) : null;
-  const endDate = event.ends_at ? new Date(event.ends_at) : null;
-  const startFmt = startDate && !isNaN(startDate.getTime()) ? format(startDate, 'EEE d MMM, HH:mm') : '';
-  const endFmt = endDate && !isNaN(endDate.getTime()) ? format(endDate, 'HH:mm') : '';
-  const durationMs = startDate && endDate ? endDate.getTime() - startDate.getTime() : 0;
-  const durationMin = Math.round(durationMs / 60000);
-  const durationLabel =
-    durationMin < 60
-      ? `${durationMin}m`
-      : `${Math.floor(durationMin / 60)}h${durationMin % 60 ? ` ${durationMin % 60}m` : ''}`;
+  const { startFmt, endFmt, durationLabel } = getEventTimeRange(event.starts_at, event.ends_at);
 
   return (
     <>
@@ -415,19 +518,19 @@ export function StagedEventDetailPanel({
       <div className="fixed inset-0 z-40" onPointerDown={onClose} />
 
       {/* Panel */}
-      <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-stone-200 shadow-xl flex flex-col z-50">
+      <div className="fixed inset-y-0 right-0 z-50 flex flex-col bg-white border-l shadow-xl w-80 border-stone-200">
 
         {/* Header */}
         <div className="flex items-start justify-between px-4 py-4 border-b border-stone-100">
-          <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
+          <div className="flex items-start flex-1 min-w-0 gap-2 pr-2">
             {mode === 'notes' ? (
               <BackButton onClick={() => setMode('detail')} />
             ) : (
-              <div className="flex items-start gap-2 min-w-0">
+              <div className="flex items-start min-w-0 gap-2">
                 {/* Dashed staging indicator */}
                 <span className="mt-1.5 w-2 h-2 rounded-full flex-shrink-0 border-2 border-dashed border-stone-400" />
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-stone-900 leading-snug">{event.title}</p>
+                  <p className="text-sm font-semibold leading-snug text-stone-900">{event.title}</p>
                   <p className="text-xs text-stone-400 mt-0.5">
                     {startFmt}{endFmt && ` – ${endFmt}`}
                     {durationLabel && (
@@ -446,7 +549,7 @@ export function StagedEventDetailPanel({
 
             {mode === 'notes' && (
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-stone-900 leading-snug">Add notes</p>
+                <p className="text-sm font-semibold leading-snug text-stone-900">Add notes</p>
                 <p className="text-xs text-stone-400 mt-0.5 truncate">{event.title}</p>
               </div>
             )}
@@ -456,16 +559,16 @@ export function StagedEventDetailPanel({
 
         {/* Body */}
         {mode === 'detail' && (
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
+          <div className="flex-1 px-4 py-3 space-y-4 overflow-y-auto text-sm">
 
             {savedAsConfirmed && (
-              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-3 py-2">
+              <div className="px-3 py-2 text-xs border rounded-md text-emerald-700 bg-emerald-50 border-emerald-200">
                 Notes saved. This event is now confirmed.
               </div>
             )}
 
             {event.is_cancelled && (
-              <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+              <div className="px-3 py-2 text-xs border rounded-md text-amber-700 bg-amber-50 border-amber-200">
                 This event was cancelled.
               </div>
             )}
@@ -487,14 +590,14 @@ export function StagedEventDetailPanel({
             {event.location && (
               <div>
                 <SectionLabel>Location</SectionLabel>
-                <p className="text-stone-700 text-xs">{event.location}</p>
+                <p className="text-xs text-stone-700">{event.location}</p>
               </div>
             )}
 
             {event.organizer_email && (
               <div>
                 <SectionLabel>Organizer</SectionLabel>
-                <p className="text-stone-700 text-xs">{event.organizer_email}</p>
+                <p className="text-xs text-stone-700">{event.organizer_email}</p>
               </div>
             )}
 
@@ -504,14 +607,33 @@ export function StagedEventDetailPanel({
               onAttendeesChange={setAttendees}
             />
 
-            <div className="pt-2 border-t border-stone-100">
+            <div className="pt-2 space-y-2 border-t border-stone-100">
+              {acceptMutation.isError && (
+                <p className="text-[10px] text-red-500">
+                  {(acceptMutation.error as Error).message}
+                </p>
+              )}
+              <button
+                onClick={() => acceptMutation.mutate()}
+                disabled={acceptMutation.isPending}
+                className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2.5 transition-colors disabled:opacity-50"
+              >
+                {acceptMutation.isPending ? 'Accepting...' : 'Accept'}
+              </button>
               <button
                 onClick={() => setMode('notes')}
-                className="w-full rounded-lg bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+                className="w-full text-center text-xs text-stone-400 hover:text-stone-600 transition-colors py-0.5"
               >
-                Add notes
+                Add notes first
               </button>
             </div>
+
+            {showMoodPrompt && acceptResult && (
+              <PostMeetingMoodPrompt
+                meetingId={acceptResult.id}
+                onDone={() => setShowMoodPrompt(false)}
+              />
+            )}
           </div>
         )}
 
@@ -520,9 +642,13 @@ export function StagedEventDetailPanel({
             event={event}
             defaultContextSlug={defaultContextSlug}
             onBack={() => setMode('detail')}
-            onSaved={() => {
+            onSaved={(acceptResult) => {
+              setAcceptResult(acceptResult);
               setSavedAsConfirmed(true);
               setMode('detail');
+              if (acceptResult.meeting_ended) {
+                setShowMoodPrompt(true);
+              }
             }}
           />
         )}

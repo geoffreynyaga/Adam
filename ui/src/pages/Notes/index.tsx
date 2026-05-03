@@ -78,20 +78,20 @@ export function Notes() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* ── File tree panel ── */}
-      <div className="w-56 flex-shrink-0 border-r border-stone-200 flex flex-col bg-white overflow-hidden">
-        <div className="px-3 py-3 border-b border-stone-100 flex items-center justify-between">
+      <div className="w-56 flex-shrink-0 border-r border-ink/15 flex flex-col bg-white overflow-hidden">
+        <div className="px-3 py-3 border-b border-ink/10 flex items-center justify-between">
           <span
-            className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-            style={{ fontFamily: 'Syne, ui-sans-serif' }}
+            className="text-[10px] font-bold uppercase tracking-widest text-mute"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
             Notes
           </span>
         </div>
         <div className="flex-1 overflow-y-auto py-1">
           {loadingTree ? (
-            <p className="text-xs text-stone-300 px-4 py-3">Loading...</p>
+            <p className="text-xs text-mute px-4 py-3">Loading...</p>
           ) : tree.length === 0 ? (
-            <p className="text-xs text-stone-300 px-4 py-3">No notes found.</p>
+            <p className="text-xs text-mute px-4 py-3">No notes found.</p>
           ) : (
             <FileTree
               nodes={tree}
@@ -105,13 +105,13 @@ export function Notes() {
       {/* ── Editor panel ── */}
       {loadingFile ? (
         <div className="flex-1 flex items-center justify-center bg-white">
-          <p className="text-sm text-stone-300">Loading file...</p>
+          <p className="text-sm text-mute">Loading file...</p>
         </div>
       ) : note ? (
         <NoteEditor note={note} onSave={handleSave} />
       ) : (
         <div className="flex-1 flex items-center justify-center bg-white select-none">
-          <p className="text-sm text-stone-300">Select a file to read</p>
+          <p className="text-sm text-mute">Select a file to read</p>
         </div>
       )}
     </div>

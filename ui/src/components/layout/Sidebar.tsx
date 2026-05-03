@@ -1,8 +1,8 @@
-import { LevelBadge } from '@/components/ui/LevelBadge';
 import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { getMe } from '@/api/accounts.api';
 import { useQuery } from '@tanstack/react-query';
+import { CalendarGlyph } from '@/components/ui/CalendarGlyph';
 
 function getCsrfToken(): string {
   const match = document.cookie.match(/csrftoken=([^;]+)/);
@@ -59,11 +59,7 @@ const nav = [
     to: '/ui/calendar/',
     label: 'Calendar',
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-        <line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" />
-        <line x1="3" y1="10" x2="21" y2="10" />
-      </svg>
+      <CalendarGlyph />
     ),
   },
   {
@@ -141,6 +137,18 @@ const nav = [
       </svg>
     ),
   },
+  {
+    to: '/ui/reports/',
+    label: 'Reports',
+    icon: (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 3h18v18H3z" />
+        <path d="M7 8h10" />
+        <path d="M7 12h10" />
+        <path d="M7 16h7" />
+      </svg>
+    ),
+  },
 
 
 
@@ -163,15 +171,34 @@ interface SidebarProps {
 export function Sidebar({ onClose }: SidebarProps) {
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: getMe, staleTime: Infinity });
 
+  const initial = me?.first_name?.[0]?.toUpperCase() ?? '·';
+
   return (
-    <aside className="flex flex-col flex-shrink-0 w-56 h-full bg-white border-r border-stone-200">
-      {/* Logo + close button (mobile) */}
-      <div className="flex items-center justify-between px-5 py-5 border-b border-stone-100">
-        <span className="text-xl font-bold tracking-tight font-display text-stone-900">ADAM</span>
+    <aside
+      className="relative z-10 flex flex-col flex-shrink-0 w-56 h-full px-4 py-5 border-r border-ink/10 backdrop-blur-md"
+      style={{
+        background: 'linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.20) 100%)',
+      }}
+    >
+      {/* Brand */}
+      <div className="flex items-center justify-between px-2 pb-5">
+        <span className="flex items-baseline gap-2.5">
+          <span
+            className="text-[28px] leading-none text-ink"
+            style={{ fontFamily: 'Fraunces, ui-serif', fontWeight: 400, fontVariationSettings: '"opsz" 144, "SOFT" 60' }}
+          >
+            ADAM
+          </span>
+          <span
+            className="brand-dot inline-block w-2 h-2 rounded-full bg-primary"
+            style={{ boxShadow: '0 0 0 4px rgba(232,84,13,.18)' }}
+            aria-hidden="true"
+          />
+        </span>
         {onClose && (
           <button
             onClick={onClose}
-            className="p-1 -mr-1 transition-colors md:hidden text-stone-400 hover:text-stone-700"
+            className="p-1 -mr-1 transition-colors md:hidden text-mute hover:text-ink"
             aria-label="Close menu"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -182,7 +209,7 @@ export function Sidebar({ onClose }: SidebarProps) {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-2 py-3 overflow-y-auto">
+      <nav className="flex flex-col flex-1 gap-px overflow-y-auto">
         {nav.map(({ to, end, label, icon }) => (
           <NavLink
             key={to}
@@ -191,43 +218,50 @@ export function Sidebar({ onClose }: SidebarProps) {
             onClick={onClose}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors mb-0.5',
+                'relative flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13.5px] transition-all duration-300',
                 isActive
-                  ? 'bg-[#EA580C]/10 text-[#EA580C]'
-                  : 'text-stone-500 hover:bg-stone-50 hover:text-stone-900'
+                  ? 'text-ink bg-white/[0.78] shadow-[0_1px_0_rgba(42,36,64,.06),0_8px_22px_-12px_rgba(42,36,64,.18)] before:absolute before:left-[-16px] before:top-[9px] before:bottom-[9px] before:w-[3px] before:rounded-[2px] before:bg-primary before:content-[""]'
+                  : 'text-ink-2/80 hover:bg-white/[0.55] hover:text-ink'
               )
             }
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
-            {icon}
+            <span className="inline-flex items-center justify-center w-4 h-4 opacity-85">{icon}</span>
             {label}
           </NavLink>
         ))}
       </nav>
 
       {/* User + sign out */}
-      <div className="px-4 py-4 border-t border-stone-100">
-        <div className="flex items-center gap-3 mb-3">
-          <div className="flex items-center justify-center flex-shrink-0 rounded-full w-7 h-7 bg-stone-100">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-stone-400">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium truncate text-stone-800">
-              {me?.first_name || '…'}
-            </p>
-          </div>
+      <div className="flex flex-col gap-1.5 pt-3.5 mt-auto border-t border-dashed border-ink/15">
+        <div className="flex items-center gap-2.5 px-2.5 py-2">
+          <span
+            className="flex items-center justify-center flex-shrink-0 rounded-full w-[30px] h-[30px] text-ink"
+            style={{
+              background: 'linear-gradient(135deg, #C8B6D8, #FBD3B5)',
+              fontFamily: 'Fraunces, ui-serif',
+              fontSize: 14,
+              fontWeight: 500,
+            }}
+          >
+            {initial}
+          </span>
+          <span className="text-[13px] text-ink truncate" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            {me?.first_name || '…'}
+          </span>
         </div>
         <button
           onClick={signOut}
-          className="flex items-center w-full gap-2 px-3 py-2 text-xs transition-colors rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-50"
+          className="flex items-center gap-3 px-3 py-2 text-[13px] rounded-[10px] text-ink-2/70 hover:bg-white/[0.55] hover:text-ink transition-colors"
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-            <polyline points="16 17 21 12 16 7"/>
-            <line x1="21" y1="12" x2="9" y2="12"/>
-          </svg>
+          <span className="inline-flex items-center justify-center w-4 h-4 opacity-85">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </span>
           Sign out
         </button>
       </div>

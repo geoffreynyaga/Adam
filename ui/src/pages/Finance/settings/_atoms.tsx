@@ -4,14 +4,14 @@ export function FieldLabel({ children, hint }: { children: ReactNode; hint?: str
   return (
     <div className="mb-1.5">
       <p
-        className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-        style={{ fontFamily: 'Syne, ui-sans-serif' }}
+        className="text-[10px] font-bold uppercase tracking-widest text-mute"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
       >
         {children}
       </p>
       {hint && (
         <p
-          className="mt-0.5 text-[11px] text-stone-400"
+          className="mt-0.5 text-[11px] text-mute"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           {hint}
@@ -37,7 +37,7 @@ export function TextInput(props: {
       placeholder={props.placeholder}
       max={props.max}
       min={props.min}
-      className="w-full rounded-lg border border-stone-200 px-3 py-2 text-base text-stone-900 transition-colors placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+      className="w-full rounded-lg border border-ink/15 px-3 py-2 text-base text-ink transition-colors placeholder:text-mute focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     />
   );
@@ -52,7 +52,7 @@ export function SelectInput(props: {
     <select
       value={props.value}
       onChange={e => props.onChange(e.target.value)}
-      className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+      className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {props.children}
@@ -72,7 +72,7 @@ export function TextAreaInput(props: {
       onChange={e => props.onChange(e.target.value)}
       placeholder={props.placeholder}
       rows={props.rows ?? 3}
-      className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-stone-200 text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 resize-none"
+      className="w-full px-3 py-2 text-sm transition-colors border rounded-lg border-ink/15 text-ink placeholder:text-mute focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 resize-none"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     />
   );
@@ -107,7 +107,7 @@ export function GhostButton(props: {
       type="button"
       onClick={props.onClick}
       disabled={props.disabled}
-      className="px-3 py-2 text-sm font-medium text-stone-600 rounded-lg hover:bg-stone-100 transition-colors disabled:opacity-50"
+      className="px-3 py-2 text-sm font-medium text-ink-2 rounded-lg hover:bg-ink/5 transition-colors disabled:opacity-50"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {props.children}

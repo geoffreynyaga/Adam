@@ -18,7 +18,7 @@ def classify_note_sources(self):
     """
     Run the classify_note_sources management command for all active users.
     This writes source_mix frontmatter based on explicit provenance markers
-    in note bodies, while keeping canonical filenames stable.
+    in note bodies, while keeping  filenames stable.
     """
     try:
         call_command('classify_note_sources')

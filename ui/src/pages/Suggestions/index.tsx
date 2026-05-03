@@ -7,6 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/Button';
+import { CalendarGlyph } from '@/components/ui/CalendarGlyph';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 import { format } from 'date-fns';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ function StatusBadge({ status }: { status: MeetingSuggestion['status'] }) {
       ? 'bg-amber-50 text-amber-700 border-amber-200'
       : status === 'approved'
       ? 'bg-green-50 text-green-700 border-green-200'
-      : 'bg-stone-100 text-stone-400 border-stone-200';
+      : 'bg-ink/5 text-mute border-ink/15';
   return (
     <span className={`text-xs px-2 py-0.5 rounded border font-medium ${classes}`}>{status}</span>
   );
@@ -63,26 +64,26 @@ function SuggestionRow({ suggestion }: { suggestion: MeetingSuggestion }) {
   const busy = approve.isPending || dismiss.isPending;
 
   return (
-    <div className="px-4 py-3 border-b border-stone-100 last:border-0">
+    <div className="px-4 py-3 border-b border-ink/10 last:border-0">
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <p className="text-sm font-medium text-stone-900">{suggestion.title}</p>
+            <p className="text-sm font-medium text-ink">{suggestion.title}</p>
             <StatusBadge status={suggestion.status} />
             {suggestion.resulting_task_id && (
-              <span className="text-xs text-stone-400">Task #{suggestion.resulting_task_id}</span>
+              <span className="text-xs text-mute">Task #{suggestion.resulting_task_id}</span>
             )}
           </div>
 
           {suggestion.description && (
-            <p className="text-xs text-stone-500 mt-1 leading-relaxed">{suggestion.description}</p>
+            <p className="text-xs text-ink-2 mt-1 leading-relaxed">{suggestion.description}</p>
           )}
 
           {suggestion.source_excerpt && (
             <div className="mt-1.5">
               <button
                 onClick={() => setExcerptOpen(v => !v)}
-                className="text-xs text-stone-400 hover:text-stone-600 flex items-center gap-1 transition-colors"
+                className="text-xs text-mute hover:text-ink-2 flex items-center gap-1 transition-colors"
               >
                 <svg
                   width="10"
@@ -98,7 +99,7 @@ function SuggestionRow({ suggestion }: { suggestion: MeetingSuggestion }) {
                 Source
               </button>
               {excerptOpen && (
-                <blockquote className="mt-1 pl-2 border-l-2 border-stone-200 text-xs text-stone-500 italic leading-relaxed">
+                <blockquote className="mt-1 pl-2 border-l-2 border-ink/15 text-xs text-ink-2 italic leading-relaxed">
                   {suggestion.source_excerpt}
                 </blockquote>
               )}
@@ -122,7 +123,7 @@ function SuggestionRow({ suggestion }: { suggestion: MeetingSuggestion }) {
               variant="ghost"
               onClick={() => dismiss.mutate()}
               disabled={busy}
-              className="text-xs px-2.5 py-1 text-stone-400 hover:text-stone-600"
+              className="text-xs px-2.5 py-1 text-mute hover:text-ink-2"
             >
               Dismiss
             </Button>
@@ -149,7 +150,7 @@ export function Suggestions() {
       subtitle="AI-extracted action items from meeting notes."
     >
       {/* Filter tabs */}
-      <div className="flex items-center gap-0.5 bg-stone-100 rounded-md p-0.5 w-fit mb-4">
+      <div className="flex items-center gap-0.5 bg-ink/5 rounded-md p-0.5 w-fit mb-4">
         {FILTER_TABS.map(tab => (
           <button
             key={tab.value}
@@ -157,8 +158,8 @@ export function Suggestions() {
             className={[
               'px-3 py-1.5 rounded text-xs font-medium capitalize transition-colors',
               tab.value === filter
-                ? 'bg-white text-stone-900 shadow-sm'
-                : 'text-stone-500 hover:text-stone-700',
+                ? 'bg-white text-ink shadow-sm'
+                : 'text-ink-2 hover:text-ink-2',
             ].join(' ')}
           >
             {tab.label}
@@ -167,11 +168,11 @@ export function Suggestions() {
       </div>
 
       {isLoading ? (
-        <div className="flex items-center justify-center h-40 text-sm text-stone-400">
+        <div className="flex items-center justify-center h-40 text-sm text-mute">
           Loading...
         </div>
       ) : groups.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 text-stone-400">
+        <div className="flex flex-col items-center justify-center py-20 text-mute">
           <svg
             width="32"
             height="32"
@@ -194,30 +195,15 @@ export function Suggestions() {
       ) : (
         <div className="space-y-4">
           {groups.map(group => (
-            <div key={group.key} className="bg-white rounded-lg border border-stone-200 overflow-hidden">
+            <div key={group.key} className="bg-white rounded-lg border border-ink/15 overflow-hidden">
               {/* Meeting header */}
-              <div className="px-4 py-2.5 bg-stone-50 border-b border-stone-100 flex items-center gap-2">
-                <svg
-                  width="13"
-                  height="13"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="text-stone-400 flex-shrink-0"
-                >
-                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-                <span className="text-xs font-semibold text-stone-700 truncate">{group.title}</span>
-                <span className="text-xs text-stone-400 flex-shrink-0">
+              <div className="px-4 py-2.5 bg-white/40 border-b border-ink/10 flex items-center gap-2">
+                <CalendarGlyph width={13} height={13} className="text-mute flex-shrink-0" />
+                <span className="text-xs font-semibold text-ink-2 truncate">{group.title}</span>
+                <span className="text-xs text-mute flex-shrink-0">
                   {format(new Date(group.date), 'dd MMM yyyy')}
                 </span>
-                <span className="ml-auto text-xs text-stone-400 flex-shrink-0">
+                <span className="ml-auto text-xs text-mute flex-shrink-0">
                   {group.items.length} item{group.items.length !== 1 ? 's' : ''}
                 </span>
               </div>
