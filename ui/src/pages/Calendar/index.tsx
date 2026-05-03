@@ -51,6 +51,14 @@ function isValidRange(start: Date, end: Date) {
   return !isNaN(start.getTime()) && !isNaN(end.getTime());
 }
 
+function isSameCalendarDay(left: Date, right: Date) {
+  return (
+    left.getFullYear() === right.getFullYear() &&
+    left.getMonth() === right.getMonth() &&
+    left.getDate() === right.getDate()
+  );
+}
+
 function rangeForView(date: Date, view: CalendarView): { start: string; end: string } {
   if (view === 'week') {
     const start = startOfWeek(date);
@@ -115,25 +123,18 @@ export function Calendar() {
 
   const isLoading = meetingsLoading || stagedLoading;
 
-  const eventsForCurrentDay = calendarEvents.filter(ev => {
-    const d = ev.start;
-    return (
-      d.getFullYear() === date.getFullYear() &&
-      d.getMonth() === date.getMonth() &&
-      d.getDate() === date.getDate()
-    );
-  });
+  const eventsForCurrentDay = calendarEvents.filter(ev => isSameCalendarDay(ev.start, date));
   const noEventsToday = !isLoading && view === 'day' && eventsForCurrentDay.length === 0;
+  const now = new Date();
+  const upcomingEvents = calendarEvents
+    .filter(ev => ev.end >= now)
+    .sort((left, right) => left.start.getTime() - right.start.getTime());
+  const nextEvent = upcomingEvents[0] ?? null;
+  const confirmedCount = calendarEvents.filter(ev => ev.kind === 'confirmed').length;
+  const stagedCount = calendarEvents.filter(ev => ev.kind === 'staged').length;
 
   const scrollToTime = React.useMemo(() => {
-    const todayEvents = calendarEvents.filter(ev => {
-      const d = ev.start;
-      return (
-        d.getFullYear() === date.getFullYear() &&
-        d.getMonth() === date.getMonth() &&
-        d.getDate() === date.getDate()
-      );
-    });
+    const todayEvents = calendarEvents.filter(ev => isSameCalendarDay(ev.start, date));
     if (todayEvents.length > 0) {
       const earliest = todayEvents.reduce((a, b) => (a.start < b.start ? a : b));
       // Scroll to 30 min before the first event so it's visible at the top
@@ -151,10 +152,10 @@ export function Calendar() {
       const meetingIsh = isMeetingIsh(ev.resource);
       return {
         style: {
-          backgroundColor: 'transparent',
-          color: STAGED_COLOR,
-          border: `2px dashed ${STAGED_COLOR}`,
-          borderRadius: '4px',
+          backgroundColor: 'rgba(255,255,255,.55)',
+          color: meetingIsh ? '#3D3656' : STAGED_COLOR,
+          border: `1px dashed rgba(42,36,64,.22)`,
+          borderRadius: '8px',
           opacity: meetingIsh ? 0.85 : 0.35,
         },
       };
@@ -163,12 +164,13 @@ export function Calendar() {
     const meeting = ev.resource as Meeting;
     const color = meeting.job_context?.color_hex ?? DEFAULT_COLOR;
     const dim = !isMeetingIsh(meeting);
+    const isCurrent = ev.start <= now && ev.end >= now;
     return {
       style: {
-        backgroundColor: dim ? '#e7e5e4' : color,
-        color: dim ? '#a8a29e' : '#fff',
-        border: 'none',
-        borderRadius: '4px',
+        backgroundColor: isCurrent ? '#E8540D' : dim ? 'rgba(255,255,255,.55)' : color,
+        color: dim && !isCurrent ? '#3D3656' : '#fff',
+        border: dim && !isCurrent ? '1px dashed rgba(42,36,64,.22)' : '1px solid transparent',
+        borderRadius: '8px',
         opacity: meeting.is_cancelled ? 0.45 : 1,
       },
     };
@@ -200,12 +202,13 @@ export function Calendar() {
         title="Calendar"
         hideSubtitleOnMobile
         subtitle="Meetings synced from your device."
+        mainClassName="flex flex-col gap-4"
         action={
           <Button
             size="sm"
-            variant="ghost"
+            variant="light"
             onClick={() => setSettingsOpen(true)}
-            className="px-2 sm:px-3"
+            className="border border-ink/10 bg-white/55 px-2 text-ink-2 shadow-sm hover:bg-white/75 sm:px-3"
             aria-label="Calendar settings"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -216,9 +219,38 @@ export function Calendar() {
           </Button>
         }
       >
+        <section className="grid gap-3 sm:grid-cols-3">
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Window</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {view === 'day' ? format(date, 'd MMM') : format(startOfWeek(date), 'd MMM')}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {view === 'day' ? format(date, 'EEEE') : `through ${format(endOfWeek(date), 'd MMM')}`}
+            </p>
+          </div>
+          <div className="card-frost px-4 py-3">
+            <p className="eyebrow">Synced</p>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+              {confirmedCount}
+              <span className="text-mute"> / {stagedCount}</span>
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>confirmed / staged events</p>
+          </div>
+          <div className="card-frost bg-gradient-to-br from-sky/70 to-white/55 px-4 py-3">
+            <p className="eyebrow">Up next</p>
+            <p className="mt-2 truncate text-sm font-semibold text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {nextEvent ? nextEvent.title : 'Clear runway'}
+            </p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+              {nextEvent ? `${format(nextEvent.start, 'EEE HH:mm')} - ${format(nextEvent.end, 'HH:mm')}` : 'No upcoming event in this view'}
+            </p>
+          </div>
+        </section>
+
         <div className="h-full">
           {isLoading ? (
-            <div className="flex items-center justify-center h-64 text-sm text-stone-400">
+            <div className="card-frost flex h-64 items-center justify-center text-sm text-mute">
               Loading meetings...
             </div>
           ) : (
@@ -232,9 +264,9 @@ export function Calendar() {
                 label={view === 'day' ? format(date, 'EEE d MMM') : format(startOfWeek(date), 'd MMM') + ' - ' + format(endOfWeek(date), 'd MMM')}
               />
               {noEventsToday ? (
-                <div className="flex flex-col items-center justify-center py-20 text-stone-400">
+                <div className="card-frost flex flex-col items-center justify-center py-20 text-mute">
                   <CalendarGlyph width={32} height={32} strokeWidth={1.5} className="mb-3 opacity-40" />
-                  <p className="text-sm font-medium">Nothing on this day</p>
+                  <p className="text-sm font-medium text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Nothing on this day</p>
                   <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
                 </div>
               ) : (

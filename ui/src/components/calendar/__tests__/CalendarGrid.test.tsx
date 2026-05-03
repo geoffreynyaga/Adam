@@ -49,7 +49,7 @@ describe('CalendarGrid', () => {
 
     const event = screen.getByTestId('calendar-event');
 
-    expect(event).toHaveStyle({ top: '532px', height: '70px' });
+    expect(event).toHaveStyle({ top: '456px', height: '60px' });
     expect(event).toHaveTextContent('Design review');
     expect(event).toHaveTextContent('09:30 - 10:45');
   });
