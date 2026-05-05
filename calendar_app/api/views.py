@@ -653,16 +653,6 @@ class StagedEventAcceptView(APIView):
         data['focus_session_id'] = session.pk
         data['meeting_ended'] = now >= meeting.ends_at
         return Response(data, status=status.HTTP_200_OK)
-                        'elapsed_seconds',
-                        'ended_at',
-                        'updated_at',
-                    ]
-                )
-
-        data = MeetingDetailSerializer(meeting).data
-        data['focus_session_id'] = session.pk
-        data['meeting_ended'] = now >= meeting.ends_at
-        return Response(data, status=status.HTTP_200_OK)
 
 
 class MeetingAcceptView(APIView):
