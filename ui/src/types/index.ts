@@ -62,6 +62,7 @@ export interface Task {
   deadline?: string;          // ISO datetime string
   tags: string[];
   villainLevel: VillainLevel;
+  isBossOfDay: boolean;
   estimatedMinutes: number;
   actualMinutes?: number;
   status: TaskStatus;

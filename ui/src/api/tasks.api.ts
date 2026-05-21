@@ -14,7 +14,6 @@ interface ApiTask {
   title: string;
   ai_description: string | null;
   priority: 1 | 2 | 3 | 4 | 5;
-  villain_level: 'minion' | 'elite' | 'boss';
   status: string;
   source: string;
   deadline: string | null;
@@ -28,6 +27,7 @@ interface ApiTask {
   deferred_until: string | null;
   is_high_stakes: boolean;
   stakes_reason: string;
+  is_boss_of_day: boolean;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: string; handle: string }[];
@@ -53,8 +53,10 @@ function adaptTask(api: ApiTask): Task {
     source: api.source as TaskSource,
     deadline: api.deadline ?? undefined,
     tags: [],
-    // Backend has minion/elite/boss; frontend VillainCard only distinguishes boss vs normal
-    villainLevel: api.villain_level === 'boss' ? 'boss' : 'normal',
+    // villainLevel is a transitional shim while components migrate to isBossOfDay
+    // (Slice D). The dramatic boss card is now gated by isBossOfDay, not priority.
+    villainLevel: api.is_boss_of_day ? 'boss' : 'normal',
+    isBossOfDay: api.is_boss_of_day,
     estimatedMinutes: api.estimated_minutes,
     actualMinutes: api.actual_minutes ?? undefined,
     status: api.status as TaskStatus,
@@ -187,6 +189,15 @@ export interface UpdateTaskPayload {
   deferred_until?: string | null;
   is_high_stakes?: boolean;
   stakes_reason?: string;
+  is_boss_of_day?: boolean;
+}
+
+export function promoteToBossOfDay(id: string | number): Promise<Task> {
+  return updateTask(id, { is_boss_of_day: true });
+}
+
+export function clearBossOfDay(id: string | number): Promise<Task> {
+  return updateTask(id, { is_boss_of_day: false });
 }
 
 export async function updateTask(id: string | number, payload: UpdateTaskPayload): Promise<Task> {

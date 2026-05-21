@@ -5,7 +5,6 @@ interface ApiTask {
   title: string;
   ai_description: string | null;
   priority: 1 | 2 | 3 | 4 | 5;
-  villain_level: 'minion' | 'elite' | 'boss';
   status: string;
   source: string;
   deadline: string | null;
@@ -16,6 +15,7 @@ interface ApiTask {
   next_action: string;
   snoozed_until: string | null;
   deferred_until: string | null;
+  is_boss_of_day: boolean;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: number; handle: string }[];
@@ -31,6 +31,7 @@ export interface Task {
   source: string;
   deadline?: string;
   villainLevel: 'boss' | 'normal';
+  isBossOfDay: boolean;
   estimatedMinutes: number;
   actualMinutes?: number;
   status: string;
@@ -53,7 +54,10 @@ function adaptTask(raw: ApiTask): Task {
     contextColorHex: raw.context?.color_hex ?? '#9CA3AF',
     source: raw.source,
     deadline: raw.deadline ?? undefined,
-    villainLevel: raw.villain_level === 'boss' ? 'boss' : 'normal',
+    // Transitional shim: villainLevel now mirrors isBossOfDay so Native components
+    // that still read it keep working until they migrate to the boolean directly.
+    villainLevel: raw.is_boss_of_day ? 'boss' : 'normal',
+    isBossOfDay: raw.is_boss_of_day,
     estimatedMinutes: raw.estimated_minutes,
     actualMinutes: raw.actual_minutes ?? undefined,
     status: raw.status,
