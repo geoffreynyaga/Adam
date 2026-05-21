@@ -319,6 +319,66 @@ class TaskOrderPatchTest(APITestCase):
         self.assertEqual(self.sub.order, 5)
 
 
+class HighStakesCapTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+    def _flag(self, task, reason=''):
+        url = reverse('task-detail', args=[task.pk])
+        return self.client.patch(
+            url,
+            {'is_high_stakes': True, 'stakes_reason': reason},
+            format='json',
+        )
+
+    def test_can_flag_up_to_three(self):
+        tasks = [make_task(self.user, title=f'Task {i}') for i in range(3)]
+        for t in tasks:
+            res = self._flag(t, reason='matters')
+            self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            Task.objects.filter(created_by=self.user, is_high_stakes=True).count(),
+            3,
+        )
+
+    def test_fourth_flag_blocked(self):
+        tasks = [make_task(self.user, title=f'Task {i}') for i in range(4)]
+        for t in tasks[:3]:
+            self._flag(t)
+        res = self._flag(tasks[3])
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('is_high_stakes', res.data)
+
+    def test_completed_high_stakes_does_not_count(self):
+        tasks = [make_task(self.user, title=f'Task {i}') for i in range(3)]
+        for t in tasks:
+            self._flag(t)
+        # Mark one completed, freeing a slot.
+        url = reverse('task-detail', args=[tasks[0].pk])
+        self.client.patch(url, {'status': 'completed'}, format='json')
+
+        new_task = make_task(self.user, title='New high stakes')
+        res = self._flag(new_task)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+    def test_subtask_cannot_be_high_stakes(self):
+        parent = make_task(self.user, title='Parent')
+        sub = make_task(self.user, title='Sub', parent=parent)
+        res = self._flag(sub)
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_other_users_high_stakes_do_not_count(self):
+        other = make_user(email='other@example.com')
+        for i in range(3):
+            t = make_task(other, title=f'Other {i}', is_high_stakes=True)
+            t.save()
+        my_task = make_task(self.user, title='Mine')
+        res = self._flag(my_task)
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+
 class TaskDepthGuardTest(APITestCase):
     def setUp(self):
         self.user = make_user()

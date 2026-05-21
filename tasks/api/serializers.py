@@ -96,6 +96,8 @@ class TaskListSerializer(serializers.ModelSerializer):
             'next_action',
             'snoozed_until',
             'deferred_until',
+            'is_high_stakes',
+            'stakes_reason',
             'context',
             'project',
             'collaborators',
@@ -207,6 +209,34 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        # Cap-of-3 on active high-stakes tasks per user. Run here (not just in
+        # model.clean) so PATCH gets the same guard without calling full_clean.
+        is_high_stakes = attrs.get('is_high_stakes', getattr(self.instance, 'is_high_stakes', False))
+        if is_high_stakes:
+            instance = self.instance
+            if instance and instance.parent_id is not None:
+                raise serializers.ValidationError(
+                    {'is_high_stakes': 'Subtasks cannot be flagged high-stakes. Flag the parent instead.'}
+                )
+            user_id = instance.created_by_id if instance else None
+            if user_id is not None:
+                next_status = attrs.get('status', instance.status if instance else None)
+                if next_status != TaskStatus.COMPLETED:
+                    active = (
+                        Task.objects
+                        .filter(created_by_id=user_id, is_high_stakes=True)
+                        .exclude(status=TaskStatus.COMPLETED)
+                        .exclude(pk=instance.pk if instance else None)
+                        .count()
+                    )
+                    if active >= 3:
+                        raise serializers.ValidationError(
+                            {'is_high_stakes': 'Max 3 active high-stakes tasks. Resolve one first.'}
+                        )
+        return attrs
+
     def validate_parent(self, new_parent):
         # null = promote to top-level. Always allowed.
         if new_parent is None:
@@ -270,6 +300,8 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'deferred_until',
             'parent',
             'order',
+            'is_high_stakes',
+            'stakes_reason',
             # read-back
             'priority',
             'villain_level',

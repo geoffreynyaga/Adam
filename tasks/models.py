@@ -211,6 +211,16 @@ class Task(models.Model):
         help_text='Sibling ordering among subtasks of the same parent. Ignored for top-level tasks.',
     )
 
+    is_high_stakes = models.BooleanField(
+        default=False,
+        help_text='When True, the task is pinned in the list (subject to deadline gate) and rendered with a muted red ring. Capped at 3 active per user.',
+    )
+    stakes_reason = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text='Short note explaining why this is high-stakes. Surfaced as a tooltip on the card ring.',
+    )
+
     objects = models.Manager()
     top_level = TopLevelTaskManager()
 
@@ -249,6 +259,27 @@ class Task(models.Model):
                 raise ValidationError({'parent': 'Subtasks cannot have subtasks.'})
         if self.pk and self.parent_id is not None and self.subtasks.exists():
             raise ValidationError({'parent': 'A task with subtasks cannot itself become a subtask.'})
+
+        if self.is_high_stakes:
+            if self.parent_id is not None:
+                raise ValidationError(
+                    {'is_high_stakes': 'Subtasks cannot be flagged high-stakes. Flag the parent instead.'}
+                )
+            if self.status != TaskStatus.COMPLETED and self.created_by_id is not None:
+                active = (
+                    Task.objects
+                    .filter(
+                        created_by_id=self.created_by_id,
+                        is_high_stakes=True,
+                    )
+                    .exclude(status=TaskStatus.COMPLETED)
+                    .exclude(pk=self.pk)
+                    .count()
+                )
+                if active >= 3:
+                    raise ValidationError(
+                        {'is_high_stakes': 'Max 3 active high-stakes tasks. Resolve one first.'}
+                    )
 
     def save(self, *args, **kwargs):
         # Depth guard mirrors clean() so direct ORM writes still cannot create depth 2.
