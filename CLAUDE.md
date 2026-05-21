@@ -165,6 +165,7 @@ The agent reads raw input (voice, text, Obsidian log), structures it via tool ca
 - **Never run destructive shell commands** (`DROP`, `rm -rf`, `flush`, `reset --hard`, etc.) without explicit user approval.
 - **Never push to git remote** without explicit user instruction.
 - **Never auto-commit** — only commit when the user explicitly asks.
+- **After editing files in `ui/`**, run `pnpm exec eslint <file1> <file2>` on only the touched files and resolve any errors before committing (warnings are advisory, do not block). ESLint config: `ui/eslint.config.mjs`. Plugins active: `unused-imports` (errors on dead imports), `import/order` (warn), `react-hooks/rules-of-hooks` (error), `@tanstack/query/exhaustive-deps` (error). Prettier config: `ui/.prettierrc.json`. Scripts: `pnpm run lint` (errors block), `pnpm run lint:fix` (auto-fix), `pnpm run lint:strict` (errors + warnings block), `pnpm run format`. Do NOT run `lint:fix` or `format` blanket across the whole codebase without asking first.
 
 ## Dummy / Placeholder Data Rules
 

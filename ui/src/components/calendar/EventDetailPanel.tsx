@@ -2,7 +2,6 @@ import {
   AddMeetingNotesPayload,
   Meeting,
   MeetingSuggestion,
-  SavedContact,
   acceptMeeting,
   addContactAlias,
   addMeetingNotes,

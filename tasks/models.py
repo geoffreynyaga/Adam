@@ -345,3 +345,52 @@ class Task(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class NudgeUrgencyState(models.TextChoices):
+    OVERDUE = 'overdue', 'Overdue'
+    DUE_TODAY = 'due_today', 'Due today'
+    DUE_TOMORROW = 'due_tomorrow', 'Due tomorrow'
+    UPCOMING = 'upcoming', 'Upcoming'
+    NORMAL = 'normal', 'Normal'
+
+
+class TaskNudge(models.Model):
+    """
+    AI-generated short comment shown under a task title when it is overdue or
+    due today. Refreshed each morning at 07:00 EAT by a Celery beat job and
+    on task creation when the deadline is within 48 hours. One row per task.
+
+    The service skips the LLM call when input_hash and urgency_state are
+    unchanged and the row is younger than 24h. When stale, the existing body
+    is passed to Haiku so it can decide whether to keep or rewrite.
+    """
+
+    task = models.OneToOneField(
+        'tasks.Task',
+        on_delete=models.CASCADE,
+        related_name='nudge',
+    )
+    theme = models.CharField(max_length=32, default='academic_chaos')
+    body = models.TextField(
+        help_text='Short caring/funny line. Validated max 200 chars by service.'
+    )
+    urgency_state = models.CharField(
+        max_length=16,
+        choices=NudgeUrgencyState.choices,
+        db_index=True,
+    )
+    input_hash = models.CharField(
+        max_length=64,
+        help_text='sha256 of (title, ai_description, project, deadline, status, priority, is_boss_of_day, estimated_minutes, urgency_state).',
+    )
+    model_used = models.CharField(max_length=64, default='claude-haiku-4-5')
+    generated_at = models.DateTimeField(auto_now_add=True)
+    last_checked_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Task nudge'
+        verbose_name_plural = 'Task nudges'
+
+    def __str__(self) -> str:
+        return f'Nudge for {self.task_id}: {self.body[:40]}'

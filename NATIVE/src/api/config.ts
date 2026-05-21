@@ -1,9 +1,9 @@
 const ENV = {
   production: 'https://adam.geoffreynyaga.com',
-  local: 'http://172.20.10.2:8000',
+  local: 'http://192.168.100.15:8000',
   emulator: 'http://10.0.2.2:8000',
 };
 
 // Switch this to 'local' or 'emulator' during development
-export const BASE_URL = ENV.local;
+const BASE_URL = ENV.production;
 export const API_URL = BASE_URL;
