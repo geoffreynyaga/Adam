@@ -1,12 +1,14 @@
 """
-tasks/signals.py -- Auto-create project note files on Project creation.
+tasks/signals.py -- Auto-create project note file on Project creation.
 
-When a Project is saved for the first time, two markdown files are created:
-  <context_folder>/<project_slug>/index.md    -- purpose, goals, tasks
-  <context_folder>/<project_slug>/meetings.md -- append-only meeting log
+When a Project is saved for the first time, a single markdown file is created at:
+  <context_folder>/projects/<project_slug>/<project_slug>.md
 
-Files are never overwritten after creation. If the project has no context
-with a notes_folder set, the signal silently skips (logs a warning).
+The file is named after the slug (not index.md) so the Obsidian graph view
+shows meaningful node names. The path is stored on Project.notes_path.
+
+If the project has no context with a notes_folder set, the signal silently
+skips (logs a warning).
 """
 
 import logging
@@ -16,16 +18,18 @@ from datetime import date
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from tasks.models import Project, Task
+from tasks.models import Project, Task, TaskStatus
 
 logger = logging.getLogger(__name__)
 
-INDEX_TEMPLATE = textwrap.dedent("""\
+PROJECT_TEMPLATE = textwrap.dedent("""\
     ---
     title: "{title}"
     context: {context_slug}
-    type: project_index
+    type: project
     created: {created_date}
+    start_date: {start_date}
+    end_date: {end_date}
     tags: []
     related: []
     ---
@@ -39,24 +43,9 @@ INDEX_TEMPLATE = textwrap.dedent("""\
 
     -
 
-    ## Tasks
+    ## Log
 
-    <!-- Auto-populated by ADAM when tasks are created under this project -->
-""")
-
-MEETINGS_TEMPLATE = textwrap.dedent("""\
-    ---
-    title: "{title} - Meetings"
-    context: {context_slug}
-    type: meetings_log
-    created: {created_date}
-    related:
-      - "[[{slug}/index]]"
-    ---
-
-    # {title} - Meetings
-
-    <!-- Append meeting notes below. Format: ## YYYY-MM-DD Topic -->
+    <!-- Newest entries prepended above this line by ADAM when tasks complete. -->
 """)
 
 
@@ -81,10 +70,10 @@ def create_project_notes(sender, instance, created, **kwargs):
         )
         return
 
-    from core.notes import project_prefix, write_note
+    from core.notes import project_md_path, write_note
 
     try:
-        prefix = project_prefix(user, instance)
+        md_path = project_md_path(user, instance)
     except ValueError as exc:
         logger.warning('signals.create_project_notes: %s', exc)
         return
@@ -95,17 +84,18 @@ def create_project_notes(sender, instance, created, **kwargs):
         'context_slug': ctx.slug,
         'slug': instance.slug,
         'created_date': created_date,
+        'start_date': instance.start_date.isoformat() if instance.start_date else '',
+        'end_date': instance.end_date.isoformat() if instance.end_date else '',
     }
 
-    index_path = f'{prefix}/index.md'
-    write_note(index_path, INDEX_TEMPLATE.format(**fmt), overwrite=False)
+    write_note(md_path, PROJECT_TEMPLATE.format(**fmt), overwrite=False)
 
-    meetings_path = f'{prefix}/meetings.md'
-    write_note(meetings_path, MEETINGS_TEMPLATE.format(**fmt), overwrite=False)
+    if instance.notes_path != md_path:
+        Project.objects.filter(pk=instance.pk).update(notes_path=md_path)
 
     logger.info(
         'signals.create_project_notes: created notes for project pk=%d at %s',
-        instance.pk, prefix,
+        instance.pk, md_path,
     )
 
 
