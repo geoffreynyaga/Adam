@@ -15,6 +15,9 @@ interface ApiTask {
   actual_minutes: number | null;
   created_at: string;
   completed_at: string | null;
+  next_action: string;
+  snoozed_until: string | null;
+  deferred_until: string | null;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: string; handle: string }[];
@@ -38,6 +41,9 @@ function adaptTask(api: ApiTask): Task {
     progress: 0,
     createdAt: api.created_at,
     completedAt: api.completed_at ?? undefined,
+    nextAction: api.next_action || undefined,
+    snoozedUntil: api.snoozed_until,
+    deferredUntil: api.deferred_until,
     project: api.project ? { id: String(api.project.id), title: api.project.title } : null,
     collaborators: api.collaborators ?? [],
   };
@@ -79,6 +85,9 @@ export interface UpdateTaskPayload {
   title?: string;
   status?: TaskStatus;
   collaborator_ids?: string[];
+  next_action?: string;
+  snoozed_until?: string | null;
+  deferred_until?: string | null;
 }
 
 export async function updateTask(id: string | number, payload: UpdateTaskPayload): Promise<Task> {

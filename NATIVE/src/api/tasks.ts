@@ -13,6 +13,9 @@ interface ApiTask {
   actual_minutes: number | null;
   created_at: string;
   completed_at: string | null;
+  next_action: string;
+  snoozed_until: string | null;
+  deferred_until: string | null;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: number; handle: string }[];
@@ -33,6 +36,9 @@ export interface Task {
   status: string;
   createdAt: string;
   completedAt?: string;
+  nextAction?: string;
+  snoozedUntil?: string | null;
+  deferredUntil?: string | null;
   project: { id: string; title: string } | null;
   collaborators: { id: number; handle: string }[];
 }
@@ -53,6 +59,9 @@ function adaptTask(raw: ApiTask): Task {
     status: raw.status,
     createdAt: raw.created_at,
     completedAt: raw.completed_at ?? undefined,
+    nextAction: raw.next_action || undefined,
+    snoozedUntil: raw.snoozed_until,
+    deferredUntil: raw.deferred_until,
     project: raw.project ? { id: String(raw.project.id), title: raw.project.title } : null,
     collaborators: raw.collaborators ?? [],
   };
@@ -79,6 +88,9 @@ export interface UpdateTaskPayload {
   title?: string;
   status?: string;
   collaborator_ids?: number[];
+  next_action?: string;
+  snoozed_until?: string | null;
+  deferred_until?: string | null;
 }
 
 export const GetTasksAPI = async (
