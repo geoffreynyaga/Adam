@@ -245,6 +245,31 @@ export interface CapturePreview {
   resolved_debt: DebtStub | null;
   all_debts: DebtStub[];
   warnings: string[];
+  duplicate_check?: {
+    state: 'duplicate' | 'possible_duplicate' | 'new';
+    confidence?: number;
+    rationale?: string;
+    candidate?: {
+      id: number;
+      amount_kes: string;
+      occurred_at: string | null;
+      counterparty: string;
+      payment_method: string;
+      note: string;
+      provider_reference: string;
+    } | null;
+    candidates: Array<{
+      id: number;
+      amount_kes: string;
+      occurred_at: string | null;
+      counterparty: string;
+      payment_method: string;
+      note: string;
+      provider_reference: string;
+      amount_match?: boolean;
+      minutes_from_parsed_time?: number;
+    }>;
+  };
 }
 
 export interface ConfirmPayload {

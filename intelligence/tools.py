@@ -175,6 +175,14 @@ CREATE_TRANSACTION_TOOL = {
                 "enum": ["mpesa", "card", "credit_card", "cash", "bank_transfer", "unknown"],
                 "description": "Optional. Only set when the note clearly signals the method (e.g. 'mpesa to', 'swiped card', 'cash at til'). Omit otherwise.",
             },
+            "provider_reference": {
+                "type": "string",
+                "description": (
+                    "Optional external transaction reference from an M-Pesa or bank confirmation SMS. "
+                    "Examples: 'UEL8V59YG9', 'QAB12CD345'. Use only the compact reference/code, uppercase, "
+                    "with no spaces or punctuation. Omit if no transaction reference is visible."
+                ),
+            },
             "counterparty": {
                 "type": "string",
                 "description": (

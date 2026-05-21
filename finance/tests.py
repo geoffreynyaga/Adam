@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -129,3 +130,47 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertEqual(candidates[0]['id'], same.pk)
         self.assertTrue(candidates[0]['amount_match'])
         self.assertIn(other.pk, [candidate['id'] for candidate in candidates])
+
+    @patch('finance.api.capture_views._call_dedupe_decision')
+    @patch('finance.api.capture_views._call_claude')
+    def test_preview_surfaces_possible_duplicate_warning(self, mock_call_claude, mock_dedupe):
+        occurred_at = timezone.now().replace(second=0, microsecond=0)
+        existing = self._create_transaction(
+            amount_kes=Decimal('500.00'),
+            occurred_at=occurred_at,
+            raw_capture_text='old related capture',
+        )
+        mock_call_claude.return_value = (
+            {
+                'amount_kes': 500,
+                'direction': TransactionDirection.OUT,
+                'note': 'farma 24',
+                'context_slug': self.context.slug,
+                'confidence': 0.99,
+                'occurred_at': occurred_at.isoformat(),
+                'payment_method': PaymentMethod.MPESA,
+                'counterparty': 'FARMA TWENTY FOUR LIMITED',
+            },
+            None,
+            None,
+        )
+        mock_dedupe.return_value = (
+            {
+                'decision': 'possible_duplicate',
+                'candidate_id': existing.pk,
+                'confidence': 0.74,
+                'rationale': 'Same amount and merchant on the same day.',
+            },
+            None,
+        )
+
+        response = self.client.post('/api/finance/transactions/capture/preview/', {
+            'raw': 'paid 500 to FARMA TWENTY FOUR LIMITED',
+            'job_context': self.context.slug,
+            'cycle_id': self.cycle.pk,
+        }, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['duplicate_check']['state'], 'possible_duplicate')
+        self.assertEqual(response.data['duplicate_check']['candidate']['id'], existing.pk)
+        self.assertIn('Possible duplicate', response.data['warnings'][0])

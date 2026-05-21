@@ -1,4 +1,5 @@
 import logging
+import json
 import re
 from datetime import date
 
@@ -33,6 +34,7 @@ from finance.services.capture_dedupe import (
     extract_provider_reference,
     find_hard_duplicate,
     normalize_provider_reference,
+    recent_transaction_candidates,
 )
 from intelligence.models import AIInteraction
 from intelligence.tools import FINANCE_CAPTURE_TOOLS
@@ -42,6 +44,41 @@ from people.models import Contact
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
+
+
+FINANCE_DEDUPE_DECISION_TOOL = {
+    'name': 'classify_finance_duplicate',
+    'description': 'Decide whether a parsed finance capture duplicates one of the recent candidate transactions.',
+    'input_schema': {
+        'type': 'object',
+        'properties': {
+            'decision': {
+                'type': 'string',
+                'enum': ['duplicate', 'possible_duplicate', 'new'],
+                'description': (
+                    "Use duplicate only when this is the same real-world transaction. "
+                    "Use possible_duplicate when amount/date/counterparty are close but not certain. "
+                    "Use new when it is a separate transaction."
+                ),
+            },
+            'candidate_id': {
+                'type': 'integer',
+                'description': 'The matching candidate id when decision is duplicate or possible_duplicate. Omit for new.',
+            },
+            'confidence': {
+                'type': 'number',
+                'minimum': 0,
+                'maximum': 1,
+                'description': 'Confidence in this duplicate decision.',
+            },
+            'rationale': {
+                'type': 'string',
+                'description': 'One concise sentence explaining the decision.',
+            },
+        },
+        'required': ['decision', 'confidence', 'rationale'],
+    },
+}
 
 
 def _duplicate_capture_response(duplicate: dict, status: int = 409) -> Response:
@@ -56,6 +93,44 @@ def _duplicate_capture_response(duplicate: dict, status: int = 409) -> Response:
         },
         status=status,
     )
+
+
+def _candidate_for_decision(decision: dict, candidates: list[dict]) -> dict | None:
+    candidate_id = decision.get('candidate_id')
+    if candidate_id is not None:
+        for candidate in candidates:
+            if str(candidate.get('id')) == str(candidate_id):
+                return candidate
+    return candidates[0] if candidates else None
+
+
+def _dedupe_decision_response(decision: dict, candidates: list[dict], status: int = 409) -> Response:
+    candidate = _candidate_for_decision(decision, candidates)
+    return Response(
+        {
+            'error': decision.get('rationale') or 'That looks like a duplicate transaction.',
+            'duplicate_check': {
+                'state': decision.get('decision', 'possible_duplicate'),
+                'confidence': decision.get('confidence'),
+                'rationale': decision.get('rationale'),
+                'candidate': candidate,
+                'candidates': candidates,
+            },
+        },
+        status=status,
+    )
+
+
+def _possible_duplicate_warning(decision: dict, candidates: list[dict]) -> str:
+    candidate = _candidate_for_decision(decision, candidates)
+    if not candidate:
+        return decision.get('rationale') or 'Possible duplicate transaction.'
+    return (
+        f"Possible duplicate: transaction #{candidate['id']} "
+        f"for KES {candidate['amount_kes']} with {candidate.get('counterparty') or 'unknown counterparty'} "
+        f"at {str(candidate.get('occurred_at') or '')[:16]}. "
+        f"{decision.get('rationale') or ''}"
+    ).strip()
 
 
 # The above code is defining a dictionary named `TRIGGER_GUIDANCE` in Python. This dictionary maps
@@ -576,7 +651,7 @@ class TransactionCaptureView(APIView):
         else:
             resolved_context = JobContext.objects.filter(slug=job_context_slug).first()
 
-        provider_reference = extract_provider_reference(raw)
+        provider_reference = normalize_provider_reference(claude_output.get('provider_reference')) or extract_provider_reference(raw)
         payload = {
             'direction': claude_output.get('direction', 'out'),
             'status': claude_output.get('status', 'paid'),
@@ -633,6 +708,28 @@ class TransactionCaptureView(APIView):
             )
             return _duplicate_capture_response(duplicate)
 
+        dedupe_candidates = recent_transaction_candidates(user=request.user, parsed_transaction=payload)
+        dedupe_decision, dedupe_err = _call_dedupe_decision(payload, dedupe_candidates)
+        if dedupe_err:
+            return Response({'error': 'Could not check for duplicate transactions.', 'debug': {'message': dedupe_err}}, status=502)
+        if dedupe_decision.get('decision') in ('duplicate', 'possible_duplicate'):
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=resolved_context,
+                claude_output={
+                    'create_transaction': claude_output,
+                    'dedupe_decision': dedupe_decision,
+                },
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={
+                    'exception': 'DuplicateCapture',
+                    'dedupe_decision': dedupe_decision,
+                    'candidates': dedupe_candidates,
+                },
+            )
+            return _dedupe_decision_response(dedupe_decision, dedupe_candidates)
+
         serializer = TransactionCreateSerializer(data=payload)
         if not serializer.is_valid():
             AIInteraction.objects.create(
@@ -678,6 +775,7 @@ class TransactionCaptureView(APIView):
                 **payload,
                 'trigger_kinds': trigger_kinds,
                 'mood_id': created_mood.pk if created_mood else None,
+                'dedupe_decision': dedupe_decision,
             },
             outcome=AIInteraction.Outcome.CONFIRMED,
         )
@@ -790,6 +888,49 @@ def _call_claude(raw: str, stable_context: str):
         return None, None, 'Capture one finance item at a time.'
     mood_output = mood_tool_calls[0] if mood_tool_calls else None
     return tool_calls[0], mood_output, None
+
+
+def _call_dedupe_decision(parsed_transaction: dict, candidates: list[dict]):
+    """Return (decision, error_msg) for duplicate adjudication."""
+    if not candidates:
+        return {'decision': 'new', 'confidence': 1, 'rationale': 'No recent candidates to compare.'}, None
+
+    if config('IS_CLAUDE_TESTING', default=False, cast=bool):
+        return {'decision': 'new', 'confidence': 0.8, 'rationale': 'Test mode skips duplicate adjudication.'}, None
+
+    system_prompt = (
+        'You are a conservative finance duplicate checker. Compare the parsed transaction to the '
+        'recent candidate transactions. Return duplicate only for the same real-world money movement, '
+        'especially same SMS/bank reference, exact message, or same amount plus same counterparty and '
+        'same/near-identical time. Return possible_duplicate when it may be the same transaction but '
+        'there is meaningful uncertainty. Return new for separate transactions, even if the amount is the same.'
+    )
+    payload = {
+        'parsed_transaction': parsed_transaction,
+        'recent_candidates': candidates,
+    }
+
+    try:
+        client = anthropic.Anthropic(api_key=config('ANTHROPIC_API_KEY'))
+        message = client.messages.create(
+            model='claude-sonnet-4-6',
+            max_tokens=600,
+            system=system_prompt,
+            tools=[FINANCE_DEDUPE_DECISION_TOOL],
+            messages=[{'role': 'user', 'content': json.dumps(payload, default=str)}],
+        )
+    except (anthropic.AuthenticationError, anthropic.RateLimitError, anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+        return None, str(exc)
+
+    for block in message.content:
+        if (
+            getattr(block, 'type', None) == 'tool_use'
+            and getattr(block, 'name', None) == 'classify_finance_duplicate'
+            and isinstance(getattr(block, 'input', None), dict)
+        ):
+            return block.input, None
+
+    return None, 'Could not classify duplicate risk for that capture.'
 
 
 def _resolve_context_from_output(claude_output, resolved_envelope, job_context_slug):
@@ -945,9 +1086,35 @@ class TransactionCapturePreviewView(APIView):
         }
         if resolved_debt:
             tx_preview['debt'] = resolved_debt['id']
-        provider_reference = extract_provider_reference(raw)
+        provider_reference = normalize_provider_reference(claude_output.get('provider_reference')) or extract_provider_reference(raw)
         if provider_reference:
             tx_preview['provider_reference'] = provider_reference
+
+        dedupe_candidates = recent_transaction_candidates(user=request.user, parsed_transaction=tx_preview)
+        dedupe_decision, dedupe_err = _call_dedupe_decision(tx_preview, dedupe_candidates)
+        if dedupe_err:
+            return Response({'error': 'Could not check for duplicate transactions.', 'debug': {'message': dedupe_err}}, status=502)
+
+        if dedupe_decision.get('decision') == 'duplicate':
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=resolved_context,
+                claude_output={
+                    'create_transaction': claude_output,
+                    'dedupe_decision': dedupe_decision,
+                },
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={
+                    'exception': 'DuplicateCapture',
+                    'dedupe_decision': dedupe_decision,
+                    'candidates': dedupe_candidates,
+                },
+            )
+            return _dedupe_decision_response(dedupe_decision, dedupe_candidates)
+
+        if dedupe_decision.get('decision') == 'possible_duplicate':
+            warnings.append(_possible_duplicate_warning(dedupe_decision, dedupe_candidates))
 
         return Response({
             'raw': raw, 'is_prespent': False, 'confidence': confidence,
@@ -956,6 +1123,13 @@ class TransactionCapturePreviewView(APIView):
             'prespent': None, 'debt_action': debt_action,
             'new_debt': new_debt_data, 'resolved_debt': resolved_debt,
             'all_debts': all_debts, 'warnings': warnings,
+            'duplicate_check': {
+                'state': dedupe_decision.get('decision', 'new'),
+                'confidence': dedupe_decision.get('confidence'),
+                'rationale': dedupe_decision.get('rationale'),
+                'candidate': _candidate_for_decision(dedupe_decision, dedupe_candidates),
+                'candidates': dedupe_candidates,
+            },
         })
 
 
