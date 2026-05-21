@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { GetContactsAPI, type Contact } from '@/api/people';
-import { type Task, UpdateTaskAPI } from '@/api/tasks';
+import { type Task, SnoozeUntilTomorrowAPI, UpdateTaskAPI } from '@/api/tasks';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -87,6 +87,18 @@ export function TaskDetailSheet({
     },
     onError: (mutationError) => {
       setError(mutationError instanceof Error ? mutationError.message : 'Could not save changes.');
+    },
+  });
+
+  const snoozeMutation = useMutation({
+    mutationFn: () => SnoozeUntilTomorrowAPI(task!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      onClose();
+    },
+    onError: (mutationError) => {
+      setError(mutationError instanceof Error ? mutationError.message : 'Could not snooze task.');
     },
   });
 
@@ -221,6 +233,16 @@ export function TaskDetailSheet({
             label={updateMutation.isPending ? 'Saving…' : 'Save Changes'}
             onPress={handleSave}
             fullWidth
+          />
+          <Button
+            label={snoozeMutation.isPending ? 'Snoozing…' : 'Not today'}
+            onPress={() => {
+              if (!task || snoozeMutation.isPending) return;
+              snoozeMutation.mutate();
+            }}
+            variant="ghost"
+            fullWidth
+            style={{ marginTop: Spacing.sm }}
           />
           {extraActionLabel && onExtraAction ? (
             <Button

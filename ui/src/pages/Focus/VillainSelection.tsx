@@ -1,10 +1,10 @@
 import type { JobContext, JobContextSetting, Task } from '@/types';
 
 import { getJobContexts } from '@/api/contexts.api';
-import { getTasks } from '@/api/tasks.api';
+import { getTasks, snoozeUntilTomorrow } from '@/api/tasks.api';
 import { formatMinutes } from '@/lib/datetime';
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
 // Single-card focus view. One task at a time with prev/next/snooze/defer.
@@ -103,8 +103,16 @@ function FocusCard({ task }: FocusCardProps) {
 
 export function VillainSelection() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [activeFilter, setActiveFilter] = useState<JobContext | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+
+  const snoozeMutation = useMutation({
+    mutationFn: snoozeUntilTomorrow,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
 
   const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: ['tasks'],
@@ -139,6 +147,11 @@ export function VillainSelection() {
 
   function startSession() {
     if (current) navigate('session/', { state: { task: current } });
+  }
+
+  function handleSnooze() {
+    if (!current || snoozeMutation.isPending) return;
+    snoozeMutation.mutate(current.id);
   }
 
   return (
@@ -230,11 +243,11 @@ export function VillainSelection() {
             </button>
             <button
               type="button"
-              disabled
-              title="Snooze wiring lands in the next commit"
+              onClick={handleSnooze}
+              disabled={snoozeMutation.isPending}
               className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Not today
+              {snoozeMutation.isPending ? 'Snoozing…' : 'Not today'}
             </button>
             <button
               type="button"

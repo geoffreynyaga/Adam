@@ -116,6 +116,14 @@ export const UpdateTaskAPI = async (
   return adaptTask(data);
 };
 
+// Tomorrow 09:00 local time. Frictionless snooze, no counter.
+export const SnoozeUntilTomorrowAPI = (id: string | number): Promise<Task> => {
+  const t = new Date();
+  t.setDate(t.getDate() + 1);
+  t.setHours(9, 0, 0, 0);
+  return UpdateTaskAPI(id, { snoozed_until: t.toISOString() });
+};
+
 export const GetWeeklyStatsAPI = () =>
   get<{
     tasks_completed: number;

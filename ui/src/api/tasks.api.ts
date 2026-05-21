@@ -95,6 +95,16 @@ export async function updateTask(id: string | number, payload: UpdateTaskPayload
   return adaptTask(data);
 }
 
+// Tomorrow 09:00 local time, as ISO. Frictionless "Not today" snooze — no
+// counter, no streak break. Effective hidden-until is later of snoozed_until
+// and deferred_until on the backend.
+export function snoozeUntilTomorrow(id: string | number): Promise<Task> {
+  const t = new Date();
+  t.setDate(t.getDate() + 1);
+  t.setHours(9, 0, 0, 0);
+  return updateTask(id, { snoozed_until: t.toISOString() });
+}
+
 export interface WeeklyStats {
   tasks_completed: number;
   tasks_overdue: number;
