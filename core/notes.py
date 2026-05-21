@@ -33,14 +33,22 @@ def context_prefix(user, context) -> str:
 def project_prefix(user, project) -> str:
     """
     Storage-relative prefix for a project folder.
-    e.g. notes/user@example.com/<context>/my-project-slug
+    e.g. notes/user@example.com/<context>/projects/my-project-slug
     """
     ctx = project.context
     if not ctx or not ctx.notes_folder:
         raise ValueError(
             f'Project "{project.pk}" has no context with notes_folder set.'
         )
-    return f'{context_prefix(user, ctx)}/{project.slug}'
+    return f'{context_prefix(user, ctx)}/projects/{project.slug}'
+
+
+def project_md_path(user, project) -> str:
+    """
+    Storage-relative path to the project's main markdown file.
+    e.g. notes/user@example.com/<context>/projects/my-project-slug/my-project-slug.md
+    """
+    return f'{project_prefix(user, project)}/{project.slug}.md'
 
 
 def contact_prefix(user, contact) -> str:
