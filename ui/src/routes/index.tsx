@@ -12,6 +12,7 @@ const GitHub = lazy(() => import('@/pages/GitHub').then(m => ({ default: m.GitHu
 const Metrics = lazy(() => import('@/pages/Metrics').then(m => ({ default: m.Metrics })));
 const Notes = lazy(() => import('@/pages/Notes').then(m => ({ default: m.Notes })));
 const People = lazy(() => import('@/pages/People').then(m => ({ default: m.People })));
+const Projects = lazy(() => import('@/pages/Projects').then(m => ({ default: m.Projects })));
 const Reports = lazy(() => import('@/pages/Reports').then(m => ({ default: m.Reports })));
 const SessionComplete = lazy(() => import('@/pages/Focus/SessionComplete').then(m => ({ default: m.SessionComplete })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
@@ -53,6 +54,7 @@ function RoutesApp() {
         >
           <Route index element={<WarRoom />} />
           <Route path="tasks/" element={<Tasks />} />
+          <Route path="projects/" element={<Projects />} />
           <Route path="calendar/" element={<Calendar />} />
           <Route path="focus/" element={<Focus />}>
             <Route index element={<VillainSelection />} />
