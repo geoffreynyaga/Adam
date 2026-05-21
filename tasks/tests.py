@@ -227,6 +227,52 @@ class SubTaskCreateTest(APITestCase):
         self.assertEqual(sub.project_id, proj.id)
 
 
+class TaskPromoteDemoteTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.parent = make_task(self.user, title='Top level')
+        self.sub = make_task(self.user, title='Existing subtask', parent=self.parent)
+
+    def test_promote_subtask_to_top_level(self):
+        url = reverse('task-detail', args=[self.sub.pk])
+        res = self.client.patch(url, {'parent': None}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.sub.refresh_from_db()
+        self.assertIsNone(self.sub.parent_id)
+
+    def test_demote_top_level_to_subtask(self):
+        other_top = make_task(self.user, title='Another top level')
+        url = reverse('task-detail', args=[other_top.pk])
+        res = self.client.patch(url, {'parent': self.parent.pk}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        other_top.refresh_from_db()
+        self.assertEqual(other_top.parent_id, self.parent.id)
+
+    def test_demote_blocked_if_task_has_subtasks(self):
+        # self.parent already has a subtask, so cannot become a subtask itself.
+        another_top = make_task(self.user, title='Would-be parent')
+        url = reverse('task-detail', args=[self.parent.pk])
+        res = self.client.patch(url, {'parent': another_top.pk}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_demote_blocked_under_subtask(self):
+        # Setting parent to another subtask would create depth 2.
+        loose = make_task(self.user, title='Loose task')
+        url = reverse('task-detail', args=[loose.pk])
+        res = self.client.patch(url, {'parent': self.sub.pk}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_cannot_demote_under_other_users_task(self):
+        other = make_user(email='other@example.com')
+        other_top = make_task(other, title='Other persons top')
+        loose = make_task(self.user, title='My loose task')
+        url = reverse('task-detail', args=[loose.pk])
+        res = self.client.patch(url, {'parent': other_top.pk}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+
+
 class TaskDepthGuardTest(APITestCase):
     def setUp(self):
         self.user = make_user()

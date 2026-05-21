@@ -189,6 +189,32 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         choices=['active', 'completed', 'snoozed'],
         required=False,
     )
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Task.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    def validate_parent(self, new_parent):
+        # null = promote to top-level. Always allowed.
+        if new_parent is None:
+            return None
+        # Demote: must not already have subtasks (would create depth 2).
+        if self.instance and self.instance.subtasks.exists():
+            raise serializers.ValidationError(
+                'This task has subtasks. Promote them first or delete them before demoting it.'
+            )
+        # New parent must itself be top-level.
+        if new_parent.parent_id is not None:
+            raise serializers.ValidationError('Subtasks cannot have subtasks.')
+        # Ownership scope: user must own the proposed parent.
+        request = self.context.get('request')
+        if request and new_parent.created_by_id != request.user.id:
+            raise serializers.ValidationError('Parent task not found.')
+        # Cannot make a task its own parent.
+        if self.instance and new_parent.pk == self.instance.pk:
+            raise serializers.ValidationError('A task cannot be its own parent.')
+        return new_parent
 
     # Read-back fields
     villain_level = serializers.CharField(read_only=True)
@@ -230,6 +256,7 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'next_action',
             'snoozed_until',
             'deferred_until',
+            'parent',
             # read-back
             'priority',
             'villain_level',
