@@ -13,6 +13,7 @@ import {
   createSubTask,
   deferUntil,
   deleteTask,
+  getTasks,
   setSubtaskOrder,
   updateTask,
 } from '@/api/tasks.api';
@@ -304,6 +305,99 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
   );
 }
 
+// ─── High-stakes cap modal ────────────────────────────────────────────────────
+
+interface HighStakesCapModalProps {
+  open: boolean;
+  excludeTaskId: string | null;
+  onClose: () => void;
+  onResolved: () => void;
+}
+
+function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighStakesCapModalProps) {
+  const queryClient = useQueryClient();
+  const { data: allTasks = [], isLoading } = useQuery({
+    queryKey: ['tasks', 'high-stakes-cap'],
+    queryFn: () => getTasks(),
+    enabled: open,
+  });
+
+  const flagged = useMemo(
+    () =>
+      (allTasks as Task[]).filter(
+        t => t.isHighStakes && t.status !== 'completed' && t.id !== excludeTaskId,
+      ),
+    [allTasks, excludeTaskId],
+  );
+
+  const unflagMutation = useMutation({
+    mutationFn: (id: string) => updateTask(id, { is_high_stakes: false, stakes_reason: '' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onResolved();
+    },
+  });
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={e => e.stopPropagation()}
+        className="w-full max-w-md rounded-xl bg-white shadow-xl"
+      >
+        <div className="border-b border-stone-100 px-5 py-4">
+          <h3 className="text-base font-semibold text-stone-900">Three high-stakes already</h3>
+          <p className="mt-1 text-sm text-stone-500">
+            High-stakes caps at three. Unflag one below to free a slot, then re-toggle this task.
+          </p>
+        </div>
+        <div className="max-h-72 overflow-y-auto px-5 py-3">
+          {isLoading && <p className="text-sm text-stone-400">Loading…</p>}
+          {!isLoading && flagged.length === 0 && (
+            <p className="text-sm text-stone-400">No other flagged tasks found. Try saving again.</p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {flagged.map(t => (
+              <li
+                key={t.id}
+                className="flex items-start gap-3 rounded-lg border border-stone-200 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-stone-800">{t.title}</p>
+                  {t.stakesReason && (
+                    <p className="mt-0.5 text-xs text-stone-500 line-clamp-2">{t.stakesReason}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => unflagMutation.mutate(t.id)}
+                  disabled={unflagMutation.isPending}
+                  className="flex-none rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600 hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
+                >
+                  {unflagMutation.isPending ? 'Unflagging…' : 'Unflag'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-stone-100 px-5 py-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-md px-3 py-1.5 text-sm text-stone-500 hover:text-stone-800"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Panel ────────────────────────────────────────────────────────────────────
 
 interface EditTaskPanelProps {
@@ -322,6 +416,7 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
   const [stakesReason, setStakesReason] = useState('');
   const [error, setError] = useState('');
   const [deferOpen, setDeferOpen] = useState(false);
+  const [capModalOpen, setCapModalOpen] = useState(false);
 
   // Seed form whenever the task changes
   useEffect(() => {
@@ -358,7 +453,15 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
       onClose();
     },
     onError: (err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not save changes. Try again.');
+      const message = err instanceof Error ? err.message : 'Could not save changes. Try again.';
+      // Backend rejects the 4th active high-stakes flag with this exact message.
+      // Surface the cap-resolution modal so the user can free a slot in place.
+      if (message.includes('Max 3 active high-stakes')) {
+        setCapModalOpen(true);
+        setError('');
+      } else {
+        setError(message);
+      }
     },
   });
 
@@ -615,6 +718,23 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
           </div>
         )}
       </div>
+
+      <HighStakesCapModal
+        open={capModalOpen}
+        excludeTaskId={task?.id ?? null}
+        onClose={() => setCapModalOpen(false)}
+        onResolved={() => {
+          setCapModalOpen(false);
+          // Re-attempt the save now that a slot is free.
+          mutation.mutate({
+            title: title.trim(),
+            status,
+            collaborator_ids: collaboratorIds,
+            is_high_stakes: isHighStakes,
+            stakes_reason: isHighStakes ? stakesReason.trim() : '',
+          });
+        }}
+      />
     </ResponsiveOverlayPanel>
   );
 }
