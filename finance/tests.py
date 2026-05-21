@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -14,7 +15,7 @@ from finance.models import (
     TransactionStatus,
 )
 from finance.services import cycle as cycle_service
-from finance.services.capture_dedupe import extract_provider_reference
+from finance.services.capture_dedupe import extract_provider_reference, recent_transaction_candidates
 
 
 class FinanceCaptureHardDedupeTests(TestCase):
@@ -101,3 +102,30 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertEqual(response.status_code, 201)
         tx = Transaction.objects.get()
         self.assertEqual(tx.provider_reference, 'UEL8V59YG9')
+
+    def test_recent_candidates_prefer_same_amount(self):
+        occurred_at = timezone.now().replace(second=0, microsecond=0)
+        other = self._create_transaction(
+            amount_kes=Decimal('900.00'),
+            occurred_at=occurred_at,
+            raw_capture_text='other spend',
+        )
+        same = self._create_transaction(
+            amount_kes=Decimal('500.00'),
+            occurred_at=occurred_at - timedelta(minutes=10),
+            raw_capture_text='same amount spend',
+            provider_reference='ABC12345Z9',
+        )
+
+        candidates = recent_transaction_candidates(
+            user=self.user,
+            parsed_transaction={
+                'amount_kes': '500.00',
+                'direction': TransactionDirection.OUT,
+                'occurred_at': occurred_at.isoformat(),
+            },
+        )
+
+        self.assertEqual(candidates[0]['id'], same.pk)
+        self.assertTrue(candidates[0]['amount_match'])
+        self.assertIn(other.pk, [candidate['id'] for candidate in candidates])

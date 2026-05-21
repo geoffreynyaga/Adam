@@ -1,5 +1,10 @@
 import re
+from datetime import timedelta
+from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from finance.models import Transaction
 
@@ -59,6 +64,69 @@ def compact_transaction(tx: Transaction) -> dict[str, Any]:
         'note': tx.note,
         'provider_reference': tx.provider_reference,
     }
+
+
+def _as_decimal(value: Any) -> Decimal | None:
+    if value in (None, ''):
+        return None
+    try:
+        return Decimal(str(value)).quantize(Decimal('0.01'))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+
+
+def _as_datetime(value: Any):
+    if not value:
+        return None
+    if hasattr(value, 'date'):
+        dt = value
+    elif isinstance(value, str):
+        dt = parse_datetime(value)
+    else:
+        return None
+    if not dt:
+        return None
+    if timezone.is_naive(dt):
+        return timezone.make_aware(dt, timezone.get_current_timezone())
+    return dt
+
+
+def recent_transaction_candidates(
+    *,
+    user,
+    parsed_transaction: dict[str, Any],
+    days: int = 3,
+    limit: int = 20,
+) -> list[dict[str, Any]]:
+    amount = _as_decimal(parsed_transaction.get('amount_kes'))
+    occurred_at = _as_datetime(parsed_transaction.get('occurred_at')) or timezone.now()
+    start = occurred_at - timedelta(days=days)
+    end = occurred_at + timedelta(days=1)
+
+    qs = (
+        Transaction.objects.filter(
+            cycle__user=user,
+            occurred_at__gte=start,
+            occurred_at__lte=end,
+        )
+        .select_related('cycle')
+        .order_by('-occurred_at')
+    )
+
+    if parsed_transaction.get('direction'):
+        qs = qs.filter(direction=parsed_transaction['direction'])
+
+    rows = list(qs[:200])
+    if amount is not None:
+        rows.sort(key=lambda tx: (tx.amount_kes != amount, -tx.occurred_at.timestamp()))
+
+    candidates = []
+    for tx in rows[:limit]:
+        item = compact_transaction(tx)
+        item['amount_match'] = amount is not None and tx.amount_kes == amount
+        item['minutes_from_parsed_time'] = round(abs((tx.occurred_at - occurred_at).total_seconds()) / 60)
+        candidates.append(item)
+    return candidates
 
 
 def find_hard_duplicate(
