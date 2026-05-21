@@ -62,6 +62,27 @@ class TaskListHiddenFieldsTest(APITestCase):
         titles = [t['title'] for t in res.data]
         self.assertIn('Past snooze', titles)
 
+    def test_filter_deferred_returns_only_currently_deferred(self):
+        make_task(self.user, title='Visible task')
+        make_task(
+            self.user,
+            title='Snoozed task',
+            snoozed_until=timezone.now() + timedelta(hours=1),
+        )
+        make_task(
+            self.user,
+            title='Deferred task',
+            deferred_until=timezone.now() + timedelta(days=3),
+        )
+        make_task(
+            self.user,
+            title='Past defer',
+            deferred_until=timezone.now() - timedelta(minutes=5),
+        )
+        res = self.client.get(self.url, {'filter': 'deferred'})
+        titles = [t['title'] for t in res.data]
+        self.assertEqual(titles, ['Deferred task'])
+
     def test_include_hidden_returns_everything(self):
         make_task(self.user, title='Visible task')
         make_task(

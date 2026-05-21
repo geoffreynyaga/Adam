@@ -90,11 +90,20 @@ class TaskListView(APIView):
                 description='If 1/true, include tasks whose snoozed_until or deferred_until are still in the future.',
                 required=False,
             ),
+            OpenApiParameter(
+                name='filter',
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description='Special filter. `deferred` returns only tasks currently hidden by deferred_until.',
+                required=False,
+                enum=['deferred'],
+            ),
         ],
         responses={200: TaskListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
         qs = Task.objects.filter(created_by=request.user)
+        now = django_timezone.now()
 
         status_param = request.query_params.get('status')
         if status_param and status_param != 'all':
@@ -103,9 +112,16 @@ class TaskListView(APIView):
             # Default: exclude completed — used by WarRoom and Focus
             qs = qs.exclude(status='completed')
 
+        filter_param = request.query_params.get('filter')
+        if filter_param == 'deferred':
+            # Only currently-deferred tasks. Bypasses the hidden-until filter so
+            # the Deferred view actually contains the deferred items.
+            qs = qs.filter(deferred_until__gt=now).order_by('deferred_until')
+            serializer = TaskListSerializer(qs, many=True)
+            return Response(serializer.data)
+
         include_hidden = request.query_params.get('include_hidden', '').lower() in ('1', 'true', 'yes')
         if not include_hidden:
-            now = django_timezone.now()
             qs = qs.filter(
                 Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now)
             ).filter(
