@@ -1,0 +1,138 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.test import APIClient, APITestCase
+
+from tasks.models import Task
+
+User = get_user_model()
+
+
+def make_user(email='test@example.com', password='pass'):
+    return User.objects.create_user(email=email, password=password)
+
+
+def make_task(user, **kwargs):
+    defaults = {'title': 'Write tests', 'created_by': user}
+    defaults.update(kwargs)
+    return Task.objects.create(**defaults)
+
+
+class TaskListHiddenFieldsTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.url = reverse('task-list')
+
+    def test_default_list_excludes_future_snoozed(self):
+        visible = make_task(self.user, title='Visible task')
+        make_task(
+            self.user,
+            title='Snoozed task',
+            snoozed_until=timezone.now() + timedelta(hours=1),
+        )
+        res = self.client.get(self.url)
+        titles = [t['title'] for t in res.data]
+        self.assertIn('Visible task', titles)
+        self.assertNotIn('Snoozed task', titles)
+        self.assertEqual(len(titles), 1)
+
+    def test_default_list_excludes_future_deferred(self):
+        make_task(self.user, title='Visible task')
+        make_task(
+            self.user,
+            title='Deferred task',
+            deferred_until=timezone.now() + timedelta(days=3),
+        )
+        res = self.client.get(self.url)
+        titles = [t['title'] for t in res.data]
+        self.assertNotIn('Deferred task', titles)
+
+    def test_past_snoozed_resurfaces(self):
+        make_task(
+            self.user,
+            title='Past snooze',
+            snoozed_until=timezone.now() - timedelta(minutes=5),
+        )
+        res = self.client.get(self.url)
+        titles = [t['title'] for t in res.data]
+        self.assertIn('Past snooze', titles)
+
+    def test_include_hidden_returns_everything(self):
+        make_task(self.user, title='Visible task')
+        make_task(
+            self.user,
+            title='Snoozed task',
+            snoozed_until=timezone.now() + timedelta(hours=1),
+        )
+        make_task(
+            self.user,
+            title='Deferred task',
+            deferred_until=timezone.now() + timedelta(days=3),
+        )
+        res = self.client.get(self.url, {'include_hidden': '1'})
+        titles = sorted(t['title'] for t in res.data)
+        self.assertEqual(titles, ['Deferred task', 'Snoozed task', 'Visible task'])
+
+    def test_list_serializer_exposes_new_fields(self):
+        snooze = timezone.now() + timedelta(hours=2)
+        make_task(
+            self.user,
+            title='Visible task',
+            next_action='Open findings doc',
+        )
+        # Add a hidden task to confirm fields surface via include_hidden too.
+        make_task(
+            self.user,
+            title='Snoozed task',
+            snoozed_until=snooze,
+        )
+        res = self.client.get(self.url, {'include_hidden': '1'})
+        by_title = {t['title']: t for t in res.data}
+        self.assertEqual(by_title['Visible task']['next_action'], 'Open findings doc')
+        self.assertIsNone(by_title['Visible task']['snoozed_until'])
+        self.assertIsNotNone(by_title['Snoozed task']['snoozed_until'])
+
+
+class TaskUpdateHiddenFieldsTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.task = make_task(self.user, title='Submit Q2 findings')
+
+    def test_patch_writes_next_action(self):
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.patch(url, {'next_action': 'Open findings doc'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.next_action, 'Open findings doc')
+
+    def test_patch_writes_snoozed_until(self):
+        snooze = timezone.now() + timedelta(hours=12)
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.patch(url, {'snoozed_until': snooze.isoformat()}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertIsNotNone(self.task.snoozed_until)
+
+    def test_patch_writes_deferred_until(self):
+        defer = timezone.now() + timedelta(days=4)
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.patch(url, {'deferred_until': defer.isoformat()}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertIsNotNone(self.task.deferred_until)
+
+    def test_patch_clears_snoozed_until_with_null(self):
+        self.task.snoozed_until = timezone.now() + timedelta(hours=1)
+        self.task.save()
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.patch(url, {'snoozed_until': None}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertIsNone(self.task.snoozed_until)

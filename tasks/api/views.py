@@ -6,7 +6,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db.models import F
+from django.db.models import F, Q
+from django.utils import timezone as django_timezone
 
 from tasks.models import Project, Task
 
@@ -82,6 +83,13 @@ class TaskListView(APIView):
                 required=False,
                 enum=['all', 'active', 'completed', 'snoozed', 'stale'],
             ),
+            OpenApiParameter(
+                name='include_hidden',
+                type=bool,
+                location=OpenApiParameter.QUERY,
+                description='If 1/true, include tasks whose snoozed_until or deferred_until are still in the future.',
+                required=False,
+            ),
         ],
         responses={200: TaskListSerializer(many=True)},
     )
@@ -94,6 +102,15 @@ class TaskListView(APIView):
         elif not status_param:
             # Default: exclude completed — used by WarRoom and Focus
             qs = qs.exclude(status='completed')
+
+        include_hidden = request.query_params.get('include_hidden', '').lower() in ('1', 'true', 'yes')
+        if not include_hidden:
+            now = django_timezone.now()
+            qs = qs.filter(
+                Q(snoozed_until__isnull=True) | Q(snoozed_until__lte=now)
+            ).filter(
+                Q(deferred_until__isnull=True) | Q(deferred_until__lte=now)
+            )
 
         qs = qs.order_by('deadline', 'priority')
         serializer = TaskListSerializer(qs, many=True)
