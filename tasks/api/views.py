@@ -280,12 +280,14 @@ class WeeklyStatsView(APIView):
 
 @extend_schema(
     tags=['Tasks'],
-    summary='Retrieve or update a task',
-    description='Fetch full task detail or partially update fields. `villain_level` and `actual_minutes` are read-only.',
+    summary='Retrieve, update, or delete a task',
+    description='Fetch full task detail, partially update fields, or delete the task. The queryset is scoped to the authenticated user.',
 )
-class TaskRetrieveUpdateView(generics.RetrieveUpdateAPIView):
+class TaskRetrieveUpdateView(generics.RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated]
-    queryset = Task.objects.all()
+
+    def get_queryset(self):
+        return Task.objects.filter(created_by=self.request.user)
 
     def get_serializer_class(self):
         if self.request.method == 'PATCH':

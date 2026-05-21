@@ -1,5 +1,5 @@
 import type { JobContext, SubTask, Task, TaskSource, TaskStatus } from '@/types';
-import { get, patch, post } from './utils';
+import { del, get, patch, post } from './utils';
 
 interface ApiSubTask {
   id: number;
@@ -154,6 +154,15 @@ export function promoteToTopLevel(id: string | number): Promise<Task> {
 // Demote a top-level task to a subtask of another task.
 export function demoteUnder(id: string | number, parentId: string | number): Promise<Task> {
   return patch(`/api/tasks/${id}/`, { parent: parentId }).then((data: ApiTask) => adaptTask(data));
+}
+
+export function deleteTask(id: string | number): Promise<null> {
+  return del(`/api/tasks/${id}/`);
+}
+
+// Reorder a subtask. Frontend computes the new order index based on neighbours.
+export function setSubtaskOrder(id: string | number, order: number): Promise<Task> {
+  return patch(`/api/tasks/${id}/`, { order }).then((data: ApiTask) => adaptTask(data));
 }
 
 export interface WeeklyStats {

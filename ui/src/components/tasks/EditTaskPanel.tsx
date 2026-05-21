@@ -8,7 +8,14 @@ import { Markdown } from '@/components/ui/Markdown';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
-import { bringBackNow, deferUntil, updateTask } from '@/api/tasks.api';
+import {
+  bringBackNow,
+  createSubTask,
+  deferUntil,
+  deleteTask,
+  setSubtaskOrder,
+  updateTask,
+} from '@/api/tasks.api';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -145,6 +152,154 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
           No matches found.
         </div>
       )}
+    </div>
+  );
+}
+
+// ─── Subtask editor ───────────────────────────────────────────────────────────
+
+interface SubtaskEditorProps {
+  parentId: string;
+  subtasks: Task['subtasks'];
+}
+
+function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
+  const queryClient = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const sorted = useMemo(
+    () => [...(subtasks ?? [])].sort((a, b) => a.order - b.order),
+    [subtasks],
+  );
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ['tasks'] });
+
+  const createMutation = useMutation({
+    mutationFn: (title: string) =>
+      createSubTask(parentId, { title, order: sorted.length }),
+    onSuccess: () => {
+      setDraft('');
+      invalidate();
+    },
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: 'active' | 'completed' }) =>
+      updateTask(id, { status: nextStatus }),
+    onSuccess: invalidate,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteTask(id),
+    onSuccess: invalidate,
+  });
+
+  const reorderMutation = useMutation({
+    mutationFn: ({ id, order }: { id: string; order: number }) => setSubtaskOrder(id, order),
+    onSuccess: invalidate,
+  });
+
+  function swap(indexA: number, indexB: number) {
+    if (reorderMutation.isPending) return;
+    if (indexA < 0 || indexB < 0 || indexA >= sorted.length || indexB >= sorted.length) return;
+    const a = sorted[indexA];
+    const b = sorted[indexB];
+    // Use array index as the canonical order so duplicates do not drift.
+    reorderMutation.mutate({ id: a.id, order: indexB });
+    reorderMutation.mutate({ id: b.id, order: indexA });
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const t = draft.trim();
+    if (!t || createMutation.isPending) return;
+    createMutation.mutate(t);
+  }
+
+  return (
+    <div className="space-y-2">
+      <ul className="flex flex-col gap-1.5">
+        {sorted.map((st, idx) => {
+          const done = st.status === 'completed';
+          return (
+            <li
+              key={st.id}
+              className="flex items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-1.5"
+            >
+              <button
+                type="button"
+                onClick={() =>
+                  toggleMutation.mutate({ id: st.id, nextStatus: done ? 'active' : 'completed' })
+                }
+                disabled={toggleMutation.isPending}
+                aria-checked={done}
+                role="checkbox"
+                className={cn(
+                  'flex h-4 w-4 flex-none items-center justify-center rounded border transition-colors',
+                  done
+                    ? 'border-ink bg-ink text-white'
+                    : 'border-stone-300 bg-white hover:border-ink/60',
+                )}
+              >
+                {done && <span className="text-[10px] leading-none">✓</span>}
+              </button>
+              <span
+                className={cn(
+                  'flex-1 text-sm leading-snug',
+                  done ? 'text-stone-400 line-through' : 'text-stone-800',
+                )}
+              >
+                {st.title}
+              </span>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => swap(idx, idx - 1)}
+                  disabled={idx === 0 || reorderMutation.isPending}
+                  aria-label="Move up"
+                  className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  onClick={() => swap(idx, idx + 1)}
+                  disabled={idx === sorted.length - 1 || reorderMutation.isPending}
+                  aria-label="Move down"
+                  className="rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700 disabled:opacity-30 disabled:hover:bg-transparent"
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteMutation.mutate(st.id)}
+                  disabled={deleteMutation.isPending}
+                  aria-label="Delete subtask"
+                  className="rounded p-1 text-stone-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30"
+                >
+                  ×
+                </button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <form onSubmit={handleSubmit} className="flex gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          placeholder="Add a subtask…"
+          className="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
+        />
+        <button
+          type="submit"
+          disabled={!draft.trim() || createMutation.isPending}
+          className="px-3 py-2 rounded-lg bg-stone-100 text-sm font-medium text-stone-700 hover:bg-stone-200 disabled:opacity-50"
+        >
+          {createMutation.isPending ? 'Adding…' : 'Add'}
+        </button>
+      </form>
     </div>
   );
 }
@@ -372,6 +527,14 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
             </div>
           )}
         </div>
+
+        {/* Subtasks */}
+        {task && (
+          <div>
+            <FieldLabel>Subtasks</FieldLabel>
+            <SubtaskEditor parentId={task.id} subtasks={task.subtasks} />
+          </div>
+        )}
 
         {/* Collaborators */}
         <div>

@@ -269,6 +269,7 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'snoozed_until',
             'deferred_until',
             'parent',
+            'order',
             # read-back
             'priority',
             'villain_level',

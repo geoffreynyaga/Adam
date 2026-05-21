@@ -273,6 +273,52 @@ class TaskPromoteDemoteTest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
 
+class TaskDeleteTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.task = make_task(self.user, title='Delete me')
+
+    def test_owner_can_delete(self):
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.delete(url)
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Task.objects.filter(pk=self.task.pk).exists())
+
+    def test_other_user_cannot_delete(self):
+        other = make_user(email='other@example.com')
+        client = APIClient()
+        client.force_authenticate(user=other)
+        url = reverse('task-detail', args=[self.task.pk])
+        res = client.delete(url)
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())
+
+    def test_delete_parent_cascades_to_subtasks(self):
+        sub = make_task(self.user, title='Subtask', parent=self.task)
+        url = reverse('task-detail', args=[self.task.pk])
+        res = self.client.delete(url)
+        self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Task.objects.filter(pk=sub.pk).exists())
+
+
+class TaskOrderPatchTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.parent = make_task(self.user, title='Parent')
+        self.sub = make_task(self.user, title='Sub', parent=self.parent, order=0)
+
+    def test_patch_order_persists(self):
+        url = reverse('task-detail', args=[self.sub.pk])
+        res = self.client.patch(url, {'order': 5}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.sub.refresh_from_db()
+        self.assertEqual(self.sub.order, 5)
+
+
 class TaskDepthGuardTest(APITestCase):
     def setUp(self):
         self.user = make_user()
