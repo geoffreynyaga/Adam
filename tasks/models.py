@@ -10,6 +10,7 @@ from people.models import Contact
 class ProjectStatus(models.TextChoices):
     ACTIVE = 'active', 'Active'
     COMPLETED = 'completed', 'Completed'
+    EXPIRED = 'expired', 'Expired'
     ARCHIVED = 'archived', 'Archived'
 
 
@@ -91,8 +92,20 @@ class Project(models.Model):
     def save(self, *args, **kwargs):
         if not self.slug:
             self.slug = slugify(self.title)[:100]
+
+        # Auto-expire: an active project whose end_date has passed flips to
+        # EXPIRED so it stops showing up in the active list. The user can
+        # bump end_date forward and re-save to bring it back to active.
+        from django.utils import timezone
+        today = timezone.localdate()
+        if (
+            self.status == ProjectStatus.ACTIVE
+            and self.end_date is not None
+            and self.end_date < today
+        ):
+            self.status = ProjectStatus.EXPIRED
+
         if self.status == ProjectStatus.COMPLETED and not self.completed_at:
-            from django.utils import timezone
             self.completed_at = timezone.now()
 
         super().save(*args, **kwargs)

@@ -16,11 +16,12 @@ import {
   type ProjectStatus,
 } from '@/api/tasks.api';
 
-type Tab = 'active' | 'completed' | 'archived' | 'all';
+type Tab = 'active' | 'completed' | 'expired' | 'archived' | 'all';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'active', label: 'Active' },
   { key: 'completed', label: 'Done' },
+  { key: 'expired', label: 'Expired' },
   { key: 'archived', label: 'Archived' },
   { key: 'all', label: 'All' },
 ];
@@ -176,11 +177,13 @@ function StatusPill({ status }: { status: ProjectStatus }) {
   const style: Record<ProjectStatus, string> = {
     active: 'bg-sage text-ink-2',
     completed: 'bg-sky text-ink-2',
+    expired: 'bg-peach text-ink-2',
     archived: 'bg-ink/10 text-mute',
   };
   const label: Record<ProjectStatus, string> = {
     active: 'active',
     completed: 'done',
+    expired: 'expired',
     archived: 'archived',
   };
   return (
@@ -320,12 +323,12 @@ function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
               <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
                 Edit
               </Button>
-              {detail.status === 'active' && (
+              {(detail.status === 'active' || detail.status === 'expired') && (
                 <Button size="sm" onClick={() => close.mutate()} disabled={close.isPending}>
                   Close
                 </Button>
               )}
-              {detail.status === 'completed' && (
+              {(detail.status === 'completed' || detail.status === 'expired') && (
                 <Button size="sm" variant="ghost" onClick={() => reopen.mutate()} disabled={reopen.isPending}>
                   Reopen
                 </Button>

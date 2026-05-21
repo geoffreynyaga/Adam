@@ -84,7 +84,7 @@ export async function getDeferredTasks(): Promise<Task[]> {
   return data.map(adaptTask);
 }
 
-export type ProjectStatus = 'active' | 'completed' | 'archived';
+export type ProjectStatus = 'active' | 'completed' | 'expired' | 'archived';
 
 export interface ApiProject {
   id: number;
