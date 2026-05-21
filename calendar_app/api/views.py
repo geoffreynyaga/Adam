@@ -25,6 +25,7 @@ from .serializers import (
     StagedCalendarEventAttendeesSerializer,
     StagedCalendarEventListSerializer,
     StagedCalendarEventSyncSerializer,
+    StagedEventAcceptSerializer,
 )
 
 
@@ -198,6 +199,34 @@ class MeetingDetailView(generics.RetrieveAPIView):
         )
 
 
+class MeetingRecurrenceSuggestionsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Calendar'],
+        summary='Get past meetings with the same title for recurrence suggestion',
+        parameters=[
+            OpenApiParameter('title', str, description='Meeting title to search for'),
+        ],
+        responses={200: MeetingDetailSerializer(many=True)},
+    )
+    def get(self, request: Request) -> Response:
+        title = request.query_params.get('title', '').strip()
+        if not title:
+            return Response([], status=status.HTTP_400_BAD_REQUEST)
+
+        # Find past meetings with matching title (case-insensitive)
+        qs = Meeting.objects.filter(
+            user=request.user,
+            title__iexact=title,
+            is_cancelled=False,
+        ).select_related(
+            'job_context', 'project', 'linked_task'
+        ).order_by('-starts_at')[:5]
+
+        return Response(MeetingDetailSerializer(qs, many=True).data)
+
+
 class MeetingAttendeesView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -242,7 +271,7 @@ class MeetingNotesView(APIView):
 
         try:
             meeting = Meeting.objects.select_related(
-                'user', 'job_context', 'project'
+                'user', 'job_context', 'project', 'linked_task', 'linked_task__project'
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
             raise Http404
@@ -259,16 +288,19 @@ class MeetingNotesView(APIView):
 
         if meeting.notes_file_path:
             resolved_path = meeting.notes_file_path
-        elif meeting.job_context:
-            try:
-                resolved_path = _resolve_confirmed_path(meeting)
-            except ValueError as exc:
-                return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            return Response(
-                {'detail': 'Meeting has no notes path and no context to derive one from.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            effective_context = _get_effective_job_context(meeting)
+            if effective_context:
+                meeting.job_context = effective_context
+                try:
+                    resolved_path = _resolve_confirmed_path(meeting)
+                except ValueError as exc:
+                    return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            else:
+                return Response(
+                    {'detail': 'Meeting has no notes path and no context to derive one from.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         note_block = _format_note_block(meeting, notes_markdown)
         prepend_note(resolved_path, note_block)
@@ -441,6 +473,20 @@ def _resolve_notes_path(
     return loose_meeting_path(user, job_context, staged_event.starts_on_date, staged_event.title)
 
 
+def _get_effective_job_context(meeting: Meeting):
+    """
+    Derive the effective job context for a meeting.
+    Returns the context if explicitly set, or tries to infer from linked_task or project.
+    """
+    if meeting.job_context:
+        return meeting.job_context
+    if meeting.linked_task and meeting.linked_task.context:
+        return meeting.linked_task.context
+    if meeting.project and meeting.project.context:
+        return meeting.project.context
+    return None
+
+
 def _resolve_confirmed_path(meeting: Meeting) -> str:
     """Derive a notes file path from a confirmed Meeting's own fields."""
     user = meeting.user
@@ -501,6 +547,9 @@ class StagedEventAcceptView(APIView):
     FocusSession. This is the lightweight accept path; saving notes is
     optional and handled separately via the /notes/ endpoint.
 
+    Optionally accepts copy_settings_from_meeting_id to copy job_context, 
+    project, linked_task from a past recurring meeting.
+
     Returns the resulting Meeting detail + focus_session_id + meeting_ended.
     """
 
@@ -509,11 +558,29 @@ class StagedEventAcceptView(APIView):
     @extend_schema(
         tags=['Calendar'],
         summary='Accept a staged event (create Meeting + FocusSession without notes)',
+        request=StagedEventAcceptSerializer,
     )
     def post(self, request: Request, pk: int) -> Response:
         from focus.models import FocusSession
 
         staged_event = _get_staged_event_or_404(request, pk)
+        
+        serializer = StagedEventAcceptSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        copy_settings_from_meeting_id = serializer.validated_data.get('copy_settings_from_meeting_id')
+        
+        # If copying settings, fetch the source meeting
+        source_meeting = None
+        if copy_settings_from_meeting_id:
+            try:
+                source_meeting = Meeting.objects.select_related(
+                    'job_context', 'project', 'linked_task'
+                ).get(pk=copy_settings_from_meeting_id, user=request.user)
+            except Meeting.DoesNotExist:
+                return Response(
+                    {'detail': 'Source meeting for copying settings not found.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         with transaction.atomic():
             meeting, _created = Meeting.objects.get_or_create(
@@ -532,6 +599,9 @@ class StagedEventAcceptView(APIView):
                     'meeting_url': staged_event.meeting_url,
                     'recurrence_series_id': staged_event.recurrence_series_id,
                     'is_cancelled': staged_event.is_cancelled,
+                    'job_context': source_meeting.job_context if source_meeting else None,
+                    'project': source_meeting.project if source_meeting else None,
+                    'linked_task': source_meeting.linked_task if source_meeting else None,
                 },
             )
 

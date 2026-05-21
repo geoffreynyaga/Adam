@@ -105,6 +105,15 @@ class StagedCalendarEventAttendeesSerializer(serializers.Serializer):
     )
 
 
+class StagedEventAcceptSerializer(serializers.Serializer):
+    """Request to accept a staged event, optionally copying settings from a past meeting."""
+    copy_settings_from_meeting_id = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        help_text='Optional ID of a past meeting to copy job_context, project, linked_task from.',
+    )
+
+
 class CalendarSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = CalendarSettings
