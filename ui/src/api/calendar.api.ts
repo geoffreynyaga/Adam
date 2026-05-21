@@ -91,6 +91,11 @@ export interface SaveNotesPayload {
   is_one_on_one?: boolean;
 }
 
+export interface AddMeetingNotesPayload {
+  notes_markdown: string;
+  notes_file_path?: string;
+}
+
 export async function saveStagedEventNotes(id: number, payload: SaveNotesPayload): Promise<Meeting> {
   return post(`/api/calendar/staged-events/${id}/notes/`, payload);
 }
@@ -138,8 +143,13 @@ export async function patchMeetingAttendees(
   return patch(`/api/calendar/meetings/${id}/attendees/`, { attendees_json: attendees });
 }
 
-export async function addMeetingNotes(id: number, notes_markdown: string): Promise<Meeting> {
-  return post(`/api/calendar/meetings/${id}/notes/`, { notes_markdown });
+export async function addMeetingNotes(id: number, payload: AddMeetingNotesPayload): Promise<Meeting> {
+  return post(`/api/calendar/meetings/${id}/notes/`, payload);
+}
+
+export async function searchNoteFiles(query: string): Promise<string[]> {
+  const response = await get(`/api/notes/search/?q=${encodeURIComponent(query)}`);
+  return response.matches ?? [];
 }
 
 export async function getMeetingSuggestions(params: { status?: string; meeting?: number } = {}): Promise<MeetingSuggestion[]> {

@@ -279,6 +279,7 @@ class MeetingNotesView(APIView):
         serializer = MeetingAddNotesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         notes_markdown = serializer.validated_data['notes_markdown'].strip()
+        path_override = serializer.validated_data.get('notes_file_path', '').strip()
 
         if not notes_markdown:
             return Response(
@@ -286,7 +287,9 @@ class MeetingNotesView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if meeting.notes_file_path:
+        if path_override:
+            resolved_path = path_override
+        elif meeting.notes_file_path:
             resolved_path = meeting.notes_file_path
         else:
             effective_context = _get_effective_job_context(meeting)
@@ -307,7 +310,10 @@ class MeetingNotesView(APIView):
 
         meeting.notes_file_path = resolved_path
         meeting.notes_saved_at = timezone.now()
-        meeting.save(update_fields=['notes_file_path', 'notes_saved_at', 'updated_at'])
+        update_fields = ['notes_file_path', 'notes_saved_at', 'updated_at']
+        if meeting.job_context_id:
+            update_fields.append('job_context')
+        meeting.save(update_fields=update_fields)
 
         from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
         extract_meeting_suggestions.delay(meeting.pk)
@@ -484,6 +490,13 @@ def _get_effective_job_context(meeting: Meeting):
         return meeting.linked_task.context
     if meeting.project and meeting.project.context:
         return meeting.project.context
+    settings = (
+        CalendarSettings.objects.select_related('default_job_context')
+        .filter(user=meeting.user)
+        .first()
+    )
+    if settings and settings.default_job_context:
+        return settings.default_job_context
     return None
 
 
