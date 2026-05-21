@@ -7,7 +7,7 @@ Every task has:
 | Field | Type | Notes |
 |-------|------|-------|
 | `title` | string | Required |
-| `priority` | integer 1-5 | 5 = critical, default 3 |
+| `priority` | integer 1-5 | 1 = highest, 5 = lowest, default 3 |
 | `job_context` | enum | `canonical`, `precision_drones`, `personal` |
 | `deadline` | date | Optional |
 | `tags` | array | meeting, PR, email, issue, reminder, family, response, etc. |

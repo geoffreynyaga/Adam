@@ -27,7 +27,7 @@ All tool definitions for `intelligence/tools.py`. These are passed directly to t
         "type": "integer",
         "minimum": 1,
         "maximum": 5,
-        "description": "1 = low, 5 = critical. Default 3."
+        "description": "1 = highest, 5 = lowest. Default 3. Drives villain_level: 1-2 boss, 3 elite, 4-5 minion."
       },
       "job_context": {
         "type": "string",
