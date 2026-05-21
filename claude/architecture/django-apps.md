@@ -12,10 +12,11 @@ Eleven apps. Each is a small, focused domain. Models are intentionally listed he
 - Base mixins: `TimestampedMixin`, `TaggableMixin`, `JobContextMixin` (canonical / precision_drones / personal).
 
 ### tasks
-- `Project` — title, description, job_context, status (active/completed/archived), start_date, deadline, created_by FK.
-- `Task` — FK to Project (nullable for standalone tasks), title, priority (1–5), job_context, collaborators M2M to people.Contact, source (github/gmail/meet/mattermost/calendar/manual), deadline, estimated_minutes, actual_minutes, status (active/completed/snoozed/stale), created_by FK, completed_at.
-- `villain_level` is a computed `@property` on Task derived from priority (1–2 → boss, 3 → elite, 4–5 → minion). Not stored.
-- Celery tasks live in `tasks/jobs.py` (not tasks.py) to avoid naming collision.
+- `Project` — title, description, job_context, status (active/completed/expired/archived), start_date, end_date, completed_at, notes_path, created_by FK. Active projects whose end_date has passed auto-flip to `expired` on save.
+- `Task` — FK to Project (nullable for standalone tasks), title, priority (1–5, 1 = highest), job_context, collaborators M2M to people.Contact, source (github/gmail/meet/mattermost/calendar/manual), deadline, estimated_minutes (1–120), actual_minutes, status (active/completed/snoozed/stale), `is_boss_of_day` boolean, `is_high_stakes` boolean, created_by FK, completed_at.
+- Theme labels (Einstein Problem / Professor Problem / etc) are derived client-side from `priority`. The backend stores only the integer — no `villain_level` field or property.
+- `is_boss_of_day` gates the dramatic full-width boss card. Max one True per user at a time (enforced in `Task.save()`); auto-clears at local midnight via Celery beat and on task completion.
+- Celery tasks live in `tasks/tasks.py`.
 
 ### capture
 - `RawCapture` — the raw text/voice/link submitted by the user. Stored before AI processing. Fields: raw_text, input_type (text/voice/link/webhook), source (chat/siri/widget), processed (bool).

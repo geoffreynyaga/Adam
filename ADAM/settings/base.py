@@ -286,4 +286,8 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'focus.complete_meeting_sessions',
         'schedule': crontab(minute='*/5'),  # every 5 minutes
     },
+    'clear-boss-of-day': {
+        'task': 'tasks.clear_boss_of_day',
+        'schedule': crontab(hour=21, minute=5),  # 00:05 EAT (UTC+3) every day
+    },
 }

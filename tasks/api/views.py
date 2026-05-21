@@ -205,8 +205,8 @@ class TaskCreateView(APIView):
             Creates a new task. `created_by` is set automatically from the authenticated user.
 
             **Field notes:**
-            - `priority` — 1 (highest) to 5 (lowest). Drives the computed `villain_level` property.
-            - `villain_level` — read-only, derived from priority: 1–2 → boss, 3 → elite, 4–5 → minion.
+            - `priority` — 1 (highest) to 5 (lowest). Drives the theme-label tier client-side.
+            - `is_boss_of_day` — optional boolean. When True, this task renders as the boss card; setting True on another task clears the previous one.
             - `actual_minutes` — read-only, populated later by the focus session system.
             - `project_id` — optional UUID of an existing project. Omit for standalone tasks.
             - `collaborator_ids` — optional list of contact UUIDs.

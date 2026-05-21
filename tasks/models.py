@@ -118,9 +118,11 @@ class Task(models.Model):
     """
     A single unit of work.
 
-    Can belong to a Project (epic) or exist standalone. Priority drives the
-    villain_level computed property — the AI sets priority from the text dump;
-    villain_level is derived, never stored.
+    Can belong to a Project (epic) or exist standalone. Priority is the sole
+    source of truth for tier visuals; theme labels (Einstein/Professor/etc) are
+    derived client-side from priority. Boss-card framing is gated by
+    is_boss_of_day, not priority — any task can be promoted to today's boss
+    independently of how critical it is overall.
 
     job_context is required even on standalone tasks so every record stays
     within the fixed three-context taxonomy for analytics.
@@ -137,7 +139,7 @@ class Task(models.Model):
     priority = models.PositiveSmallIntegerField(
         choices=[(i, str(i)) for i in range(1, 6)],
         default=3,
-        help_text='1 = highest. Drives villain_level: 1-2 → boss, 3 → elite, 4-5 → minion.',
+        help_text='1 = highest, 5 = lowest. Drives theme-label tier client-side.',
     )
     context = models.ForeignKey(
         JobContext,
@@ -243,6 +245,11 @@ class Task(models.Model):
         blank=True,
         help_text='Short note explaining why this is high-stakes. Surfaced as a tooltip on the card ring.',
     )
+    is_boss_of_day = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text='When True, this task renders as the dramatic full-width boss card. Max one True per user at a time; setting True on another task clears the previous. Auto-clears at local midnight and on completion.',
+    )
 
     objects = models.Manager()
     top_level = TopLevelTaskManager()
@@ -260,14 +267,6 @@ class Task(models.Model):
         super().__init__(*args, **kwargs)
         # Snapshot status at load time so signals can detect transitions.
         self._original_status = self.status
-
-    @property
-    def villain_level(self) -> str:
-        if self.priority <= 2:
-            return 'boss'
-        if self.priority == 3:
-            return 'elite'
-        return 'minion'
 
     def clean(self):
         super().clean()
@@ -328,7 +327,21 @@ class Task(models.Model):
             )
             if ctx_id:
                 self.context_id = ctx_id
+
+        # Boss-of-day: completing a task always clears its own flag, so a
+        # completed task never sits as today's boss.
+        if self.is_boss_of_day and self.status == TaskStatus.COMPLETED:
+            self.is_boss_of_day = False
+
         super().save(*args, **kwargs)
+
+        # Enforce single boss-of-day per user. .update() bypasses save()/signals
+        # so this cannot recurse. Skipped when created_by is None (orphaned tasks).
+        if self.is_boss_of_day and self.created_by_id:
+            Task.objects.filter(
+                created_by_id=self.created_by_id,
+                is_boss_of_day=True,
+            ).exclude(pk=self.pk).update(is_boss_of_day=False)
 
     def __str__(self) -> str:
         return self.title

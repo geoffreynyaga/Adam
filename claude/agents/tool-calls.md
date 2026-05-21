@@ -48,14 +48,15 @@ All tool definitions for `intelligence/tools.py`. These are passed directly to t
         "items": { "type": "string" },
         "description": "Topic tags: meeting, PR, reminder, email, issue, family, response, etc."
       },
-      "villain_level": {
-        "type": "string",
-        "enum": ["normal", "boss"],
-        "description": "boss = hardest task of the day. Default: normal."
+      "is_boss_of_day": {
+        "type": "boolean",
+        "description": "Set true only when the user explicitly designates this as today's main fight. Default: false. Max one boss per user at a time; setting true clears the previous boss."
       },
       "estimated_minutes": {
         "type": "integer",
-        "description": "Estimated time to complete in minutes. Optional."
+        "minimum": 1,
+        "maximum": 120,
+        "description": "Suggested time to complete in minutes. Always populate 1-120 — no task should exceed 2 hours. If the task feels larger, split it before saving."
       },
       "needs_confirmation": {
         "type": "boolean",
@@ -86,8 +87,8 @@ All tool definitions for `intelligence/tools.py`. These are passed directly to t
       "job_context": { "type": "string", "enum": ["canonical", "precision_drones", "personal"] },
       "deadline": { "type": "string" },
       "tags": { "type": "array", "items": { "type": "string" } },
-      "villain_level": { "type": "string", "enum": ["normal", "boss"] },
-      "estimated_minutes": { "type": "integer" }
+      "is_boss_of_day": { "type": "boolean" },
+      "estimated_minutes": { "type": "integer", "minimum": 1, "maximum": 120 }
     },
     "required": ["task_id"]
   }

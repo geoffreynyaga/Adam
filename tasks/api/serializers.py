@@ -95,8 +95,6 @@ class ProjectDetailSerializer(ProjectSerializer):
 class TaskListSerializer(serializers.ModelSerializer):
     """Lightweight read-only serializer for task list endpoints."""
 
-    villain_level = serializers.CharField(read_only=True)
-
     # Collaborators: just the handle (display name), nothing heavy
     collaborators = serializers.SerializerMethodField(read_only=True)
 
@@ -136,7 +134,6 @@ class TaskListSerializer(serializers.ModelSerializer):
             'id',
             'title',
             'priority',
-            'villain_level',
             'status',
             'source',
             'deadline',
@@ -150,6 +147,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             'deferred_until',
             'is_high_stakes',
             'stakes_reason',
+            'is_boss_of_day',
             'context',
             'project',
             'collaborators',
@@ -187,7 +185,6 @@ class TaskCreateSerializer(serializers.ModelSerializer):
     )
 
     # Read fields returned after save
-    villain_level = serializers.CharField(read_only=True)
     context = serializers.SerializerMethodField(read_only=True)
     project = serializers.SerializerMethodField(read_only=True)
     status = serializers.ChoiceField(
@@ -243,14 +240,14 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'completion_signal',
             'is_high_stakes',
             'stakes_reason',
+            'is_boss_of_day',
             # read-only response fields
             'ai_generated',
-            'villain_level',
             'context',
             'project',
             'created_at',
         ]
-        read_only_fields = ['id', 'ai_generated', 'villain_level', 'created_at']
+        read_only_fields = ['id', 'ai_generated', 'created_at']
 
 
 class SubTaskCreateSerializer(serializers.ModelSerializer):
@@ -341,7 +338,6 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         return project
 
     # Read-back fields
-    villain_level = serializers.CharField(read_only=True)
     collaborators = serializers.SerializerMethodField(read_only=True)
     project = serializers.SerializerMethodField(read_only=True)
     context = serializers.SerializerMethodField(read_only=True)
@@ -385,9 +381,9 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'project_id',
             'is_high_stakes',
             'stakes_reason',
+            'is_boss_of_day',
             # read-back
             'priority',
-            'villain_level',
             'source',
             'deadline',
             'estimated_minutes',
@@ -401,7 +397,7 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'collaborators',
         ]
         read_only_fields = [
-            'id', 'priority', 'villain_level', 'source', 'deadline',
+            'id', 'priority', 'source', 'deadline',
             'estimated_minutes', 'actual_minutes', 'created_at', 'completed_at',
             'ai_generated', 'ai_description',
         ]

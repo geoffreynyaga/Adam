@@ -11,8 +11,8 @@ Every task has:
 | `job_context` | enum | `canonical`, `precision_drones`, `personal` |
 | `deadline` | date | Optional |
 | `tags` | array | meeting, PR, email, issue, reminder, family, response, etc. |
-| `villain_level` | enum | `normal` or `boss` |
-| `estimated_minutes` | integer | For task estimation accuracy metric |
+| `is_boss_of_day` | boolean | True for today's designated boss task (max one per user). Auto-clears at local midnight and on completion. |
+| `estimated_minutes` | integer | 1-120. LLM suggests at capture; user edits in review. No task exceeds 2 hours — split first. |
 | `actual_minutes` | integer | Set on completion |
 | `status` | enum | `active`, `completed`, `snoozed`, `stale` |
 | `created_at` | datetime | |
@@ -33,18 +33,21 @@ The framing works because it triggers the dopamine response needed to initiate a
 ## Boss Task
 
 One task per day (or none) is designated "The Boss":
-- `villain_level: boss`
-- Displayed with bold text + red dot indicator (`#DC2626`)
-- Completing it triggers a slightly larger celebration moment
+- `is_boss_of_day: true` (boolean field on Task — separate from priority)
+- Any priority tier can be promoted to today's boss; the choice is the user's, not derived from priority
+- Setting `is_boss_of_day = true` on another task clears the previous boss
+- Auto-clears at local midnight and on task completion
+- Boss rendering uses the full-width dramatic card variant; non-boss tasks use the standard list row
+- Completing the boss triggers a slightly larger celebration moment
 - The Now Card prioritises the boss task when one exists
 
 ## The Now Card
 
 The home screen's primary element. Shows:
 - Current/top-priority task
-- Job-context left border (4px, muted color)
+- 2px top accent line for job context (orange / indigo / green per design-language.md). No coloured left borders.
 - Thin progress bar
-- Estimated time
+- Estimated time as a shirt-size chip (XS/S/M/L/XL). Hide chip when `estimated_minutes` is 0.
 - "Attack this villain" / "Start Focus" button (full-width)
 
 Only one Now Card. Everything else is secondary.
