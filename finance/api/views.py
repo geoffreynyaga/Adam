@@ -27,7 +27,6 @@ from finance.models import (
     IncomeSource,
     PreSpentLedger,
     RegulationSubstitute,
-    RunwaySnapshot,
     SocialContextOption,
     StatementImport,
     Transaction,
@@ -652,9 +651,7 @@ class RunwayTodayView(APIView):
             return Response({'detail': 'No open cycle.'}, status=status.HTTP_404_NOT_FOUND)
 
         today = date.today()
-        snapshot = RunwaySnapshot.objects.filter(cycle=cycle, snapshot_date=today).first()
-        if not snapshot:
-            snapshot = compute_snapshot(cycle, today)
+        snapshot = compute_snapshot(cycle, today)
 
         return Response(RunwaySnapshotSerializer(snapshot).data)
 
