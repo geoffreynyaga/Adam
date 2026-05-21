@@ -1,13 +1,16 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getGitHubActivity,
   getGitHubPRComments,
   getGitHubIssueComments,
+  triggerGitHubSync,
   type GitHubComment,
   type GitHubPRItem,
   type GitHubIssueItem,
 } from '@/api/integrations.api';
+import { Button } from '@/components/ui/Button';
 import { Markdown } from '@/components/ui/Markdown';
 import { PageWrapper } from '@/components/layout/PageWrapper';
 
@@ -21,6 +24,12 @@ type FilterTab = 'all' | 'prs' | 'issues';
 interface SelectedItem {
   type: ItemType;
   data: GitHubPRItem | GitHubIssueItem;
+}
+
+interface SelectionParam {
+  type: ItemType;
+  number: number;
+  repoName: string | null;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -42,6 +51,36 @@ function prNumber(item: SelectedItem): number {
   return item.type === 'pr'
     ? (item.data as GitHubPRItem).pr_number
     : (item.data as GitHubIssueItem).issue_number;
+}
+
+function itemNumber(type: ItemType, item: GitHubPRItem | GitHubIssueItem): number {
+  return type === 'pr'
+    ? (item as GitHubPRItem).pr_number
+    : (item as GitHubIssueItem).issue_number;
+}
+
+function parseNumberParam(value: string | null): number | null {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const number = Number(value);
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
+function parseSelectionParams(
+  repoName: string | null,
+  prParam: string | null,
+  issueParam: string | null,
+): SelectionParam | null {
+  const prNumber = parseNumberParam(prParam);
+  if (prNumber !== null) {
+    return { type: 'pr', number: prNumber, repoName };
+  }
+
+  const issueNumber = parseNumberParam(issueParam);
+  if (issueNumber !== null) {
+    return { type: 'issue', number: issueNumber, repoName };
+  }
+
+  return null;
 }
 
 // ─── Stat tile ────────────────────────────────────────────────────────────────
@@ -318,9 +357,13 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function GitHub() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState<FilterTab>('all');
   const [repoFilter, setRepoFilter] = useState<string>('');
-  const [selected, setSelected] = useState<SelectedItem | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['github-activity'],
@@ -330,6 +373,54 @@ export function GitHub() {
   const stats = data?.stats;
   const prs = data?.prs ?? [];
   const issues = data?.issues ?? [];
+  const repoParam = searchParams.get('repo');
+  const prParam = searchParams.get('pr');
+  const issueParam = searchParams.get('issue');
+  const legacyItemParam = searchParams.get('item');
+
+  const syncMutation = useMutation({
+    mutationFn: triggerGitHubSync,
+    onMutate: () => setSyncError(null),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['github-activity'] });
+      await queryClient.invalidateQueries({ queryKey: ['github-comments'] });
+    },
+    onError: (error) => {
+      setSyncError(error instanceof Error ? error.message : 'GitHub sync failed.');
+    },
+  });
+
+  const selected = useMemo<SelectedItem | null>(() => {
+    const parsed = parseSelectionParams(repoParam, prParam, issueParam);
+    if (!parsed) return null;
+
+    if (parsed.type === 'pr') {
+      const matches = prs.filter(item =>
+        item.pr_number === parsed.number &&
+        (!parsed.repoName || item.repo_name === parsed.repoName)
+      );
+      return matches.length === 1 ? { type: 'pr', data: matches[0] } : null;
+    }
+
+    const matches = issues.filter(item =>
+      item.issue_number === parsed.number &&
+      (!parsed.repoName || item.repo_name === parsed.repoName)
+    );
+    return matches.length === 1 ? { type: 'issue', data: matches[0] } : null;
+  }, [repoParam, prParam, issueParam, prs, issues]);
+
+  useEffect(() => {
+    const hasSelectionParams = Boolean(repoParam || prParam || issueParam || legacyItemParam);
+    if (!hasSelectionParams || isLoading || !data) return;
+    if (parseSelectionParams(repoParam, prParam, issueParam) && selected) return;
+
+    const next = new URLSearchParams(searchParams);
+    next.delete('repo');
+    next.delete('pr');
+    next.delete('issue');
+    next.delete('item');
+    setSearchParams(next, { replace: true });
+  }, [data, isLoading, issueParam, legacyItemParam, prParam, repoParam, searchParams, selected, setSearchParams]);
 
   const allRepos = Array.from(new Set([
     ...prs.map(p => p.repo_name),
@@ -349,6 +440,11 @@ export function GitHub() {
     return selected?.type === type && selected.data.id === id;
   }
 
+  function selectItem(type: ItemType, item: GitHubPRItem | GitHubIssueItem) {
+    const number = itemNumber(type, item);
+    navigate(`${location.pathname}?repo=${item.repo_name}&${type}=${number}`);
+  }
+
   const subtitle = stats
     ? `${stats.open_prs} PR${stats.open_prs !== 1 ? 's' : ''} · ${stats.open_issues} issue${stats.open_issues !== 1 ? 's' : ''}`
     : undefined;
@@ -360,21 +456,34 @@ export function GitHub() {
         {/* Left: list */}
         <div className="flex flex-col w-80 flex-shrink-0 border-r border-ink/10 h-full overflow-hidden">
 
-          {/* Stats */}
-          {isLoading ? (
-            <div className="grid grid-cols-2 gap-2 p-3 border-b border-ink/10">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="h-14 rounded-lg bg-ink/5 animate-pulse" />
-              ))}
-            </div>
-          ) : stats && (
-            <div className="grid grid-cols-2 gap-2 p-3 border-b border-ink/10">
-              <StatTile label="Open PRs" value={stats.open_prs} />
-              <StatTile label="Open Issues" value={stats.open_issues} />
-              <StatTile label="Repos" value={stats.repos_tracked} />
-              <StatTile label="Active tasks" value={stats.active_tasks} />
-            </div>
-          )}
+          {/* Stats + sync */}
+          <div className="p-3 border-b border-ink/10 space-y-3">
+            {isLoading ? (
+              <div className="grid grid-cols-2 gap-2">
+                {[1, 2].map(i => (
+                  <div key={i} className="h-14 rounded-lg bg-ink/5 animate-pulse" />
+                ))}
+              </div>
+            ) : stats && (
+              <div className="grid grid-cols-2 gap-2">
+                <StatTile label="Repos" value={stats.repos_tracked} />
+                <StatTile label="Active tasks" value={stats.active_tasks} />
+              </div>
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="w-full"
+              onClick={() => syncMutation.mutate()}
+              disabled={syncMutation.isPending}
+            >
+              {syncMutation.isPending ? 'Syncing...' : 'Sync'}
+            </Button>
+            {syncError && (
+              <p className="text-xs text-[#B42318] leading-snug">{syncError}</p>
+            )}
+          </div>
 
           {/* Filters */}
           <div className="flex items-center justify-between px-3 py-2 border-b border-ink/10 gap-2">
@@ -426,7 +535,7 @@ export function GitHub() {
                     type="pr"
                     item={pr}
                     selected={isSelected('pr', pr.id)}
-                    onClick={() => setSelected({ type: 'pr', data: pr })}
+                    onClick={() => selectItem('pr', pr)}
                   />
                 ))}
                 {(filter === 'all' || filter === 'issues') && visibleIssues.map(issue => (
@@ -435,7 +544,7 @@ export function GitHub() {
                     type="issue"
                     item={issue}
                     selected={isSelected('issue', issue.id)}
-                    onClick={() => setSelected({ type: 'issue', data: issue })}
+                    onClick={() => selectItem('issue', issue)}
                   />
                 ))}
                 {visiblePRs.length === 0 && visibleIssues.length === 0 && (

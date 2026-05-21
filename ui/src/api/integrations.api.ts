@@ -112,6 +112,18 @@ export function getGitHubActivity(): Promise<GitHubActivity> {
   return get('/api/integrations/github/activity/');
 }
 
+export interface GitHubSyncResult {
+  status: 'synced';
+  new_prs: number;
+  new_issues: number;
+  followup_tasks: number;
+  errors: string[];
+}
+
+export function triggerGitHubSync(): Promise<GitHubSyncResult> {
+  return post('/api/integrations/github/sync/', {});
+}
+
 export interface GitHubComment {
   id: number;
   author: string;

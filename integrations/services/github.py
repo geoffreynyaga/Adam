@@ -123,18 +123,21 @@ class SyncResult:
 
 # ─── Entry point ──────────────────────────────────────────────────────────────
 
-def sync_all_repos(repo_filter: str | None = None) -> SyncResult:
+def sync_all_repos(repo_filter: str | None = None, user: Any | None = None) -> SyncResult:
     """
     Sync all active tracked repos. Called by the Celery beat task and the
     management command.
 
     Args:
         repo_filter: optional 'owner/repo' — only sync that repo.
+        user: optional user — only sync repos owned by that user.
     """
     result = SyncResult()
     qs = TrackedRepo.objects.filter(is_active=True).select_related('user', 'context')
     if repo_filter:
         qs = qs.filter(repo_full_name=repo_filter)
+    if user is not None:
+        qs = qs.filter(user=user)
 
     for repo in qs:
         try:

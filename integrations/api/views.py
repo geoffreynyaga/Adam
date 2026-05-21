@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
+from integrations.services.github import sync_all_repos
 from integrations.api.serializers import (
     GitHubConfigStatusSerializer,
     GitHubConfigWriteSerializer,
@@ -18,7 +19,7 @@ from integrations.api.serializers import (
     GitHubPRSerializer,
     TrackedRepoSerializer,
 )
-from tasks.models import Task, TaskSource
+from tasks.models import Task, TaskStatus
 
 logger = logging.getLogger(__name__)
 
@@ -208,6 +209,26 @@ class GitHubIssueCommentsView(APIView):
             return ''
 
 
+class GitHubSyncView(APIView):
+    """
+    POST /api/integrations/github/sync/
+
+    Runs one immediate GitHub sync for all active tracked repos.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        result = sync_all_repos(user=request.user)
+
+        return Response({
+            'status': 'synced',
+            'new_prs': result.new_prs,
+            'new_issues': result.new_issues,
+            'followup_tasks': result.followup_tasks,
+            'errors': result.errors,
+        })
+
+
 class GitHubActivityView(APIView):
     """
     GET /api/integrations/github/activity/
@@ -235,10 +256,17 @@ class GitHubActivityView(APIView):
             .order_by('-last_activity_at')
         )
 
+        linked_project_ids = set(
+            prs.exclude(linked_project_id__isnull=True)
+            .values_list('linked_project_id', flat=True)
+        )
+        linked_project_ids.update(
+            issues.exclude(linked_project_id__isnull=True)
+            .values_list('linked_project_id', flat=True)
+        )
         active_gh_tasks = Task.objects.filter(
-            source=TaskSource.GITHUB,
-            status='active',
-            created_by=request.user,
+            project_id__in=linked_project_ids,
+            status=TaskStatus.ACTIVE,
         ).count()
 
         stats = {

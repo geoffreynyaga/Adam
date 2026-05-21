@@ -1,9 +1,30 @@
 import base64
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from cryptography.fernet import Fernet
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, override_settings
+from django.utils import timezone
+import pytest
+from rest_framework.test import APIClient
 
-from integrations.models import UserGitHubConfig
+from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
+from tasks.models import Project, Task, TaskSource, TaskStatus
+
+User = get_user_model()
+
+
+def make_user(email='octocat@example.com'):
+    return User.objects.create_user(email=email, password='pass', first_name='Octo')
+
+
+def make_client(user=None):
+    client = APIClient()
+    if user is not None:
+        client.force_authenticate(user=user)
+    return client
 
 
 class UserGitHubConfigTokenTests(SimpleTestCase):
@@ -25,3 +46,101 @@ class UserGitHubConfigTokenTests(SimpleTestCase):
         cfg._token_encrypted = legacy_fernet.encrypt(b'ghp_legacy_token').decode('utf-8')
 
         self.assertEqual(cfg.get_token(), 'ghp_legacy_token')
+
+
+def test_poll_github_schedule_runs_every_two_hours_from_9am_to_7pm_eat():
+    schedule = settings.CELERY_BEAT_SCHEDULE['poll-github']['schedule']
+
+    assert schedule._orig_minute == 0
+    assert schedule._orig_hour == '6,8,10,12,14,16'
+
+
+@pytest.mark.django_db
+def test_github_activity_counts_active_tasks_linked_to_visible_repo_projects():
+    user = make_user()
+    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
+    linked_project = Project.objects.create(title='Tracked GitHub work', created_by=user)
+    other_project = Project.objects.create(title='Other GitHub work', created_by=user)
+    now = timezone.now()
+
+    GitHubPR.objects.create(
+        repo=repo,
+        pr_number=4888,
+        title='Update docs',
+        url='https://github.com/canonical/multipass/pull/4888',
+        state='open',
+        author='octocat',
+        labels=['documentation'],
+        linked_project=linked_project,
+        last_activity_at=now,
+    )
+    GitHubIssue.objects.create(
+        repo=repo,
+        issue_number=12,
+        title='Fix docs issue',
+        url='https://github.com/canonical/multipass/issues/12',
+        state='open',
+        author='octocat',
+        labels=['documentation'],
+        linked_project=linked_project,
+        last_activity_at=now,
+    )
+    Task.objects.create(
+        title='Respond to review',
+        project=linked_project,
+        source=TaskSource.GITHUB,
+        status=TaskStatus.ACTIVE,
+        created_by=user,
+    )
+    Task.objects.create(
+        title='Completed tracked task',
+        project=linked_project,
+        source=TaskSource.GITHUB,
+        status=TaskStatus.COMPLETED,
+        created_by=user,
+    )
+    Task.objects.create(
+        title='Unrelated GitHub task',
+        project=other_project,
+        source=TaskSource.GITHUB,
+        status=TaskStatus.ACTIVE,
+        created_by=user,
+    )
+
+    response = make_client(user).get('/api/integrations/github/activity/')
+
+    assert response.status_code == 200
+    assert response.data['stats']['open_prs'] == 1
+    assert response.data['stats']['open_issues'] == 1
+    assert response.data['stats']['active_tasks'] == 1
+
+
+@pytest.mark.django_db
+def test_github_sync_endpoint_runs_sync_immediately():
+    user = make_user()
+    result = SimpleNamespace(
+        new_prs=2,
+        new_issues=1,
+        followup_tasks=3,
+        errors=['Skipped one repo'],
+    )
+
+    with patch('integrations.api.views.sync_all_repos', return_value=result) as sync_all:
+        response = make_client(user).post('/api/integrations/github/sync/')
+
+    assert response.status_code == 200
+    assert response.data == {
+        'status': 'synced',
+        'new_prs': 2,
+        'new_issues': 1,
+        'followup_tasks': 3,
+        'errors': ['Skipped one repo'],
+    }
+    sync_all.assert_called_once_with(user=user)
+
+
+@pytest.mark.django_db
+def test_github_sync_endpoint_requires_authentication():
+    response = make_client().post('/api/integrations/github/sync/')
+
+    assert response.status_code == 401

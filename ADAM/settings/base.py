@@ -244,7 +244,7 @@ CELERY_TIMEZONE = TIME_ZONE
 CELERY_BEAT_SCHEDULE = {
     'poll-github': {
         'task': 'integrations.tasks.poll_github',
-        'schedule': crontab(minute=0, hour='6-14'),  # hourly, 9am-5pm EAT (UTC+3)
+        'schedule': crontab(minute=0, hour='6,8,10,12,14,16'),  # every 2h, 9am-7pm EAT (UTC+3)
     },
     'daily-briefing': {
         'task': 'intelligence.tasks.generate_daily_briefing',
