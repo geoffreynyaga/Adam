@@ -33,11 +33,19 @@ class ProjectSerializer(serializers.ModelSerializer):
         allow_null=True,
     )
     context = serializers.SerializerMethodField(read_only=True)
+    active_task_count = serializers.SerializerMethodField(read_only=True)
+    completed_task_count = serializers.SerializerMethodField(read_only=True)
 
     def get_context(self, obj):
         if obj.context:
             return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
         return None
+
+    def get_active_task_count(self, obj):
+        return obj.tasks.filter(status='active', parent__isnull=True).count()
+
+    def get_completed_task_count(self, obj):
+        return obj.tasks.filter(status='completed', parent__isnull=True).count()
 
     class Meta:
         model = Project
@@ -52,11 +60,36 @@ class ProjectSerializer(serializers.ModelSerializer):
             'start_date',
             'end_date',
             'notes_path',
+            'active_task_count',
+            'completed_task_count',
             'created_by',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'slug', 'notes_path', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id', 'slug', 'notes_path',
+            'active_task_count', 'completed_task_count',
+            'created_by', 'created_at', 'updated_at',
+        ]
+
+
+class ProjectDetailSerializer(ProjectSerializer):
+    """Project + nested top-level tasks with subtasks. Used by the detail view."""
+
+    tasks = serializers.SerializerMethodField(read_only=True)
+
+    def get_tasks(self, obj):
+        top_level = (
+            obj.tasks
+            .filter(parent__isnull=True)
+            .prefetch_related('subtasks', 'collaborators')
+            .order_by('status', 'priority', '-created_at')
+        )
+        return TaskListSerializer(top_level, many=True).data
+
+    class Meta(ProjectSerializer.Meta):
+        fields = ProjectSerializer.Meta.fields + ['tasks']
+        read_only_fields = ProjectSerializer.Meta.read_only_fields + ['tasks']
 
 
 class TaskListSerializer(serializers.ModelSerializer):

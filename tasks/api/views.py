@@ -12,6 +12,7 @@ from django.utils import timezone as django_timezone
 from tasks.models import Project, Task
 
 from .serializers import (
+    ProjectDetailSerializer,
     ProjectSerializer,
     SubTaskCreateSerializer,
     TaskCreateSerializer,
@@ -27,16 +28,35 @@ class ProjectListView(APIView):
 
     @extend_schema(
         tags=['Projects'],
-        summary='List active projects',
-        description='Returns all projects that are not archived, ordered by most recently created.',
+        summary='List projects',
+        description=(
+            'Returns projects owned by the user. Default excludes archived. '
+            'Use `?status=active|completed|archived|all` to filter.'
+        ),
+        parameters=[
+            OpenApiParameter(
+                name='status',
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description='Filter by status. Omit to exclude archived. Pass `all` for every project.',
+                required=False,
+                enum=['active', 'completed', 'archived', 'all'],
+            ),
+        ],
         responses={200: ProjectSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
         qs = (
             Project.objects
-            .filter(Q(created_by=request.user) | Q(created_by__isnull=True), status='active')
+            .filter(Q(created_by=request.user) | Q(created_by__isnull=True))
+            .select_related('context')
             .order_by('-created_at')
         )
+        status_param = request.query_params.get('status')
+        if status_param and status_param != 'all':
+            qs = qs.filter(status=status_param)
+        elif not status_param:
+            qs = qs.exclude(status='archived')
         serializer = ProjectSerializer(qs, many=True)
         return Response(serializer.data)
 
@@ -60,11 +80,21 @@ class ProjectCreateView(APIView):
 
 @extend_schema(tags=['Projects'])
 class ProjectRetrieveUpdateView(generics.RetrieveUpdateAPIView):
-    serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return Project.objects.filter(Q(created_by=self.request.user) | Q(created_by__isnull=True))
+        return (
+            Project.objects
+            .filter(Q(created_by=self.request.user) | Q(created_by__isnull=True))
+            .select_related('context')
+        )
+
+    def get_serializer_class(self):
+        # GET returns nested tasks for the detail screen; PATCH/PUT use the
+        # lighter serializer so writes don't have to round-trip the task list.
+        if self.request.method == 'GET':
+            return ProjectDetailSerializer
+        return ProjectSerializer
 
 
 # ─── Tasks ────────────────────────────────────────────────────────────────────
