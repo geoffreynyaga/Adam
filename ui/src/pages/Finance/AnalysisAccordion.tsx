@@ -5,6 +5,8 @@ import { BriefingContent } from '@/components/intelligence/BriefingContent';
 import { financeApi, type FinanceAnalysis, type FinanceAnalysisKind } from '@/api/finance.api';
 
 const STORAGE_KEY = 'finance:analysis:expanded';
+const INITIAL_VISIBLE_COUNT = 5;
+const EXPANDED_VISIBLE_COUNT = 10;
 
 const KIND_LABEL: Record<FinanceAnalysisKind, string> = {
   daily: 'Daily',
@@ -126,6 +128,7 @@ export function AnalysisAccordion() {
       return false;
     }
   });
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_COUNT);
 
   const { data: analyses = [], isLoading } = useQuery({
     queryKey: ['finance', 'analyses'],
@@ -142,6 +145,7 @@ export function AnalysisAccordion() {
   function toggle() {
     const next = !open;
     setOpen(next);
+    if (!next) setVisibleCount(INITIAL_VISIBLE_COUNT);
     try {
       localStorage.setItem(STORAGE_KEY, String(next));
     } catch {
@@ -151,6 +155,9 @@ export function AnalysisAccordion() {
 
   const failedCount = analyses.filter((a) => a.status === 'failed').length;
   const latest = analyses[0];
+  const visibleAnalyses = analyses.slice(0, visibleCount);
+  const canShowMore = analyses.length > INITIAL_VISIBLE_COUNT && visibleCount === INITIAL_VISIBLE_COUNT;
+  const canShowLess = visibleCount > INITIAL_VISIBLE_COUNT;
 
   return (
     <div className="min-w-0 overflow-hidden rounded-xl bg-white border border-ink/15">
@@ -205,7 +212,24 @@ export function AnalysisAccordion() {
               No briefs yet. Daily runs at 23:50, weekly on Sunday at 23:50, monthly on the 24th at 22:00.
             </p>
           ) : (
-            analyses.map((a) => <AnalysisRow key={a.id} analysis={a} />)
+            <>
+              {visibleAnalyses.map((a) => <AnalysisRow key={a.id} analysis={a} />)}
+              {(canShowMore || canShowLess) && (
+                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="text-[11px] text-mute" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+                    Showing {visibleAnalyses.length} of {analyses.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount(canShowMore ? EXPANDED_VISIBLE_COUNT : INITIAL_VISIBLE_COUNT)}
+                    className="text-[11px] font-medium text-ink-2 hover:text-ink"
+                    style={{ fontFamily: 'Inter, ui-sans-serif' }}
+                  >
+                    {canShowMore ? 'Show 10' : 'Show fewer'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

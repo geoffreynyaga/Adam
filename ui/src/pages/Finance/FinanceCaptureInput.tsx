@@ -217,7 +217,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ heading: false, codeBlock: false, blockquote: false, horizontalRule: false, bulletList: false, orderedList: false }),
-      Placeholder.configure({ placeholder: 'Log a spend, income, or promise. Try: 1,200 fuel @sally /mobile-loans' }),
+      Placeholder.configure({ placeholder: 'Log a spend, income, or promise. Try: 1,200 fuel @sally /my-project' }),
       Mention.extend({
         name: 'mention',
         addAttributes() {
@@ -371,7 +371,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.1 }}
               style={popoverStyle}
-              className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-lg"
+              className="overflow-hidden bg-white border rounded-lg shadow-lg border-stone-200"
             >
               {suggestion.items.length === 0 && suggestion.type === 'command' && (
                 <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
@@ -386,7 +386,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
                   className={`flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors ${index === suggestion.index ? 'bg-stone-50' : 'hover:bg-stone-50'}`}
                 >
                   <div
-                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-white"
+                    className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-white rounded-full"
                     style={{ background: option.color, fontSize: 9, fontFamily: 'Geist, ui-sans-serif', fontWeight: 700 }}
                   >
                     {option.initials}
@@ -406,7 +406,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
                   onMouseDown={event => { event.preventDefault(); suggestion.pick(option); }}
                   className={`flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${index === suggestion.index ? 'bg-stone-50' : 'hover:bg-stone-50'}`}
                 >
-                  <div className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: option.color }} />
+                  <div className="flex-shrink-0 w-2 h-2 rounded-full" style={{ background: option.color }} />
                   <span className="font-mono text-sm text-stone-500">/{option.slug}</span>
                   <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
                     {option.label}
@@ -431,7 +431,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.12 }}
-            className="flex items-center justify-between gap-3 overflow-hidden border-t border-dashed border-ink/10 px-3 pt-2 pb-3 md:px-4"
+            className="flex items-center justify-between gap-3 px-3 pt-2 pb-3 overflow-hidden border-t border-dashed border-ink/10 md:px-4"
           >
             <span className="hidden text-[11px] text-mute md:inline" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
               Press <kbd className="rounded border border-ink/10 bg-white/60 px-1 text-[10px] text-ink-2">/</kbd> for envelope ·{' '}
