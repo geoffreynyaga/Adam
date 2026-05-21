@@ -84,19 +84,42 @@ export async function getDeferredTasks(): Promise<Task[]> {
   return data.map(adaptTask);
 }
 
+export type ProjectStatus = 'active' | 'completed' | 'archived';
+
 export interface ApiProject {
   id: number;
   title: string;
   slug: string;
   description?: string;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
-  status?: string;
+  status: ProjectStatus;
   start_date?: string | null;
-  deadline?: string | null;
+  end_date?: string | null;
+  notes_path?: string;
+  active_task_count?: number;
+  completed_task_count?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ApiProjectDetail extends ApiProject {
+  tasks: ApiTask[];
 }
 
 export async function getProjects(): Promise<ApiProject[]> {
   return get('/api/tasks/projects/');
+}
+
+export async function getProjectsByStatus(status: ProjectStatus | 'all'): Promise<ApiProject[]> {
+  return get(`/api/tasks/projects/?status=${status}`);
+}
+
+export async function getProject(id: number | string): Promise<ApiProjectDetail> {
+  return get(`/api/tasks/projects/${id}/`);
+}
+
+export function getProjectTasks(detail: ApiProjectDetail): Task[] {
+  return detail.tasks.map(adaptTask);
 }
 
 export interface CreateProjectPayload {
@@ -104,11 +127,39 @@ export interface CreateProjectPayload {
   description?: string;
   context_slug?: string | null;
   start_date?: string | null;
-  deadline?: string | null;
+  end_date?: string | null;
 }
 
 export async function createProject(payload: CreateProjectPayload): Promise<ApiProject> {
   return post('/api/tasks/projects/create/', payload);
+}
+
+export interface UpdateProjectPayload {
+  title?: string;
+  description?: string;
+  context_slug?: string | null;
+  status?: ProjectStatus;
+  start_date?: string | null;
+  end_date?: string | null;
+}
+
+export async function updateProject(
+  id: number | string,
+  payload: UpdateProjectPayload,
+): Promise<ApiProject> {
+  return patch(`/api/tasks/projects/${id}/`, payload);
+}
+
+export function closeProject(id: number | string): Promise<ApiProject> {
+  return updateProject(id, { status: 'completed' });
+}
+
+export function archiveProject(id: number | string): Promise<ApiProject> {
+  return updateProject(id, { status: 'archived' });
+}
+
+export function reopenProject(id: number | string): Promise<ApiProject> {
+  return updateProject(id, { status: 'active' });
 }
 
 export interface CreateTaskPayload {
