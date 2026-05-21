@@ -157,3 +157,84 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
         self.assertIsNone(self.task.snoozed_until)
+
+
+class SubTaskCreateTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.parent = make_task(self.user, title='Ship onboarding doc')
+
+    def test_create_subtask(self):
+        url = reverse('subtask-create', args=[self.parent.pk])
+        res = self.client.post(url, {'title': 'Draft intro section', 'order': 1}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['title'], 'Draft intro section')
+        self.assertEqual(self.parent.subtasks.count(), 1)
+        sub = self.parent.subtasks.first()
+        self.assertEqual(sub.parent_id, self.parent.id)
+        self.assertEqual(sub.order, 1)
+
+    def test_subtask_excluded_from_top_level_list(self):
+        url = reverse('subtask-create', args=[self.parent.pk])
+        self.client.post(url, {'title': 'Draft intro section'}, format='json')
+        list_res = self.client.get(reverse('task-list'))
+        titles = [t['title'] for t in list_res.data]
+        self.assertIn('Ship onboarding doc', titles)
+        self.assertNotIn('Draft intro section', titles)
+
+    def test_cannot_create_subtask_under_subtask(self):
+        first_url = reverse('subtask-create', args=[self.parent.pk])
+        res = self.client.post(first_url, {'title': 'Draft intro section'}, format='json')
+        child_id = res.data['id']
+        nested_url = reverse('subtask-create', args=[child_id])
+        nested = self.client.post(nested_url, {'title': 'Tiny bullet point'}, format='json')
+        self.assertEqual(nested.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_serializer_rejects_extra_fields(self):
+        url = reverse('subtask-create', args=[self.parent.pk])
+        # Passing a deadline should be silently dropped (not on the whitelist).
+        res = self.client.post(
+            url,
+            {'title': 'Draft intro section', 'deadline': '2030-01-01T00:00:00Z', 'priority': 1},
+            format='json',
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        sub = self.parent.subtasks.first()
+        self.assertIsNone(sub.deadline)
+        self.assertEqual(sub.priority, 3)  # default
+
+    def test_cannot_create_subtask_on_other_users_task(self):
+        other = make_user(email='other@example.com')
+        other_task = make_task(other, title='Other persons task')
+        url = reverse('subtask-create', args=[other_task.pk])
+        res = self.client.post(url, {'title': 'Sneaky subtask'}, format='json')
+        self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_subtask_inherits_parent_context_and_project(self):
+        from core.models import JobContext
+        from tasks.models import Project
+        ctx = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
+        proj = Project.objects.create(title='Onboarding', context=ctx, created_by=self.user)
+        self.parent.context = ctx
+        self.parent.project = proj
+        self.parent.save()
+        url = reverse('subtask-create', args=[self.parent.pk])
+        self.client.post(url, {'title': 'Draft intro section'}, format='json')
+        sub = self.parent.subtasks.first()
+        self.assertEqual(sub.context_id, ctx.id)
+        self.assertEqual(sub.project_id, proj.id)
+
+
+class TaskDepthGuardTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.parent = make_task(self.user, title='Top level')
+        self.sub = make_task(self.user, title='Existing subtask', parent=self.parent)
+
+    def test_save_rejects_depth_two(self):
+        from django.core.exceptions import ValidationError
+        leaf = Task(title='Would be grandchild', parent=self.sub, created_by=self.user)
+        with self.assertRaises(ValidationError):
+            leaf.save()

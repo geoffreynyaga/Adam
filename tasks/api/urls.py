@@ -5,6 +5,7 @@ from .views import (
     ProjectCreateView,
     ProjectListView,
     ProjectRetrieveUpdateView,
+    SubTaskCreateView,
     TaskCreateView,
     TaskListView,
     TaskRetrieveUpdateView,
@@ -29,4 +30,5 @@ urlpatterns = [
     path('', TaskListView.as_view(), name='task-list'),
     path('create/', TaskCreateView.as_view(), name='task-create'),
     path('<int:pk>/', TaskRetrieveUpdateView.as_view(), name='task-detail'),
+    path('<int:parent_id>/subtasks/', SubTaskCreateView.as_view(), name='subtask-create'),
 ]

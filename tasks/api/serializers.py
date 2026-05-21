@@ -158,6 +158,23 @@ class TaskCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'ai_generated', 'villain_level', 'status', 'created_at']
 
 
+class SubTaskCreateSerializer(serializers.ModelSerializer):
+    """Strict whitelist serializer for subtask creation.
+
+    Rejects any field that does not belong on a subtask (due_date, project,
+    context, etc.). The parent FK is set by the view from the URL, not the
+    client payload — clients posting `parent` here are ignored.
+    """
+
+    class Meta:
+        model = Task
+        fields = ['id', 'title', 'order', 'status', 'created_at']
+        read_only_fields = ['id', 'status', 'created_at']
+        extra_kwargs = {
+            'order': {'required': False, 'default': 0},
+        }
+
+
 class TaskUpdateSerializer(serializers.ModelSerializer):
     """Partial-update serializer: allows editing title, status, and collaborators only."""
 

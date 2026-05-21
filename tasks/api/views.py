@@ -11,7 +11,13 @@ from django.utils import timezone as django_timezone
 
 from tasks.models import Project, Task
 
-from .serializers import ProjectSerializer, TaskCreateSerializer, TaskListSerializer, TaskUpdateSerializer
+from .serializers import (
+    ProjectSerializer,
+    SubTaskCreateSerializer,
+    TaskCreateSerializer,
+    TaskListSerializer,
+    TaskUpdateSerializer,
+)
 
 
 # ─── Projects ─────────────────────────────────────────────────────────────────
@@ -161,6 +167,47 @@ class TaskCreateView(APIView):
         serializer = TaskCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(created_by=request.user)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class SubTaskCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=['Tasks'],
+        summary='Create a subtask',
+        description=(
+            'Creates a subtask under the given top-level task. Only `title` and '
+            '`order` are accepted from the client. The parent FK is set from the URL.'
+        ),
+        request=SubTaskCreateSerializer,
+        responses={
+            201: SubTaskCreateSerializer,
+            400: OpenApiResponse(description='Validation error or attempt to nest under a subtask'),
+            404: OpenApiResponse(description='Parent task not found'),
+        },
+    )
+    def post(self, request: Request, parent_id: int) -> Response:
+        try:
+            parent = Task.objects.get(pk=parent_id, created_by=request.user)
+        except Task.DoesNotExist:
+            return Response({'detail': 'Parent task not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if parent.parent_id is not None:
+            return Response(
+                {'detail': 'Subtasks cannot have subtasks.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = SubTaskCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        # Inherit context from parent so analytics stay consistent.
+        serializer.save(
+            created_by=request.user,
+            parent=parent,
+            context=parent.context,
+            project=parent.project,
+        )
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
