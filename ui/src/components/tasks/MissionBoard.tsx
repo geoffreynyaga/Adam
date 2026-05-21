@@ -16,7 +16,7 @@ interface BucketDef {
 }
 
 const BUCKETS: BucketDef[] = [
-  { id: 'pinned', label: 'High-stakes', labelClass: 'text-red-700' },
+  { id: 'pinned', label: 'High-stakes', labelClass: 'text-rose-700' },
   { id: 'overdue', label: 'Overdue', labelClass: 'text-red-600' },
   { id: 'soon', label: 'Today / Tomorrow', labelClass: 'text-[#C2400A]' },
   { id: 'week', label: 'This week', labelClass: 'text-ink' },
@@ -147,7 +147,7 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
       className={cn(
         'group grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
         isBoss && 'bg-gradient-to-br from-peach/55 to-white/70',
-        task.isHighStakes && 'ring-1 ring-red-300/60',
+        task.isHighStakes && 'ring-1 ring-rose-300/60',
       )}
     >
       <span

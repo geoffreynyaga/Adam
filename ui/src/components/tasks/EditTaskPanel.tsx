@@ -713,46 +713,50 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
         {/* High-stakes */}
         <div>
           <FieldLabel>High-stakes</FieldLabel>
-          <button
-            type="button"
-            onClick={() => setIsHighStakes(v => !v)}
-            className={cn(
-              'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors',
-              isHighStakes
-                ? 'border-red-300 bg-red-50/60 text-red-800'
-                : 'border-stone-200 text-stone-600 hover:border-stone-300',
-            )}
-          >
-            <span className="flex-1">
-              {isHighStakes
-                ? 'Flagged. Pinned to top when due in ≤ 2 days or no deadline.'
-                : 'Flag if slipping has real downside (deals, deadlines, regulatory).'}
-            </span>
-            <span
-              aria-hidden="true"
+          <div className={cn('space-y-2', isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0')}>
+            <button
+              type="button"
+              onClick={() => setIsHighStakes(v => !v)}
               className={cn(
-                'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
-                isHighStakes ? 'bg-red-400' : 'bg-stone-300',
+                'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors',
+                isHighStakes
+                  ? 'border-rose-200 bg-rose-50/70 text-rose-800'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300',
               )}
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
             >
+              <span className="flex-1 leading-snug">
+                {isHighStakes
+                  ? 'Flagged. Pinned when due in ≤ 2 days.'
+                  : 'Flag if slipping has real downside.'}
+              </span>
               <span
+                aria-hidden="true"
                 className={cn(
-                  'h-4 w-4 rounded-full bg-white shadow transition-transform',
-                  isHighStakes ? 'translate-x-4' : 'translate-x-0',
+                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
+                  isHighStakes ? 'bg-rose-600' : 'bg-stone-300',
                 )}
+              >
+                <span
+                  className={cn(
+                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
+                    isHighStakes ? 'translate-x-4' : 'translate-x-0',
+                  )}
+                />
+              </span>
+            </button>
+            {isHighStakes && (
+              <input
+                type="text"
+                value={stakesReason}
+                onChange={e => setStakesReason(e.target.value)}
+                maxLength={200}
+                placeholder="What breaks if this slips?"
+                className="w-full rounded-lg border border-rose-200 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
+                style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
-            </span>
-          </button>
-          {isHighStakes && (
-            <input
-              type="text"
-              value={stakesReason}
-              onChange={e => setStakesReason(e.target.value)}
-              maxLength={200}
-              placeholder="What breaks if this slips? (required, shown on hover)"
-              className="mt-2 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-300 transition-colors"
-            />
-          )}
+            )}
+          </div>
         </div>
 
         {/* Defer */}

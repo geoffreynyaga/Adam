@@ -184,47 +184,56 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
 
         {/* High-stakes toggle */}
         <div>
-          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">High-stakes</label>
-          <button
-            type="button"
-            onClick={() => setIsHighStakes(v => !v)}
-            className={cn(
-              'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-xs transition-colors',
-              isHighStakes
-                ? 'border-red-300 bg-red-50/60 text-red-800'
-                : 'border-stone-200 text-stone-500 hover:border-stone-300',
-            )}
+          <label
+            className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
           >
-            <span className="flex-1">
-              {isHighStakes
-                ? 'Flagged — real downside if this slips.'
-                : 'Flag if slipping has real downside (deals, deadlines).'}
-            </span>
-            <span
-              aria-hidden="true"
+            High-stakes
+          </label>
+          <div className={cn('space-y-1.5', isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0')}>
+            <button
+              type="button"
+              onClick={() => setIsHighStakes(v => !v)}
               className={cn(
-                'flex h-4 w-7 flex-none items-center rounded-full p-0.5 transition-colors',
-                isHighStakes ? 'bg-red-400' : 'bg-stone-300',
+                'flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                isHighStakes
+                  ? 'border-rose-200 bg-rose-50/70 text-rose-800'
+                  : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300',
               )}
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
             >
+              <span className="flex-1 leading-snug">
+                {isHighStakes
+                  ? 'Flagged — real downside if this slips.'
+                  : 'Flag if slipping has real downside.'}
+              </span>
               <span
+                aria-hidden="true"
                 className={cn(
-                  'h-3 w-3 rounded-full bg-white shadow transition-transform',
-                  isHighStakes ? 'translate-x-3' : 'translate-x-0',
+                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
+                  isHighStakes ? 'bg-rose-600' : 'bg-stone-300',
                 )}
+              >
+                <span
+                  className={cn(
+                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
+                    isHighStakes ? 'translate-x-4' : 'translate-x-0',
+                  )}
+                />
+              </span>
+            </button>
+            {isHighStakes && (
+              <input
+                type="text"
+                value={stakesReason}
+                onChange={e => setStakesReason(e.target.value)}
+                maxLength={200}
+                placeholder="What breaks if this slips?"
+                className="w-full rounded-md border border-rose-200 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
+                style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
-            </span>
-          </button>
-          {isHighStakes && (
-            <input
-              type="text"
-              value={stakesReason}
-              onChange={e => setStakesReason(e.target.value)}
-              maxLength={200}
-              placeholder="What breaks if this slips? (required)"
-              className="mt-1.5 w-full rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-300 transition-colors"
-            />
-          )}
+            )}
+          </div>
         </div>
 
         {/* AI description — read-only, shown only when present */}
