@@ -1,14 +1,22 @@
 import * as Haptics from 'expo-haptics';
+import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 import { GetContactsAPI, type Contact } from '@/api/people';
-import { type Task, SnoozeUntilTomorrowAPI, UpdateTaskAPI } from '@/api/tasks';
+import {
+  BringBackNowAPI,
+  DeferUntilAPI,
+  SnoozeUntilTomorrowAPI,
+  UpdateTaskAPI,
+  type Task,
+} from '@/api/tasks';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { getDeferPresets, pickedDateToIso } from '@/lib/deferDates';
 
 interface TaskDetailSheetProps {
   task: Task | null;
@@ -102,6 +110,49 @@ export function TaskDetailSheet({
     },
   });
 
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  const deferMutation = useMutation({
+    mutationFn: (iso: string) => DeferUntilAPI(task!.id, iso),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      onClose();
+    },
+    onError: (mutationError) => {
+      setError(mutationError instanceof Error ? mutationError.message : 'Could not defer task.');
+    },
+  });
+
+  const bringBackMutation = useMutation({
+    mutationFn: () => BringBackNowAPI(task!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
+      queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      onClose();
+    },
+    onError: (mutationError) => {
+      setError(mutationError instanceof Error ? mutationError.message : 'Could not bring task back.');
+    },
+  });
+
+  const deferredUntilDate = task?.deferredUntil ? new Date(task.deferredUntil) : null;
+  const isCurrentlyDeferred = deferredUntilDate && deferredUntilDate > new Date();
+
+  function handleDatePicked(event: DateTimePickerEvent, picked?: Date) {
+    if (Platform.OS !== 'ios') setShowDatePicker(false);
+    if (event.type !== 'set' || !picked) return;
+    if (Platform.OS === 'ios') setShowDatePicker(false);
+    deferMutation.mutate(pickedDateToIso(picked));
+  }
+
+  const minDeferDate = useMemo(() => {
+    const t = new Date();
+    t.setDate(t.getDate() + 1);
+    t.setHours(0, 0, 0, 0);
+    return t;
+  }, [task?.id]);
+
   function toggleCollaborator(contactId: number) {
     setCollaboratorIds((current) =>
       current.includes(contactId)
@@ -191,6 +242,57 @@ export function TaskDetailSheet({
                 </Text>
               </TouchableOpacity>
             </View>
+
+            <Text style={styles.sectionLabel}>Defer</Text>
+            {isCurrentlyDeferred ? (
+              <View style={styles.deferredRow}>
+                <Text style={styles.deferredText}>
+                  Hidden until {deferredUntilDate!.toLocaleString(undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => bringBackMutation.mutate()}
+                  disabled={bringBackMutation.isPending}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.bringBackText}>
+                    {bringBackMutation.isPending ? 'Clearing…' : 'Bring back'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <View style={styles.optionWrap}>
+                {getDeferPresets().map((preset) => (
+                  <TouchableOpacity
+                    key={preset.label}
+                    style={styles.optionChip}
+                    onPress={() => deferMutation.mutate(preset.iso)}
+                    disabled={deferMutation.isPending}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.optionChipText}>{preset.label}</Text>
+                  </TouchableOpacity>
+                ))}
+                <TouchableOpacity
+                  style={styles.optionChip}
+                  onPress={() => setShowDatePicker(true)}
+                  disabled={deferMutation.isPending}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.optionChipText}>Pick date…</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {showDatePicker && (
+              <DateTimePicker
+                value={minDeferDate}
+                mode="date"
+                minimumDate={minDeferDate}
+                onChange={handleDatePicked}
+              />
+            )}
 
             <Text style={styles.sectionLabel}>Collaborators</Text>
             {scopedContacts.length === 0 ? (
@@ -356,6 +458,27 @@ const styles = StyleSheet.create({
   hintText: {
     ...Typography.bodySmall,
     color: Colors.textTertiary,
+  },
+  deferredRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    gap: Spacing.sm,
+  },
+  deferredText: {
+    ...Typography.bodySmall,
+    color: Colors.textPrimary,
+    flex: 1,
+  },
+  bringBackText: {
+    ...Typography.bodySmallMedium,
+    color: Colors.accent,
   },
   descriptionBox: {
     borderRadius: Radius.lg,
