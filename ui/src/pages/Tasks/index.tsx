@@ -16,6 +16,7 @@ import { getJobContexts } from '@/api/contexts.api';
 import { getDeferredTasks, getTasks } from '@/api/tasks.api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 
 // ─── Processing phrases ───────────────────────────────────────────────────────
 
@@ -196,7 +197,6 @@ export function Tasks() {
   const [captureProcessing, setCaptureProcessing] = useState(false);
   const processingPhrase = useProcessingPhrase(captureProcessing);
   const [captureError, setCaptureError] = useState<CaptureErrorState | null>(null);
-  const [autoCompleted, setAutoCompleted] = useState<NonNullable<ProcessCaptureResponse['auto_completed']>>([]);
   // Initialise from localStorage so pending previews survive a page refresh / tab close
   const [captureResult, setCaptureResult] = useState<ProcessCaptureResponse | null>(loadCaptureCache);
 
@@ -216,7 +216,13 @@ export function Tasks() {
       const result = await processCapture(requestBody.raw, requestBody.job_context);
       const completed = result.auto_completed ?? [];
       if (completed.length > 0) {
-        setAutoCompleted(completed);
+        completed.forEach(item => {
+          toast.success('Saved as done', {
+            description: item.completion_signal
+              ? `${item.task.title} from "${item.completion_signal}"`
+              : item.task.title,
+          });
+        });
         queryClient.invalidateQueries({ queryKey: ['tasks'] });
       }
       updateCaptureResult(result.previews.length > 0 ? result : null);
@@ -295,38 +301,6 @@ export function Tasks() {
             error={captureError}
             onDismiss={() => setCaptureError(null)}
           />
-        )}
-
-        {autoCompleted.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -6 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="overflow-hidden rounded-lg border border-green-200 bg-green-50"
-          >
-            <div className="flex items-start justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-green-800">
-                  Saved as done
-                </p>
-                <div className="mt-1 space-y-0.5">
-                  {autoCompleted.map(item => (
-                    <p key={item.task.id} className="truncate text-xs text-green-700">
-                      {item.task.title}
-                      {item.completion_signal ? ` from "${item.completion_signal}"` : ''}
-                    </p>
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAutoCompleted([])}
-                className="flex-shrink-0 text-lg leading-none text-green-500 transition-colors hover:text-green-700"
-                aria-label="Dismiss completed capture notice"
-              >
-                x
-              </button>
-            </div>
-          </motion.div>
         )}
 
         {/* Preview */}

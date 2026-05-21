@@ -1,6 +1,7 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthContext } from '@/context/AuthContext';
+import { Toaster } from '@/components/ui/sonner';
 import RoutesApp from './routes';
 
 const isAuthenticated: boolean =
@@ -22,6 +23,7 @@ function App() {
         <div className="min-h-screen w-full max-w-full overflow-x-clip">
           <RoutesApp />
         </div>
+        <Toaster />
       </AuthContext.Provider>
     </QueryClientProvider>
   );
