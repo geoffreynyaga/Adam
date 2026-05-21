@@ -125,6 +125,7 @@ export interface Transaction {
   source: string;
   confidence: number | null;
   raw_capture_text: string;
+  provider_reference: string;
   is_reviewed: boolean;
   created_at: string;
 }
@@ -216,6 +217,7 @@ export interface CapturePreview {
     context_slug: string;
     envelope: number | null;
     envelope_name: string | null;
+    provider_reference?: string;
     debt?: number;
   } | null;
   mood: {

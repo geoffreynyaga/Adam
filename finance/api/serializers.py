@@ -145,7 +145,7 @@ class TransactionSerializer(serializers.ModelSerializer):
             'location_class', 'alcohol_involved', 'social_context', 'mood',
             'moods',
             'income_source', 'is_cash_advance', 'debt', 'pair_id',
-            'source', 'confidence', 'raw_capture_text', 'is_reviewed',
+            'source', 'confidence', 'raw_capture_text', 'provider_reference', 'is_reviewed',
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']
@@ -160,6 +160,7 @@ class TransactionCreateSerializer(serializers.ModelSerializer):
             'counterparty', 'counterparty_contact', 'note',
             'location_class', 'alcohol_involved', 'social_context', 'mood',
             'income_source', 'is_cash_advance', 'debt', 'pair_id',
+            'provider_reference',
         ]
 
     def validate(self, attrs):

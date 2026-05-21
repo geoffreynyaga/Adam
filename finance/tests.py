@@ -1,3 +1,103 @@
-from django.test import TestCase
+from decimal import Decimal
 
-# Create your tests here.
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from core.models import JobContext
+from finance.models import (
+    LocationClass,
+    PaymentMethod,
+    Transaction,
+    TransactionDirection,
+    TransactionStatus,
+)
+from finance.services import cycle as cycle_service
+from finance.services.capture_dedupe import extract_provider_reference
+
+
+class FinanceCaptureHardDedupeTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            email='finance@example.com',
+            password='pass',
+            first_name='Finance',
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+        self.context = JobContext.objects.create(name='Personal', slug='personal')
+        self.cycle = cycle_service.open_cycle(self.user)
+        self.raw = (
+            'UEL8V59YG9 Confirmed. Ksh500.00 sent to FARMA TWENTY FOUR LIMITED '
+            'via BOA for account farma 24 on 21/5/26 at 10:24 AM'
+        )
+
+    def _create_transaction(self, **overrides):
+        defaults = {
+            'cycle': self.cycle,
+            'context': self.context,
+            'direction': TransactionDirection.OUT,
+            'status': TransactionStatus.PAID,
+            'amount_kes': Decimal('500.00'),
+            'occurred_at': timezone.now().replace(second=0, microsecond=0),
+            'payment_method': PaymentMethod.MPESA,
+            'counterparty': 'FARMA TWENTY FOUR LIMITED',
+            'note': 'farma 24',
+            'location_class': LocationClass.UNKNOWN,
+            'source': 'capture',
+        }
+        defaults.update(overrides)
+        return Transaction.objects.create(**defaults)
+
+    def _confirm_payload(self, raw=None):
+        occurred_at = timezone.now().replace(second=0, microsecond=0)
+        return {
+            'raw': raw or self.raw,
+            'is_prespent': False,
+            'confidence': 0.99,
+            'trigger_kinds': [],
+            'transaction': {
+                'direction': TransactionDirection.OUT,
+                'status': TransactionStatus.PAID,
+                'amount_kes': '500.00',
+                'occurred_at': occurred_at.isoformat(),
+                'payment_method': PaymentMethod.MPESA,
+                'counterparty': 'FARMA TWENTY FOUR LIMITED',
+                'note': 'farma 24',
+                'location_class': LocationClass.UNKNOWN,
+                'alcohol_involved': False,
+                'social_context': '',
+                'income_source': '',
+                'context': self.context.pk,
+                'envelope': None,
+            },
+            'mood': None,
+        }
+
+    def test_extracts_mpesa_reference_from_confirmation_sms(self):
+        self.assertEqual(extract_provider_reference(self.raw), 'UEL8V59YG9')
+
+    def test_confirm_capture_rejects_exact_raw_duplicate(self):
+        self._create_transaction(raw_capture_text=self.raw, provider_reference='UEL8V59YG9')
+
+        response = self.client.post(
+            '/api/finance/transactions/capture/confirm/',
+            self._confirm_payload(),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(Transaction.objects.count(), 1)
+        self.assertEqual(response.data['duplicate_check']['reason'], 'provider_reference')
+
+    def test_confirm_capture_saves_provider_reference_when_clear(self):
+        response = self.client.post(
+            '/api/finance/transactions/capture/confirm/',
+            self._confirm_payload(),
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 201)
+        tx = Transaction.objects.get()
+        self.assertEqual(tx.provider_reference, 'UEL8V59YG9')

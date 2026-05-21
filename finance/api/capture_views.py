@@ -29,6 +29,11 @@ from finance.models import (
     TriggerKind,
 )
 from finance.services import cycle as cycle_service
+from finance.services.capture_dedupe import (
+    extract_provider_reference,
+    find_hard_duplicate,
+    normalize_provider_reference,
+)
 from intelligence.models import AIInteraction
 from intelligence.tools import FINANCE_CAPTURE_TOOLS
 from mood.api.serializers import MoodSerializer
@@ -37,6 +42,20 @@ from people.models import Contact
 from decimal import Decimal
 
 logger = logging.getLogger(__name__)
+
+
+def _duplicate_capture_response(duplicate: dict, status: int = 409) -> Response:
+    return Response(
+        {
+            'error': duplicate['message'],
+            'duplicate_check': {
+                'state': 'duplicate',
+                'reason': duplicate['reason'],
+                'transaction': duplicate['transaction'],
+            },
+        },
+        status=status,
+    )
 
 
 # The above code is defining a dictionary named `TRIGGER_GUIDANCE` in Python. This dictionary maps
@@ -438,6 +457,18 @@ class TransactionCaptureView(APIView):
         if not cycle:
             cycle = cycle_service.open_cycle(request.user)
 
+        duplicate = find_hard_duplicate(user=request.user, raw=raw)
+        if duplicate:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=JobContext.objects.filter(slug=job_context_slug).first(),
+                claude_output={},
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={'exception': 'DuplicateCapture', **duplicate},
+            )
+            return _duplicate_capture_response(duplicate)
+
         stable_context = _build_finance_context(request.user, job_context_slug, cycle)
         contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
         raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
@@ -545,6 +576,7 @@ class TransactionCaptureView(APIView):
         else:
             resolved_context = JobContext.objects.filter(slug=job_context_slug).first()
 
+        provider_reference = extract_provider_reference(raw)
         payload = {
             'direction': claude_output.get('direction', 'out'),
             'status': claude_output.get('status', 'paid'),
@@ -558,6 +590,8 @@ class TransactionCaptureView(APIView):
             'social_context': _resolve_social_context(request.user, claude_output.get('social_context')),
             'income_source': _resolve_income_source(request.user, claude_output.get('income_source')),
         }
+        if provider_reference:
+            payload['provider_reference'] = provider_reference
         trigger_kinds = _resolve_trigger_kinds(claude_output.get('trigger_kinds'))
         is_prespent = bool(claude_output.get('is_prespent', False))
         if resolved_context:
@@ -582,6 +616,22 @@ class TransactionCaptureView(APIView):
                 resolved_contact=resolved_contact,
                 resolved_context=resolved_context,
             )
+
+        duplicate = find_hard_duplicate(
+            user=request.user,
+            raw=raw,
+            provider_reference=provider_reference,
+        )
+        if duplicate:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=resolved_context,
+                claude_output=claude_output,
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={'exception': 'DuplicateCapture', **duplicate},
+            )
+            return _duplicate_capture_response(duplicate)
 
         serializer = TransactionCreateSerializer(data=payload)
         if not serializer.is_valid():
@@ -810,6 +860,18 @@ class TransactionCapturePreviewView(APIView):
         if not cycle:
             cycle = cycle_service.open_cycle(request.user)
 
+        duplicate = find_hard_duplicate(user=request.user, raw=raw)
+        if duplicate:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=JobContext.objects.filter(slug=job_context_slug).first(),
+                claude_output={},
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={'exception': 'DuplicateCapture', **duplicate},
+            )
+            return _duplicate_capture_response(duplicate)
+
         stable_context = _build_finance_context(request.user, job_context_slug, cycle)
         contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
         raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
@@ -883,6 +945,9 @@ class TransactionCapturePreviewView(APIView):
         }
         if resolved_debt:
             tx_preview['debt'] = resolved_debt['id']
+        provider_reference = extract_provider_reference(raw)
+        if provider_reference:
+            tx_preview['provider_reference'] = provider_reference
 
         return Response({
             'raw': raw, 'is_prespent': False, 'confidence': confidence,
@@ -935,6 +1000,25 @@ class TransactionCaptureConfirmView(APIView):
         # Strip display-only fields the UI may have included
         for key in ('context_slug', 'envelope_name'):
             tx_payload.pop(key, None)
+
+        provider_reference = normalize_provider_reference(tx_payload.get('provider_reference')) or extract_provider_reference(raw)
+        duplicate = find_hard_duplicate(
+            user=request.user,
+            raw=raw,
+            provider_reference=provider_reference,
+        )
+        if duplicate:
+            AIInteraction.objects.create(
+                user=request.user,
+                raw_input=raw,
+                context=resolved_context,
+                claude_output={},
+                outcome=AIInteraction.Outcome.ERROR,
+                error_detail={'exception': 'DuplicateCapture', **duplicate},
+            )
+            return _duplicate_capture_response(duplicate)
+        if provider_reference:
+            tx_payload['provider_reference'] = provider_reference
 
         serializer = TransactionCreateSerializer(data=tx_payload)
         if not serializer.is_valid():

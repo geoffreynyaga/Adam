@@ -497,6 +497,12 @@ class Transaction(models.Model):
         blank=True,
         help_text='Original capture phrase, when source=capture. For regression diffing.',
     )
+    provider_reference = models.CharField(
+        max_length=64,
+        blank=True,
+        db_index=True,
+        help_text='External transaction reference from M-Pesa or bank SMS captures.',
+    )
     is_reviewed = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
