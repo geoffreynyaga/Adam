@@ -1,12 +1,26 @@
 import type { JobContext, JobContextSetting, Task } from '@/types';
 
-import { BossAlertCard } from '@/components/tasks/BossAlertCard';
-import { VillainCard } from '@/components/tasks/VillainCard';
 import { getJobContexts } from '@/api/contexts.api';
 import { getTasks } from '@/api/tasks.api';
+import { formatMinutes } from '@/lib/datetime';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+
+// Single-card focus view. One task at a time with prev/next/snooze/defer.
+// Aging badges and red-from-age are intentionally omitted — the framing
+// rework treats them as guilt amplifiers. Deadline-based labels are kept
+// out of this view too; the list view still shows them.
+
+const CTX_COLOR: Record<string, string> = {
+  canonical: '#E8540D',
+  precision_drones: '#6E66C9',
+  personal: '#5A8A6E',
+};
+
+function ctxColor(slug?: string): string {
+  return (slug && CTX_COLOR[slug]) || '#8A8499';
+}
 
 function sortByUrgency(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
@@ -17,9 +31,80 @@ function sortByUrgency(tasks: Task[]): Task[] {
   });
 }
 
+interface FocusCardProps {
+  task: Task;
+}
+
+function FocusCard({ task }: FocusCardProps) {
+  const accent = ctxColor(task.jobContext);
+  const ctxLabel = task.jobContext.replace('_', ' ');
+  const hasRewrite = task.nextAction && task.nextAction !== task.title;
+
+  return (
+    <div
+      className="card-frost relative flex flex-col gap-4 p-7 sm:p-9"
+      style={{ borderRadius: 24, minHeight: 280 }}
+    >
+      <span
+        aria-hidden="true"
+        className="absolute left-0 right-0 top-0 h-[3px] pointer-events-none rounded-t-[24px]"
+        style={{ background: accent, opacity: 0.6 }}
+      />
+
+      <div
+        className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.12em] text-mute font-medium"
+        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+      >
+        <span style={{ color: accent }}>{ctxLabel}</span>
+        {task.project && (
+          <>
+            <span className="w-1 h-1 rounded-full bg-current opacity-50" />
+            <span className="truncate">{task.project.title}</span>
+          </>
+        )}
+      </div>
+
+      {hasRewrite && (
+        <p
+          className="m-0 text-ink-2/55 leading-snug truncate"
+          style={{ fontFamily: 'Geist, ui-sans-serif', fontSize: 13 }}
+        >
+          {task.title}
+        </p>
+      )}
+
+      <h2
+        className="m-0 leading-[1.2] text-ink"
+        style={{
+          fontFamily: 'Geist, ui-sans-serif',
+          fontWeight: 600,
+          fontSize: 28,
+          letterSpacing: '-0.01em',
+        }}
+      >
+        {task.nextAction || task.title}
+      </h2>
+
+      {task.aiDescription && (
+        <p className="text-[14px] leading-[1.55] text-ink-2/85 whitespace-pre-wrap">
+          {task.aiDescription}
+        </p>
+      )}
+
+      <div className="mt-auto flex items-center gap-2 pt-4 text-[11px] font-mono text-ink-2/75 tracking-[.04em]">
+        <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
+          {formatMinutes(task.estimatedMinutes || 25)}
+        </span>
+        <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">P{task.priority}</span>
+      </div>
+    </div>
+  );
+}
+
 export function VillainSelection() {
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState<JobContext | null>(null);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
   const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: ['tasks'],
@@ -30,40 +115,42 @@ export function VillainSelection() {
     queryFn: getJobContexts,
   });
 
-  const filtered = activeFilter ? tasks.filter(t => t.jobContext === activeFilter) : tasks;
-  const sorted = sortByUrgency(filtered);
-  const [featured, ...rest] = sorted;
+  const sorted = useMemo(() => {
+    const filtered = activeFilter ? tasks.filter(t => t.jobContext === activeFilter) : tasks;
+    return sortByUrgency(filtered);
+  }, [tasks, activeFilter]);
 
-  function handleSelect(task: Task) {
-    navigate('session/', { state: { task } });
+  // Reset position when the visible set changes underneath the carousel.
+  useEffect(() => {
+    if (currentIndex >= sorted.length) {
+      setCurrentIndex(0);
+    }
+  }, [sorted.length, currentIndex]);
+
+  const current = sorted[currentIndex];
+
+  function goPrev() {
+    setCurrentIndex(i => (i - 1 + sorted.length) % sorted.length);
+  }
+
+  function goNext() {
+    setCurrentIndex(i => (i + 1) % sorted.length);
+  }
+
+  function startSession() {
+    if (current) navigate('session/', { state: { task: current } });
   }
 
   return (
-    <div className="max-w-3xl mx-auto py-6">
+    <div className="max-w-2xl mx-auto py-6">
       <h2 className="font-serif font-bold text-xl text-[#111827] mb-1">
-        Choose your{' '}
-        <span className="relative inline-block">
-          villain
-          <svg
-            className="absolute -bottom-0.5 left-0 w-full overflow-visible pointer-events-none"
-            viewBox="0 0 52 5"
-            fill="none"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M1 4 C12 1.5, 26 1, 40 2.2 C46 2.6, 50 1.8, 51 1"
-              stroke="#EA580C"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
+        One thing at a time
       </h2>
-      <p className="text-sm text-[#6B7280] mb-4">Pick the task you'll defeat in this session.</p>
+      <p className="text-sm text-[#6B7280] mb-4">
+        Skim, then start. Not today? Push it and move on.
+      </p>
 
-      {/* Job context filter */}
-      <div className="flex gap-2 mb-6">
+      <div className="flex gap-2 mb-6 flex-wrap">
         <button
           onClick={() => setActiveFilter(null)}
           className={`text-xs px-3 py-1 rounded-full border transition-colors ${
@@ -84,7 +171,9 @@ export function VillainSelection() {
           (jobContexts as JobContextSetting[]).map(ctx => (
             <button
               key={ctx.slug}
-              onClick={() => setActiveFilter(ctx.slug === activeFilter ? null : ctx.slug as JobContext)}
+              onClick={() =>
+                setActiveFilter(ctx.slug === activeFilter ? null : (ctx.slug as JobContext))
+              }
               className={`text-xs px-3 py-1 rounded-full border transition-colors ${
                 activeFilter === ctx.slug
                   ? 'bg-ink text-white border-ink'
@@ -101,24 +190,63 @@ export function VillainSelection() {
       {isError && <p className="text-sm text-red-400">Could not load tasks.</p>}
 
       {!isLoading && !isError && sorted.length === 0 && (
-        <p className="text-sm text-mute">No open tasks. Add one from the Tasks page.</p>
+        <p className="text-sm text-mute">
+          No open tasks. Add one from the Tasks page.
+        </p>
       )}
 
-      {featured && (
-        <div className="mb-5">
-          <BossAlertCard
-            task={featured}
-            onClick={() => handleSelect(featured)}
-            onFocus={() => handleSelect(featured)}
-          />
-        </div>
-      )}
+      {current && (
+        <>
+          <FocusCard task={current} />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {rest.map(task => (
-          <VillainCard key={task.id} task={task} onClick={() => handleSelect(task)} />
-        ))}
-      </div>
+          <div className="flex items-center justify-between mt-4 text-xs font-mono text-mute tracking-[.04em]">
+            <span>
+              {currentIndex + 1} / {sorted.length}
+            </span>
+            <div className="flex gap-2">
+              <button
+                onClick={goPrev}
+                disabled={sorted.length <= 1}
+                className="px-3 py-1.5 rounded-lg border border-ink/15 text-ink-2 hover:border-ink/30 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                ← Prev
+              </button>
+              <button
+                onClick={goNext}
+                disabled={sorted.length <= 1}
+                className="px-3 py-1.5 rounded-lg border border-ink/15 text-ink-2 hover:border-ink/30 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next →
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mt-3">
+            <button
+              onClick={startSession}
+              className="px-4 py-2 rounded-lg bg-ink text-white text-sm font-medium hover:bg-ink/90"
+            >
+              Start session
+            </button>
+            <button
+              type="button"
+              disabled
+              title="Snooze wiring lands in the next commit"
+              className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Not today
+            </button>
+            <button
+              type="button"
+              disabled
+              title="Defer-to-date lands in Feature 2"
+              className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Defer
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
