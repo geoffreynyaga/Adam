@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.db.models import F, Q
+from django.db.models import BooleanField, Case, F, Q, Value, When
 from django.utils import timezone as django_timezone
 
 from tasks.models import Project, Task
@@ -136,7 +136,25 @@ class TaskListView(APIView):
                 Q(deferred_until__isnull=True) | Q(deferred_until__lte=now)
             )
 
-        qs = qs.order_by('deadline', 'priority')
+        # Pin high-stakes tasks to the top only when they are due in <= 2 days
+        # or have no deadline at all. High-stakes with a far-off deadline stays
+        # in its natural place so the pin actually means "act now".
+        pin_cutoff = now + timedelta(days=2)
+        qs = qs.annotate(
+            _pinned=Case(
+                When(
+                    is_high_stakes=True,
+                    then=Case(
+                        When(deadline__isnull=True, then=Value(True)),
+                        When(deadline__lte=pin_cutoff, then=Value(True)),
+                        default=Value(False),
+                        output_field=BooleanField(),
+                    ),
+                ),
+                default=Value(False),
+                output_field=BooleanField(),
+            ),
+        ).order_by('-_pinned', 'deadline', 'priority')
         serializer = TaskListSerializer(qs, many=True)
         return Response(serializer.data)
 

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateTask } from '@/api/tasks.api';
 
-type BucketId = 'overdue' | 'soon' | 'week' | 'later' | 'none';
+type BucketId = 'pinned' | 'overdue' | 'soon' | 'week' | 'later' | 'none';
 
 interface BucketDef {
   id: BucketId;
@@ -16,6 +16,7 @@ interface BucketDef {
 }
 
 const BUCKETS: BucketDef[] = [
+  { id: 'pinned', label: 'High-stakes', labelClass: 'text-red-700' },
   { id: 'overdue', label: 'Overdue', labelClass: 'text-red-600' },
   { id: 'soon', label: 'Today / Tomorrow', labelClass: 'text-[#C2400A]' },
   { id: 'week', label: 'This week', labelClass: 'text-ink' },
@@ -23,7 +24,15 @@ const BUCKETS: BucketDef[] = [
   { id: 'none', label: 'No deadline', labelClass: 'text-mute' },
 ];
 
+// Mirrors the backend pin rule: high-stakes AND (no deadline OR ≤ 2 days out).
+function isPinned(task: Task): boolean {
+  if (!task.isHighStakes) return false;
+  if (!task.deadline) return true;
+  return daysFromNow(task.deadline) <= 2;
+}
+
 function getBucket(task: Task): BucketId {
+  if (isPinned(task)) return 'pinned';
   if (!task.deadline) return 'none';
   const days = daysFromNow(task.deadline);
   if (days < 0) return 'overdue';
@@ -134,9 +143,11 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
       onClick={onClick}
       whileHover={{ y: -1 }}
       transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+      title={task.isHighStakes ? (task.stakesReason || 'High-stakes — slipping has real downside.') : undefined}
       className={cn(
         'group grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
         isBoss && 'bg-gradient-to-br from-peach/55 to-white/70',
+        task.isHighStakes && 'ring-1 ring-red-300/60',
       )}
     >
       <span
