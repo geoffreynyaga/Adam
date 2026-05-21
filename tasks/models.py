@@ -174,6 +174,22 @@ class Task(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
+    next_action = models.CharField(
+        max_length=200,
+        blank=True,
+        help_text='Short imperative phrase shown as the primary card line when set; falls back to title.',
+    )
+    snoozed_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Hides task from default list until this datetime passes. Frictionless one-tap snooze.',
+    )
+    deferred_until = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Hides task from default list until this datetime passes. User-picked date for intentional defer.',
+    )
+
     class Meta:
         ordering = ['priority', '-created_at']
         indexes = [
