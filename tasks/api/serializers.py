@@ -55,6 +55,9 @@ class TaskListSerializer(serializers.ModelSerializer):
     # Context: name + color for rendering pills
     context = serializers.SerializerMethodField(read_only=True)
 
+    # Subtasks: compact shape for inline checklist rendering on parent cards
+    subtasks = serializers.SerializerMethodField(read_only=True)
+
     def get_collaborators(self, obj):
         return [{'id': c.id, 'handle': c.handle} for c in obj.collaborators.all()]
 
@@ -67,6 +70,14 @@ class TaskListSerializer(serializers.ModelSerializer):
         if obj.context:
             return {'id': obj.context.id, 'name': obj.context.name, 'slug': obj.context.slug, 'color_hex': obj.context.color_hex}
         return None
+
+    def get_subtasks(self, obj):
+        # Subtasks are top-level=False so never call recursively. The list endpoint
+        # prefetches obj.subtasks; for the detail endpoint this is a single query.
+        return [
+            {'id': s.id, 'title': s.title, 'status': s.status, 'order': s.order}
+            for s in obj.subtasks.all().order_by('order', 'created_at')
+        ]
 
     class Meta:
         model = Task
@@ -88,6 +99,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             'context',
             'project',
             'collaborators',
+            'subtasks',
             'ai_generated',
             'ai_description',
         ]

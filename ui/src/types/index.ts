@@ -48,9 +48,8 @@ interface PendingCapture {
 export interface SubTask {
   id: string;
   title: string;
-  estimatedMinutes: number;
-  deadline?: string;   // ISO datetime string for hour-level precision
-  status: 'active' | 'completed';
+  status: 'active' | 'completed' | 'snoozed' | 'stale';
+  order: number;
 }
 
 export interface Task {

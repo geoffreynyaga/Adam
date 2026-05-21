@@ -1,8 +1,10 @@
-import type { JobContextSetting, Task } from '@/types';
+import type { JobContextSetting, SubTask, Task } from '@/types';
 import { cn } from '@/lib/utils';
 import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { updateTask } from '@/api/tasks.api';
 
 type BucketId = 'overdue' | 'soon' | 'week' | 'later' | 'none';
 
@@ -75,11 +77,57 @@ interface TaskCardProps {
   onClick: () => void;
 }
 
+function SubtaskChecklist({ subtasks }: { subtasks: SubTask[] }) {
+  const queryClient = useQueryClient();
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, nextStatus }: { id: string; nextStatus: 'active' | 'completed' }) =>
+      updateTask(id, { status: nextStatus }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
+
+  return (
+    <ul className="mt-1 flex flex-col gap-1">
+      {subtasks.map(st => {
+        const done = st.status === 'completed';
+        return (
+          <li key={st.id} className="flex items-start gap-2 text-[12.5px]">
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                if (toggleMutation.isPending) return;
+                toggleMutation.mutate({ id: st.id, nextStatus: done ? 'active' : 'completed' });
+              }}
+              className={cn(
+                'mt-[2px] flex h-3.5 w-3.5 flex-none items-center justify-center rounded-[4px] border transition-colors',
+                done ? 'border-ink bg-ink text-white' : 'border-ink/30 bg-white hover:border-ink/60',
+              )}
+              aria-checked={done}
+              role="checkbox"
+            >
+              {done && <span className="text-[9px] leading-none">✓</span>}
+            </button>
+            <span className={cn('leading-snug', done ? 'text-ink-2/55 line-through' : 'text-ink-2')}>
+              {st.title}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function TaskCard({ task, context, onClick }: TaskCardProps) {
   const bucket = getBucket(task);
   const isBoss = task.villainLevel === 'boss';
   const dueLabel = getDueLabel(task);
   const collaborators = task.collaborators ?? [];
+  const subtasks = task.subtasks ?? [];
+  const hasSubtasks = subtasks.length > 0;
+  const doneCount = subtasks.filter(s => s.status === 'completed').length;
+  const progress = hasSubtasks ? Math.round((doneCount / subtasks.length) * 100) : 0;
 
   return (
     <motion.article
@@ -99,14 +147,14 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
       />
 
       <div className="flex min-w-0 flex-col gap-1.5">
-        {task.nextAction && task.nextAction !== task.title && (
+        {!hasSubtasks && task.nextAction && task.nextAction !== task.title && (
           <span className="font-sans text-[11px] leading-snug text-ink-2/55 truncate">
             {task.title}
           </span>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('font-sans text-[14.5px] leading-snug tracking-[-0.005em] text-ink', isBoss ? 'font-semibold' : 'font-medium')}>
-            {task.nextAction || task.title}
+            {hasSubtasks ? task.title : (task.nextAction || task.title)}
           </span>
           {isBoss && (
             <span className="rounded-full bg-ink px-[7px] py-[3px] font-mono text-[9.5px] font-semibold uppercase tracking-[0.10em] text-peach">
@@ -119,6 +167,23 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
           <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium tracking-[0.02em] text-ink-2/80">
             <span className="text-mute">↳</span>
             <span className="truncate">{task.project.title}</span>
+          </div>
+        )}
+
+        {hasSubtasks && (
+          <div className="mt-1 flex flex-col gap-1.5">
+            <div className="flex items-center gap-2">
+              <div className="h-1 flex-1 overflow-hidden rounded-full bg-ink/10">
+                <div
+                  className="h-full rounded-full bg-ink/55"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <span className="font-mono text-[10.5px] tracking-[0.04em] text-ink-2/75">
+                {doneCount}/{subtasks.length}
+              </span>
+            </div>
+            <SubtaskChecklist subtasks={subtasks} />
           </div>
         )}
 

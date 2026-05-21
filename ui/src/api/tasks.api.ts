@@ -1,5 +1,12 @@
-import type { JobContext, Task, TaskSource, TaskStatus } from '@/types';
+import type { JobContext, SubTask, Task, TaskSource, TaskStatus } from '@/types';
 import { get, patch, post } from './utils';
+
+interface ApiSubTask {
+  id: number;
+  title: string;
+  status: string;
+  order: number;
+}
 
 // Shape returned by /api/tasks/ — snake_case from Django
 interface ApiTask {
@@ -21,6 +28,16 @@ interface ApiTask {
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: string; handle: string }[];
+  subtasks?: ApiSubTask[];
+}
+
+function adaptSubTask(api: ApiSubTask): SubTask {
+  return {
+    id: String(api.id),
+    title: api.title,
+    status: api.status as SubTask['status'],
+    order: api.order,
+  };
 }
 
 function adaptTask(api: ApiTask): Task {
@@ -46,6 +63,7 @@ function adaptTask(api: ApiTask): Task {
     deferredUntil: api.deferred_until,
     project: api.project ? { id: String(api.project.id), title: api.project.title } : null,
     collaborators: api.collaborators ?? [],
+    subtasks: api.subtasks?.map(adaptSubTask) ?? [],
   };
 }
 
@@ -116,6 +134,26 @@ export function deferUntil(id: string | number, iso: string): Promise<Task> {
 
 export function bringBackNow(id: string | number): Promise<Task> {
   return updateTask(id, { deferred_until: null });
+}
+
+export interface CreateSubTaskPayload {
+  title: string;
+  order?: number;
+}
+
+export async function createSubTask(parentId: string | number, payload: CreateSubTaskPayload): Promise<SubTask> {
+  const data: ApiSubTask = await post(`/api/tasks/${parentId}/subtasks/`, payload);
+  return adaptSubTask(data);
+}
+
+// Promote a subtask to top-level (clear its parent).
+export function promoteToTopLevel(id: string | number): Promise<Task> {
+  return patch(`/api/tasks/${id}/`, { parent: null }).then((data: ApiTask) => adaptTask(data));
+}
+
+// Demote a top-level task to a subtask of another task.
+export function demoteUnder(id: string | number, parentId: string | number): Promise<Task> {
+  return patch(`/api/tasks/${id}/`, { parent: parentId }).then((data: ApiTask) => adaptTask(data));
 }
 
 export interface WeeklyStats {
