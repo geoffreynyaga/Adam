@@ -99,21 +99,66 @@ def create_project_notes(sender, instance, created, **kwargs):
     )
 
 
+def _prepend_completed_task_to_project(task: Task) -> None:
+    """
+    Prepend a dated entry for the completed task to its project's markdown file.
+
+    Format:
+        ## YYYY-MM-DD <task title>
+
+        <ai_description, or completion_signal, or 'Completed.'>
+
+    Skips silently if the task has no project, no project notes_path, or
+    the project owner cannot be resolved.
+    """
+    project = task.project
+    if not project or not project.notes_path:
+        return
+
+    user = project.created_by
+    if not user:
+        return
+
+    completed_at = task.completed_at or date.today()
+    date_str = completed_at.date().isoformat() if hasattr(completed_at, 'date') else completed_at.isoformat()
+
+    summary = task.ai_description.strip() if task.ai_description else ''
+    if not summary:
+        summary = task.completion_signal.strip() if task.completion_signal else ''
+    if not summary:
+        summary = 'Completed.'
+
+    block = f'## {date_str} {task.title}\n\n{summary}\n'
+
+    from core.notes import prepend_note
+    try:
+        prepend_note(project.notes_path, block)
+    except Exception as exc:
+        logger.warning(
+            'signals._prepend_completed_task_to_project: failed for task pk=%d project pk=%d: %s',
+            task.pk, project.pk, exc,
+        )
+
+
 @receiver(post_save, sender=Task)
 def on_task_completed(sender, instance, created, **kwargs):
     """
-    When a task transitions to 'completed', enqueue a Celery task to
-    map it to performance dimensions and append to progress.md.
+    When a task transitions to 'completed':
+      1. Prepend a dated entry to its project's markdown file (synchronous,
+         so the file reflects the change immediately).
+      2. Enqueue a Celery task to map the completion to performance
+         dimensions and append to progress.md.
 
     Uses _original_status (set in Task.__init__) to detect the transition.
-    Dispatches async so the request is not blocked by an LLM call.
     """
     if created:
         return
 
     original = getattr(instance, '_original_status', None)
-    if instance.status != 'completed' or original == 'completed':
+    if instance.status != TaskStatus.COMPLETED or original == TaskStatus.COMPLETED:
         return
+
+    _prepend_completed_task_to_project(instance)
 
     if not instance.context_id:
         return
