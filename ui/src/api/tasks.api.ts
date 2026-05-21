@@ -22,6 +22,7 @@ interface ApiTask {
   actual_minutes: number | null;
   created_at: string;
   completed_at: string | null;
+  completion_signal: string;
   next_action: string;
   snoozed_until: string | null;
   deferred_until: string | null;
@@ -60,6 +61,7 @@ function adaptTask(api: ApiTask): Task {
     progress: 0,
     createdAt: api.created_at,
     completedAt: api.completed_at ?? undefined,
+    completionSignal: api.completion_signal || undefined,
     nextAction: api.next_action || undefined,
     snoozedUntil: api.snoozed_until,
     deferredUntil: api.deferred_until,

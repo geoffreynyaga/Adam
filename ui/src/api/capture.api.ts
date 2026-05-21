@@ -11,6 +11,8 @@ export interface CaptureTaskPreview {
   project_id: number | null;
   source: string;
   ai_description?: string | null;
+  status?: 'active' | 'completed';
+  completion_signal?: string;
   is_high_stakes?: boolean;
   stakes_reason?: string;
 }
@@ -28,6 +30,16 @@ export interface CapturePreviewItem {
 
 export interface ProcessCaptureResponse {
   previews: CapturePreviewItem[];
+  auto_completed?: {
+    task: {
+      id: number;
+      title: string;
+      status: string;
+      completion_signal?: string;
+    };
+    completion_signal: string;
+    confidence: number;
+  }[];
   raw: string;
   job_context: JobContext;
 }

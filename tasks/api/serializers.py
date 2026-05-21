@@ -110,6 +110,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             'actual_minutes',
             'created_at',
             'completed_at',
+            'completion_signal',
             'next_action',
             'snoozed_until',
             'deferred_until',
@@ -155,6 +156,11 @@ class TaskCreateSerializer(serializers.ModelSerializer):
     villain_level = serializers.CharField(read_only=True)
     context = serializers.SerializerMethodField(read_only=True)
     project = serializers.SerializerMethodField(read_only=True)
+    status = serializers.ChoiceField(
+        choices=['active', 'completed'],
+        required=False,
+        default=TaskStatus.ACTIVE,
+    )
 
     def get_context(self, obj):
         if obj.context:
@@ -182,6 +188,11 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             _enforce_high_stakes_cap(user_id)
         return attrs
 
+    def create(self, validated_data):
+        if validated_data.get('status') == TaskStatus.COMPLETED:
+            validated_data['completed_at'] = timezone.now()
+        return super().create(validated_data)
+
     class Meta:
         model = Task
         fields = [
@@ -194,6 +205,8 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'deadline',
             'estimated_minutes',
             'ai_description',
+            'status',
+            'completion_signal',
             'is_high_stakes',
             'stakes_reason',
             # read-only response fields
@@ -201,10 +214,9 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'villain_level',
             'context',
             'project',
-            'status',
             'created_at',
         ]
-        read_only_fields = ['id', 'ai_generated', 'villain_level', 'status', 'created_at']
+        read_only_fields = ['id', 'ai_generated', 'villain_level', 'created_at']
 
 
 class SubTaskCreateSerializer(serializers.ModelSerializer):

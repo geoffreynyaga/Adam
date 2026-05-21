@@ -181,6 +181,11 @@ class Task(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
+    completion_signal = models.CharField(
+        max_length=100,
+        blank=True,
+        help_text='Capture phrase that justified marking this task completed immediately.',
+    )
 
     next_action = models.CharField(
         max_length=200,

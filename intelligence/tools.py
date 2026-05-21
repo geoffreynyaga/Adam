@@ -103,6 +103,34 @@ CREATE_TASK_TOOL = {
                     "Never write vague bullets like 'consider the requirements' or 'check with the team'."
                 ),
             },
+            "status": {
+                "type": "string",
+                "enum": ["active", "completed"],
+                "description": (
+                    "Set to 'completed' when the user is reporting work already done, not creating future work. "
+                    "Strong completed signals include past-tense phrases such as 'closed the PR', 'responded to', "
+                    "'sent the email', 'submitted', 'fixed', 'paid', 'called', 'finished', 'resolved', or 'merged'. "
+                    "Set to 'active' for future or intended work: 'need to', 'should', 'todo', 'remind me', "
+                    "'respond to', 'close the PR', 'send', 'submit'. Default active when unsure."
+                ),
+            },
+            "completion_signal": {
+                "type": "string",
+                "description": (
+                    "Required when status is completed. Copy the exact short phrase from the user's capture that "
+                    "proved the work is already done. Max 100 chars. Examples: 'closed the PR', "
+                    "'responded to Sarah', 'sent the invoice'. Omit when status is active."
+                ),
+            },
+            "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": (
+                    "Confidence that the task status is correct. Use >=0.85 only when the wording clearly says the "
+                    "work already happened. Use lower confidence for ambiguous tense or mixed notes."
+                ),
+            },
             "is_high_stakes": {
                 "type": "boolean",
                 "description": (

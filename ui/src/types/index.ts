@@ -68,6 +68,7 @@ export interface Task {
   progress: number;           // 0–100
   createdAt: string;
   completedAt?: string;
+  completionSignal?: string;
   nextAction?: string;
   snoozedUntil?: string | null;
   deferredUntil?: string | null;

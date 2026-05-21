@@ -68,20 +68,23 @@ Verification still owed: NATIVE TaskDetailSheet does not yet expose the toggle (
 
 ---
 
-## Feature 5: Epics (with Project CRUD UI)  ·  STATUS: PLAN WRITTEN, NOT STARTED
+## Feature 5: Projects (No Epics)  ·  STATUS: SHIPPED
 
-Plan: `~/.claude/plans/feature-5-epics-and-projects-ui.md`. Scope was broadened because the app has no Project CRUD surface today (admin + GitHub sync + cron only).
+Supersedes `~/.claude/plans/feature-5-epics-and-projects-ui.md`. Decision change: no `Epic` model. `Project` is the durable grouping layer, and GitHub sync should fetch PRs/issues without auto-creating projects.
 
-- [ ] **Step 1** — `Epic` model in `tasks/`; `Project.epic` FK (SET_NULL); `Project.clean()` enforces matching context; migration.
-- [ ] **Step 2** — `Epic` + `Project` CRUD endpoints, serializers, tests.
-- [ ] **Step 3** — Frontend types + API client (web full, NATIVE read-only chip).
-- [ ] **Step 4** — `ProjectDrawer` (edit + create) + `EpicMiniForm` for inline epic create.
-- [ ] **Step 5** — `/projects` page with list, filters, create button.
-- [ ] **Step 6** — `/epics` page with detail drawer + archive flow.
-- [ ] **Step 7** — Render epic chip on task cards.
-- [ ] **Step 8** — Briefing grouping by epic + epic context in LLM tool calls.
+Commit: `7542486`.
 
-Explicitly out: NATIVE Project/Epic editing, `notes/` restructure (→ F8), Jira fields, task-level epic FK.
+- [x] **Step 1** — Drop Epic scope: no `Epic` model, no `Project.epic` FK, no epic migrations, no `/epics` page.
+- [x] **Step 2** — Stop GitHub polling/manual sync from auto-creating projects or tasks for first-seen PRs/issues. Keep fetching snapshots and comments.
+- [x] **Step 3** — Preserve existing linked-project behavior for historical GitHub records: comment follow-up tasks may still attach to an already linked project.
+- [x] **Step 4** — Backend project/task API: keep Project CRUD endpoint; add task `project_id` PATCH support for attaching a project from the drawer; add focused tests.
+- [x] **Step 5** — Frontend API/types: add `createProject`; allow `updateTask(..., { project_id })`.
+- [x] **Step 6** — `ProjectDrawer` create flow, opened from the Tasks header next to `+ New task`.
+- [x] **Step 7** — Task detail drawer: when a task has no project, show `Create project`; creating there attaches the new project to the task.
+- [ ] **Step 8** — Optional follow-up: fuller `/projects` page with list, filters, edit/archive flow.
+- [ ] **Step 9** — Optional follow-up: daily/weekly briefing grouping by project, not epic.
+
+Explicitly out: epics, Jira fields, task-level epic FK, NATIVE Project editing, `notes/` restructure tied to epics.
 
 ---
 
@@ -97,15 +100,18 @@ Haiku-driven hourly Celery beat. Suggestion-only, never silent title swap.
 
 ---
 
-## Feature 7: Auto-Done From Capture  ·  STATUS: NOT STARTED
+## Feature 7: Auto-Done From Capture  ·  STATUS: IMPLEMENTED, UNCOMMITTED
 
-Capture tool call gains `status`, `completion_signal`, `confidence`. Auto-done at confidence ≥ 0.85.
+Scope narrowed by decision: capture should recognize obvious completed-work language and save the task as done immediately instead of returning a preview for later manual completion. No audit table, undo toast stack, or background review queue for this pass.
 
-- [ ] **Step 1** — Tool call schema additions + `Task.completion_signal` field + migration.
-- [ ] **Step 2** — Decision matrix in capture pipeline (auto-done / verify-pre-selected / flag-for-review).
-- [ ] **Step 3** — `TaskAutoDoneEvent` audit table + admin.
-- [ ] **Step 4** — Toast UX with [Undo], bottom-center desktop / above-keyboard mobile.
-- [ ] **Step 5** — Stack rules: max 3 visible, hover pauses auto-dismiss.
+- [x] **Step 1** — Tool call schema additions: `status`, `completion_signal`, `confidence`.
+- [x] **Step 2** — `Task.completion_signal` field + migration `0009_task_completion_signal`.
+- [x] **Step 3** — Capture pipeline auto-saves high-confidence completed captures (`confidence >= 0.85`) as completed tasks with `completed_at`.
+- [x] **Step 4** — Conservative server fallback for obvious completed phrases like "closed...", "responded to...", "sent...", "merged..." if the model omits status fields.
+- [x] **Step 5** — Frontend response/types update; completed captures skip preview and show a "Saved as done" notice while refreshing the task list.
+- [x] **Step 6** — Focused tests for completed-language auto-save and future-tense preview behavior.
+- [ ] **Step 7** — Optional follow-up: true undo action from the saved-done notice.
+- [ ] **Step 8** — Optional follow-up: richer toast stacking rules if this becomes a frequent multi-capture workflow.
 
 ---
 

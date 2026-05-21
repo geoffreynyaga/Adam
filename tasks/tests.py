@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -233,6 +234,55 @@ class ProjectApiTest(APITestCase):
 
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertFalse(Task.objects.filter(title='Review private work').exists())
+
+
+class CaptureAutoDoneTest(APITestCase):
+    def setUp(self):
+        from core.models import JobContext
+
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.context = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
+        self.url = reverse('capture-process')
+
+    def _testing_config(self, key, default=None, cast=None):
+        if key == 'IS_CLAUDE_TESTING':
+            return True
+        return default
+
+    def test_done_capture_is_saved_completed_without_preview(self):
+        from intelligence.models import AIInteraction
+
+        with patch('intelligence.api.capture_views.config', side_effect=self._testing_config):
+            res = self.client.post(
+                self.url,
+                {'raw': 'closed the PR for project docs', 'job_context': self.context.slug},
+                format='json',
+            )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['previews'], [])
+        self.assertEqual(len(res.data['auto_completed']), 1)
+
+        task = Task.objects.get(created_by=self.user)
+        self.assertEqual(task.status, 'completed')
+        self.assertIsNotNone(task.completed_at)
+        self.assertEqual(task.completion_signal, 'closed the PR for project docs')
+        self.assertEqual(AIInteraction.objects.filter(user=self.user, outcome='confirmed').count(), 1)
+
+    def test_future_capture_still_returns_preview(self):
+        with patch('intelligence.api.capture_views.config', side_effect=self._testing_config):
+            res = self.client.post(
+                self.url,
+                {'raw': 'close the PR for project docs', 'job_context': self.context.slug},
+                format='json',
+            )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data['auto_completed'], [])
+        self.assertEqual(len(res.data['previews']), 1)
+        self.assertFalse(Task.objects.filter(created_by=self.user).exists())
 
 
 class SubTaskCreateTest(APITestCase):

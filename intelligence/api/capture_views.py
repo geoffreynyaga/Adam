@@ -3,7 +3,7 @@ Capture views — AI-powered quick-capture pipeline.
 
   POST /api/tasks/capture/process/
     Receives raw text + job_context, calls Claude, returns a structured preview.
-    Nothing is saved here.
+    High-confidence completed captures are saved immediately as completed tasks.
 
   POST /api/tasks/capture/confirm/
     Saves the (possibly edited) preview as a Task, logs the AIInteraction diff.
@@ -29,9 +29,16 @@ from core.models import JobContext
 from intelligence.tools import ALL_TOOLS
 from people.models import Contact
 from tasks.api.serializers import TaskCreateSerializer, TaskListSerializer
-from tasks.models import Project, Task
+from tasks.models import Project, Task, TaskStatus
 
 logger = logging.getLogger(__name__)
+
+AUTO_DONE_CONFIDENCE = 0.85
+COMPLETED_CAPTURE_RE = re.compile(
+    r'^\s*(?:i|we)?\s*(?:just|already)?\s*'
+    r'(?:closed|responded(?:\s+to)?|replied(?:\s+to)?|sent|submitted|fixed|paid|called|finished|resolved|merged)\b',
+    re.IGNORECASE,
+)
 
 
 # ─── Mock message helper ──────────────────────────────────────────────────────
@@ -88,6 +95,57 @@ def _truncate(text: str, max_length: int) -> str:
     truncated = text[:max_length]
     last_space = truncated.rfind(' ')
     return truncated[:last_space].rstrip() if last_space > 0 else truncated
+
+
+def _normalise_capture_status(value: str | None) -> str:
+    if not value:
+        return TaskStatus.ACTIVE
+    status = str(value).strip().lower()
+    if status in ('done', 'complete', 'completed'):
+        return TaskStatus.COMPLETED
+    return TaskStatus.ACTIVE
+
+
+def _coerce_confidence(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _mock_completion_fields(raw: str) -> dict:
+    if not COMPLETED_CAPTURE_RE.search(raw):
+        return {'status': TaskStatus.ACTIVE, 'confidence': 0.4}
+    return {
+        'status': TaskStatus.COMPLETED,
+        'completion_signal': _truncate(raw, 100),
+        'confidence': 0.95,
+    }
+
+
+def _raw_completion_hint(raw: str) -> dict | None:
+    if not COMPLETED_CAPTURE_RE.search(raw):
+        return None
+    return {
+        'status': TaskStatus.COMPLETED,
+        'completion_signal': _truncate(raw, 100),
+        'confidence': 0.9,
+    }
+
+
+def _log_capture_interaction(*, user, raw_input, job_context, claude_output, confirmed_payload, outcome, user_edits=None):
+    try:
+        AIInteraction.objects.create(
+            user=user,
+            raw_input=raw_input,
+            context=JobContext.objects.filter(slug=job_context).first(),
+            claude_output=claude_output,
+            confirmed_payload=confirmed_payload,
+            user_edits=user_edits or None,
+            outcome=outcome,
+        )
+    except Exception as db_err:
+        logger.error('capture: failed to save AIInteraction: %s', db_err, exc_info=True)
 
 
 def _contact_hint_line(contact) -> str:
@@ -175,7 +233,8 @@ class ProcessCaptureView(APIView):
         summary='Process a capture note with Claude',
         description="""
             Sends raw capture text to Claude. Returns a structured preview payload for user review.
-            Nothing is saved — call `confirm/` to save after review.
+            High-confidence completed captures are saved immediately; active/ambiguous captures
+            are returned as previews for review.
 
             **Flow:**
             1. Extract `/slug` from text if present, load project + open tasks as context
@@ -240,8 +299,9 @@ class ProcessCaptureView(APIView):
 
         # ── 3. Call Claude ─────────────────────────────────────────────────
         if config('IS_CLAUDE_TESTING', default=False, cast=bool):
+            mock_completion = _mock_completion_fields(raw)
             message = MockMessage({
-                'title': f'Captured: {raw_for_claude[:50]}',
+                'title': f'Captured: {raw[:50]}',
                 'job_context': job_context,
                 'priority': 3,
                 'deadline': None,
@@ -249,6 +309,7 @@ class ProcessCaptureView(APIView):
                 'collaborators': [],
                 'project_slug': project_slug or None,
                 'ai_description': '**Mock capture.** No real AI description in test mode.',
+                **mock_completion,
             })
         else:
             from intelligence.context_loader import build_enriched_system_context
@@ -395,6 +456,7 @@ class ProcessCaptureView(APIView):
 
         # ── 5. Resolve handles + slug ──────────────────────────────────────
         previews = []
+        auto_completed = []
         for tool_output in tool_calls:
             collaborator_ids = []
             unresolved_handles = []
@@ -443,29 +505,76 @@ class ProcessCaptureView(APIView):
                     unresolved_project = str(slug)
                     logger.warning('capture.process: unresolved project slug=%s', slug)
 
+            raw_status = tool_output.get('status')
+            capture_status = _normalise_capture_status(raw_status)
+            completion_signal = _truncate(tool_output.get('completion_signal', ''), 100)
+            confidence = _coerce_confidence(tool_output.get('confidence'))
+            raw_completion_hint = _raw_completion_hint(raw)
+            if raw_status is None and raw_completion_hint:
+                capture_status = raw_completion_hint['status']
+                completion_signal = completion_signal or raw_completion_hint['completion_signal']
+                confidence = max(confidence, raw_completion_hint['confidence'])
+            elif capture_status == TaskStatus.COMPLETED and raw_completion_hint:
+                completion_signal = completion_signal or raw_completion_hint['completion_signal']
+                confidence = max(confidence, raw_completion_hint['confidence'])
+            task_payload = {
+                'title': _truncate(tool_output.get('title', ''), 255),
+                'context_slug': tool_output.get('job_context', job_context),
+                'priority': tool_output.get('priority', 3),
+                'deadline': tool_output.get('deadline'),
+                'estimated_minutes': tool_output.get('estimated_minutes', 30),
+                'collaborator_ids': collaborator_ids,
+                'project_id': resolved_project_id,
+                'source': 'manual',
+                'ai_description': tool_output.get('ai_description', ''),
+                'status': capture_status,
+                'completion_signal': completion_signal if capture_status == TaskStatus.COMPLETED else '',
+                'is_high_stakes': bool(tool_output.get('is_high_stakes', False)),
+                'stakes_reason': _truncate(tool_output.get('stakes_reason', ''), 200),
+            }
+
+            if capture_status == TaskStatus.COMPLETED and confidence >= AUTO_DONE_CONFIDENCE:
+                serializer = TaskCreateSerializer(data=task_payload, context={'request': request})
+                serializer.is_valid(raise_exception=True)
+                task = serializer.save(created_by=request.user, source='manual', ai_generated=True)
+                confirmed = dict(task_payload)
+                _log_capture_interaction(
+                    user=request.user,
+                    raw_input=raw,
+                    job_context=job_context,
+                    claude_output=tool_output,
+                    confirmed_payload=confirmed,
+                    outcome=AIInteraction.Outcome.CONFIRMED,
+                )
+                auto_completed.append({
+                    'task': TaskListSerializer(task).data,
+                    'completion_signal': completion_signal,
+                    'confidence': confidence,
+                })
+                logger.info(
+                    'capture.process: auto-completed task pk=%d confidence=%.2f signal=%s',
+                    task.pk,
+                    confidence,
+                    completion_signal,
+                )
+                continue
+
             previews.append({
                 'claude_output': tool_output,
-                'task': {
-                    'title': _truncate(tool_output.get('title', ''), 255),
-                    'job_context': tool_output.get('job_context', job_context),
-                    'priority': tool_output.get('priority', 3),
-                    'deadline': tool_output.get('deadline'),
-                    'estimated_minutes': tool_output.get('estimated_minutes', 30),
-                    'collaborator_ids': collaborator_ids,
-                    'project_id': resolved_project_id,
-                    'source': 'manual',
-                    'ai_description': tool_output.get('ai_description', ''),
-                    'is_high_stakes': bool(tool_output.get('is_high_stakes', False)),
-                    'stakes_reason': _truncate(tool_output.get('stakes_reason', ''), 200),
-                },
+                'task': task_payload,
                 'warnings': {
                     'unresolved_handles': unresolved_handles,
                     'unresolved_project': unresolved_project,
                 },
             })
 
-        logger.info('capture.process: returning %d preview(s)', len(previews))
-        return Response({'previews': previews, 'raw': raw, 'job_context': job_context})
+        logger.info('capture.process: returning %d preview(s), %d auto-completed', len(previews), len(auto_completed))
+        return Response({
+            'previews': previews,
+            'auto_completed': auto_completed,
+            'raw': raw,
+            'job_context': job_context,
+        })
 
 
 # ─── ConfirmCaptureView ───────────────────────────────────────────────────────
@@ -489,7 +598,7 @@ class ConfirmCaptureView(APIView):
         if not task_data:
             return Response({'error': 'task payload is required'}, status=400)
 
-        serializer = TaskCreateSerializer(data=task_data)
+        serializer = TaskCreateSerializer(data=task_data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         try:
             task = serializer.save(created_by=request.user, source='manual', ai_generated=True)
@@ -504,18 +613,15 @@ class ConfirmCaptureView(APIView):
 
         logger.info('capture.confirm: saved task pk=%d outcome=%s edits=%d', task.pk, outcome, len(user_edits))
 
-        try:
-            AIInteraction.objects.create(
-                user=request.user,
-                raw_input=raw_input,
-                context=JobContext.objects.filter(slug=job_context).first(),
-                claude_output=claude_output,
-                confirmed_payload=confirmed,
-                user_edits=user_edits or None,
-                outcome=outcome,
-            )
-        except Exception as db_err:
-            logger.error('capture.confirm: failed to save AIInteraction: %s', db_err, exc_info=True)
+        _log_capture_interaction(
+            user=request.user,
+            raw_input=raw_input,
+            job_context=job_context,
+            claude_output=claude_output,
+            confirmed_payload=confirmed,
+            user_edits=user_edits,
+            outcome=outcome,
+        )
 
         return Response(TaskListSerializer(task).data, status=201)
 
