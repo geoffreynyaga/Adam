@@ -318,6 +318,8 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
   const [title, setTitle] = useState('');
   const [status, setStatus] = useState<TaskStatus>('active');
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
+  const [isHighStakes, setIsHighStakes] = useState(false);
+  const [stakesReason, setStakesReason] = useState('');
   const [error, setError] = useState('');
   const [deferOpen, setDeferOpen] = useState(false);
 
@@ -327,6 +329,8 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
       setTitle(task.title);
       setStatus(task.status);
       setCollaboratorIds((task.collaborators ?? []).map(c => c.id));
+      setIsHighStakes(!!task.isHighStakes);
+      setStakesReason(task.stakesReason ?? '');
       setError('');
     }
   }, [task?.id]);
@@ -392,10 +396,16 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
     e.preventDefault();
     if (!title.trim()) { setError('Title is required.'); return; }
     setError('');
+    if (isHighStakes && !stakesReason.trim()) {
+      setError('High-stakes tasks need a reason. What breaks if this slips?');
+      return;
+    }
     mutation.mutate({
       title: title.trim(),
       status,
       collaborator_ids: collaboratorIds,
+      is_high_stakes: isHighStakes,
+      stakes_reason: isHighStakes ? stakesReason.trim() : '',
     });
   }
 
@@ -487,6 +497,51 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
             <p className="mt-1.5 text-[11px] text-stone-400">
               Currently active — tap a button to change.
             </p>
+          )}
+        </div>
+
+        {/* High-stakes */}
+        <div>
+          <FieldLabel>High-stakes</FieldLabel>
+          <button
+            type="button"
+            onClick={() => setIsHighStakes(v => !v)}
+            className={cn(
+              'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors',
+              isHighStakes
+                ? 'border-red-300 bg-red-50/60 text-red-800'
+                : 'border-stone-200 text-stone-600 hover:border-stone-300',
+            )}
+          >
+            <span className="flex-1">
+              {isHighStakes
+                ? 'Flagged. Pinned to top when due in ≤ 2 days or no deadline.'
+                : 'Flag if slipping has real downside (deals, deadlines, regulatory).'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
+                isHighStakes ? 'bg-red-400' : 'bg-stone-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'h-4 w-4 rounded-full bg-white shadow transition-transform',
+                  isHighStakes ? 'translate-x-4' : 'translate-x-0',
+                )}
+              />
+            </span>
+          </button>
+          {isHighStakes && (
+            <input
+              type="text"
+              value={stakesReason}
+              onChange={e => setStakesReason(e.target.value)}
+              maxLength={200}
+              placeholder="What breaks if this slips? (required, shown on hover)"
+              className="mt-2 w-full rounded-lg border border-red-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-300 transition-colors"
+            />
           )}
         </div>
 

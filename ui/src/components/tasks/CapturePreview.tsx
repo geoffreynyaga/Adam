@@ -50,6 +50,8 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
   const [priority, setPriority]       = useState<1|2|3|4|5>(item.task.priority);
   const [deadline, setDeadline]       = useState(item.task.deadline ?? '');
   const [estMinutes, setEstMinutes]   = useState(String(item.task.estimated_minutes ?? 30));
+  const [isHighStakes, setIsHighStakes] = useState(!!item.task.is_high_stakes);
+  const [stakesReason, setStakesReason] = useState(item.task.stakes_reason ?? '');
 
   const confirmMutation = useMutation({
     mutationFn: () =>
@@ -60,6 +62,8 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           priority,
           deadline: deadline || null,
           estimated_minutes: parseInt(estMinutes) || 30,
+          is_high_stakes: isHighStakes,
+          stakes_reason: isHighStakes ? stakesReason.trim() : '',
         },
         claude_output: item.claude_output,
         raw,
@@ -178,6 +182,51 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           />
         </div>
 
+        {/* High-stakes toggle */}
+        <div>
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">High-stakes</label>
+          <button
+            type="button"
+            onClick={() => setIsHighStakes(v => !v)}
+            className={cn(
+              'flex w-full items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-xs transition-colors',
+              isHighStakes
+                ? 'border-red-300 bg-red-50/60 text-red-800'
+                : 'border-stone-200 text-stone-500 hover:border-stone-300',
+            )}
+          >
+            <span className="flex-1">
+              {isHighStakes
+                ? 'Flagged — real downside if this slips.'
+                : 'Flag if slipping has real downside (deals, deadlines).'}
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'flex h-4 w-7 flex-none items-center rounded-full p-0.5 transition-colors',
+                isHighStakes ? 'bg-red-400' : 'bg-stone-300',
+              )}
+            >
+              <span
+                className={cn(
+                  'h-3 w-3 rounded-full bg-white shadow transition-transform',
+                  isHighStakes ? 'translate-x-3' : 'translate-x-0',
+                )}
+              />
+            </span>
+          </button>
+          {isHighStakes && (
+            <input
+              type="text"
+              value={stakesReason}
+              onChange={e => setStakesReason(e.target.value)}
+              maxLength={200}
+              placeholder="What breaks if this slips? (required)"
+              className="mt-1.5 w-full rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-red-200 focus:border-red-300 transition-colors"
+            />
+          )}
+        </div>
+
         {/* AI description — read-only, shown only when present */}
         {item.task.ai_description && (
           <div>
@@ -208,7 +257,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           <button
             type="button"
             onClick={() => confirmMutation.mutate()}
-            disabled={confirmMutation.isPending || !title.trim()}
+            disabled={confirmMutation.isPending || !title.trim() || (isHighStakes && !stakesReason.trim())}
             className="px-4 py-1.5 bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
           >
             {confirmMutation.isPending ? 'Saving…' : 'Confirm'}

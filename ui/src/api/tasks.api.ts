@@ -25,6 +25,8 @@ interface ApiTask {
   next_action: string;
   snoozed_until: string | null;
   deferred_until: string | null;
+  is_high_stakes: boolean;
+  stakes_reason: string;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: string; handle: string }[];
@@ -61,6 +63,8 @@ function adaptTask(api: ApiTask): Task {
     nextAction: api.next_action || undefined,
     snoozedUntil: api.snoozed_until,
     deferredUntil: api.deferred_until,
+    isHighStakes: api.is_high_stakes,
+    stakesReason: api.stakes_reason || undefined,
     project: api.project ? { id: String(api.project.id), title: api.project.title } : null,
     collaborators: api.collaborators ?? [],
     subtasks: api.subtasks?.map(adaptSubTask) ?? [],
@@ -111,6 +115,8 @@ export interface UpdateTaskPayload {
   next_action?: string;
   snoozed_until?: string | null;
   deferred_until?: string | null;
+  is_high_stakes?: boolean;
+  stakes_reason?: string;
 }
 
 export async function updateTask(id: string | number, payload: UpdateTaskPayload): Promise<Task> {

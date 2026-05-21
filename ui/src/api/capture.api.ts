@@ -11,6 +11,8 @@ export interface CaptureTaskPreview {
   project_id: number | null;
   source: string;
   ai_description?: string | null;
+  is_high_stakes?: boolean;
+  stakes_reason?: string;
 }
 
 export interface CaptureWarnings {

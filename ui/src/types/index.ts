@@ -71,6 +71,8 @@ export interface Task {
   nextAction?: string;
   snoozedUntil?: string | null;
   deferredUntil?: string | null;
+  isHighStakes?: boolean;
+  stakesReason?: string;
   subtasks?: SubTask[];
   currentSubtaskId?: string;
   project?: { id: string; title: string } | null;
