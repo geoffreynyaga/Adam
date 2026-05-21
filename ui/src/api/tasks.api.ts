@@ -55,6 +55,11 @@ export async function getTasks(status?: 'all' | 'active' | 'completed' | 'snooze
   return data.map(adaptTask);
 }
 
+export async function getDeferredTasks(): Promise<Task[]> {
+  const data: ApiTask[] = await get('/api/tasks/?filter=deferred');
+  return data.map(adaptTask);
+}
+
 export interface ApiProject {
   id: number;
   title: string;
@@ -103,6 +108,14 @@ export function snoozeUntilTomorrow(id: string | number): Promise<Task> {
   t.setDate(t.getDate() + 1);
   t.setHours(9, 0, 0, 0);
   return updateTask(id, { snoozed_until: t.toISOString() });
+}
+
+export function deferUntil(id: string | number, iso: string): Promise<Task> {
+  return updateTask(id, { deferred_until: iso });
+}
+
+export function bringBackNow(id: string | number): Promise<Task> {
+  return updateTask(id, { deferred_until: null });
 }
 
 export interface WeeklyStats {

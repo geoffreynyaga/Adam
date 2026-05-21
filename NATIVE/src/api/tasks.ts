@@ -124,6 +124,17 @@ export const SnoozeUntilTomorrowAPI = (id: string | number): Promise<Task> => {
   return UpdateTaskAPI(id, { snoozed_until: t.toISOString() });
 };
 
+export const DeferUntilAPI = (id: string | number, iso: string): Promise<Task> =>
+  UpdateTaskAPI(id, { deferred_until: iso });
+
+export const BringBackNowAPI = (id: string | number): Promise<Task> =>
+  UpdateTaskAPI(id, { deferred_until: null });
+
+export const GetDeferredTasksAPI = async (): Promise<Task[]> => {
+  const data = await get<ApiTask[]>('/api/tasks/?filter=deferred');
+  return data.map(adaptTask);
+};
+
 export const GetWeeklyStatsAPI = () =>
   get<{
     tasks_completed: number;
