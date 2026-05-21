@@ -102,7 +102,8 @@ class TaskListView(APIView):
         responses={200: TaskListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = Task.objects.filter(created_by=request.user)
+        # Top-level only. Subtasks load via task.subtasks.all() in the detail endpoint.
+        qs = Task.top_level.filter(created_by=request.user)
         now = django_timezone.now()
 
         status_param = request.query_params.get('status')
