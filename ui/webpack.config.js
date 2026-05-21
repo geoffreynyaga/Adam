@@ -4,17 +4,26 @@ const { CleanWebpackPlugin } = require('clean-webpack-plugin');
 const CopyWebpackPlugin = require('copy-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const Dotenv = require('dotenv-webpack');
+const dotenv = require('dotenv');
+const webpack = require('webpack');
+
+dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 module.exports = (env, argv) => {
   const isProd = argv.mode === 'production';
+  const s3Url = process.env.REACT_APP_S3_ENDPOINT_URL;
+  const publicPath = isProd && s3Url ? `${s3Url}/static/ui/` : '/static/ui/';
+  const jsFilename = isProd ? 'main.[contenthash].js' : '[name].js';
+  const cssFilename = isProd ? 'main.[contenthash].css' : '[name].css';
 
   return {
     entry: './src/index.jsx',
 
     output: {
       path: path.resolve(__dirname, './static/ui'),
-      filename: '[name].[contenthash].js',
-      publicPath: '/static/ui/'
+      filename: jsFilename,
+      chunkFilename: jsFilename,
+      publicPath,
     },
 
     resolve: {
@@ -48,7 +57,9 @@ module.exports = (env, argv) => {
     },
 
     optimization: {
-      minimize: isProd
+      minimize: isProd,
+      splitChunks: false,
+      runtimeChunk: false,
     },
 
     plugins: [
@@ -60,10 +71,15 @@ module.exports = (env, argv) => {
       }),
       new WebpackManifestPlugin({
         fileName: 'manifest.json',
-        publicPath: '/static/ui/'
+        publicPath,
       }),
       new Dotenv(),
-      ...(isProd ? [new MiniCssExtractPlugin({ filename: '[name].[contenthash].css' })] : [])
+      ...(isProd
+        ? [
+            new MiniCssExtractPlugin({ filename: cssFilename }),
+            new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
+          ]
+        : [])
     ],
 
     devtool: isProd ? false : 'source-map'

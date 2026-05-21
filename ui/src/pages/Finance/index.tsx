@@ -154,10 +154,10 @@ export function Finance() {
           <RunwayHero cycle={cycle} runway={runway ?? null} transactions={transactions ?? []} />
 
           {/* Two-column body */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-5 items-start">
+          <div className="grid min-w-0 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_280px] gap-5 items-start">
 
             {/* Center lane: input and interpretation */}
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-5">
               <TransactionQuickAdd cycleId={cycle.id} onCreated={onChanged} />
 
               <AnalysisAccordion />

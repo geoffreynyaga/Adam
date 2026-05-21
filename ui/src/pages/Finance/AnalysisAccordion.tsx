@@ -38,11 +38,11 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
   const canExpand = analysis.status === 'ok';
 
   return (
-    <div className="border-b border-ink/10 last:border-b-0">
+    <div className="min-w-0 border-b border-ink/10 last:border-b-0">
       <button
         onClick={() => canExpand && setExpanded(!expanded)}
         disabled={!canExpand}
-        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors disabled:cursor-default disabled:hover:bg-transparent"
+        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors disabled:cursor-default disabled:hover:bg-transparent"
       >
         <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[analysis.status]}`} />
 
@@ -54,21 +54,21 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
         </span>
 
         <span
-          className="text-xs text-ink-2 flex-shrink-0"
+          className="text-xs text-ink-2 flex-shrink-0 truncate"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           {formatPeriod(analysis)}
         </span>
 
         <span
-          className="text-[10px] font-medium uppercase tracking-wider text-ink-2 flex-shrink-0"
+          className="text-[10px] font-medium uppercase tracking-wider text-ink-2 flex-shrink-0 truncate"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
           · {analysis.context_name}
         </span>
 
         <span
-          className="flex-1 truncate text-sm text-ink-2"
+          className="min-w-0 flex-1 truncate text-sm text-ink-2"
           style={{ fontFamily: 'Geist, ui-sans-serif' }}
         >
           {analysis.status === 'ok' && analysis.summary}
@@ -107,7 +107,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
       )}
 
       {expanded && canExpand && (
-        <div className="px-4 pb-4 pt-1 bg-white/40/50">
+        <div className="min-w-0 overflow-hidden px-4 pb-4 pt-1 bg-white/40/50">
           <BriefingContent text={analysis.body_md} />
           <div className="mt-3 text-[10px] text-mute" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {analysis.model_used} · ${analysis.cost_usd}
@@ -153,10 +153,10 @@ export function AnalysisAccordion() {
   const latest = analyses[0];
 
   return (
-    <div className="rounded-xl bg-white border border-ink/15">
+    <div className="min-w-0 overflow-hidden rounded-xl bg-white border border-ink/15">
       <button
         onClick={toggle}
-        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors"
+        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors"
       >
         <span
           className="text-[10px] font-bold uppercase tracking-widest text-mute"
@@ -165,7 +165,7 @@ export function AnalysisAccordion() {
           Analysis log
         </span>
 
-        <span className="flex-1 text-xs text-ink-2 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
+        <span className="min-w-0 flex-1 text-xs text-ink-2 truncate" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
           {isLoading && 'Loading...'}
           {!isLoading && analyses.length === 0 && 'No briefs yet. Daily runs at 23:50.'}
           {!isLoading && latest && (
@@ -199,7 +199,7 @@ export function AnalysisAccordion() {
       </button>
 
       {open && (
-        <div className="border-t border-ink/10 max-h-[32rem] overflow-y-auto">
+        <div className="max-h-[32rem] min-w-0 overflow-y-auto border-t border-ink/10">
           {analyses.length === 0 ? (
             <p className="p-4 text-xs text-mute">
               No briefs yet. Daily runs at 23:50, weekly on Sunday at 23:50, monthly on the 24th at 22:00.
