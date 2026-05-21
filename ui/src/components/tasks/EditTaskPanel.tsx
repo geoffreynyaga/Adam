@@ -2,12 +2,13 @@ import type { Task, TaskStatus } from '@/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { DeferPopover } from '@/components/tasks/DeferPopover';
 import { applyWikilinks } from '@/components/WikiLink';
 import { Markdown } from '@/components/ui/Markdown';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
-import { updateTask } from '@/api/tasks.api';
+import { bringBackNow, deferUntil, updateTask } from '@/api/tasks.api';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -163,6 +164,7 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
   const [status, setStatus] = useState<TaskStatus>('active');
   const [collaboratorIds, setCollaboratorIds] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [deferOpen, setDeferOpen] = useState(false);
 
   // Seed form whenever the task changes
   useEffect(() => {
@@ -200,6 +202,32 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
       setError(err instanceof Error ? err.message : 'Could not save changes. Try again.');
     },
   });
+
+  const deferMutation = useMutation({
+    mutationFn: (iso: string) => deferUntil(task!.id, iso),
+    onSuccess: () => {
+      setDeferOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onClose();
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not defer. Try again.');
+    },
+  });
+
+  const bringBackMutation = useMutation({
+    mutationFn: () => bringBackNow(task!.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onClose();
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not clear defer. Try again.');
+    },
+  });
+
+  const deferredUntil = task?.deferredUntil ? new Date(task.deferredUntil) : null;
+  const isCurrentlyDeferred = deferredUntil && deferredUntil > new Date();
 
   function handleStatusToggle(s: 'completed' | 'snoozed') {
     setStatus(prev => (prev === s ? 'active' : s));
@@ -304,6 +332,44 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
             <p className="mt-1.5 text-[11px] text-stone-400">
               Currently active — tap a button to change.
             </p>
+          )}
+        </div>
+
+        {/* Defer */}
+        <div>
+          <FieldLabel>Defer</FieldLabel>
+          {isCurrentlyDeferred ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2">
+              <span className="text-sm text-stone-700">
+                Hidden until {deferredUntil!.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+              </span>
+              <button
+                type="button"
+                onClick={() => bringBackMutation.mutate()}
+                disabled={bringBackMutation.isPending}
+                className="text-xs font-medium text-[#EA580C] hover:text-[#C2400A] disabled:opacity-50"
+              >
+                {bringBackMutation.isPending ? 'Clearing…' : 'Bring back now'}
+              </button>
+            </div>
+          ) : (
+            <div className="relative inline-block">
+              <button
+                type="button"
+                onClick={() => setDeferOpen(o => !o)}
+                disabled={deferMutation.isPending}
+                className="px-3 py-2 rounded-lg border border-stone-200 text-sm text-stone-600 hover:border-stone-300 disabled:opacity-50"
+              >
+                {deferMutation.isPending ? 'Deferring…' : 'Defer to…'}
+              </button>
+              <DeferPopover
+                open={deferOpen}
+                busy={deferMutation.isPending}
+                onPick={(iso) => deferMutation.mutate(iso)}
+                onClose={() => setDeferOpen(false)}
+                className="absolute left-0 top-full mt-2"
+              />
+            </div>
           )}
         </div>
 
