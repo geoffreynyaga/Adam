@@ -6,6 +6,23 @@ from people.models import Contact
 from tasks.models import Project, Task, TaskStatus
 
 
+def _enforce_high_stakes_cap(user_id, exclude_pk=None):
+    """Raises ValidationError if the user already has 3 active high-stakes tasks."""
+    if user_id is None:
+        return
+    qs = (
+        Task.objects
+        .filter(created_by_id=user_id, is_high_stakes=True)
+        .exclude(status=TaskStatus.COMPLETED)
+    )
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    if qs.count() >= 3:
+        raise serializers.ValidationError(
+            {'is_high_stakes': 'Max 3 active high-stakes tasks. Resolve one first.'}
+        )
+
+
 class ProjectSerializer(serializers.ModelSerializer):
     context_slug = serializers.SlugRelatedField(
         slug_field='slug',
@@ -149,6 +166,14 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             return {'id': obj.project.id, 'title': obj.project.title}
         return None
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if attrs.get('is_high_stakes'):
+            request = self.context.get('request')
+            user_id = request.user.id if request and request.user.is_authenticated else None
+            _enforce_high_stakes_cap(user_id)
+        return attrs
+
     class Meta:
         model = Task
         fields = [
@@ -161,6 +186,8 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             'deadline',
             'estimated_minutes',
             'ai_description',
+            'is_high_stakes',
+            'stakes_reason',
             # read-only response fields
             'ai_generated',
             'villain_level',
@@ -211,8 +238,6 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        # Cap-of-3 on active high-stakes tasks per user. Run here (not just in
-        # model.clean) so PATCH gets the same guard without calling full_clean.
         is_high_stakes = attrs.get('is_high_stakes', getattr(self.instance, 'is_high_stakes', False))
         if is_high_stakes:
             instance = self.instance
@@ -220,21 +245,9 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {'is_high_stakes': 'Subtasks cannot be flagged high-stakes. Flag the parent instead.'}
                 )
-            user_id = instance.created_by_id if instance else None
-            if user_id is not None:
-                next_status = attrs.get('status', instance.status if instance else None)
-                if next_status != TaskStatus.COMPLETED:
-                    active = (
-                        Task.objects
-                        .filter(created_by_id=user_id, is_high_stakes=True)
-                        .exclude(status=TaskStatus.COMPLETED)
-                        .exclude(pk=instance.pk if instance else None)
-                        .count()
-                    )
-                    if active >= 3:
-                        raise serializers.ValidationError(
-                            {'is_high_stakes': 'Max 3 active high-stakes tasks. Resolve one first.'}
-                        )
+            next_status = attrs.get('status', instance.status if instance else None)
+            if next_status != TaskStatus.COMPLETED and instance is not None:
+                _enforce_high_stakes_cap(instance.created_by_id, exclude_pk=instance.pk)
         return attrs
 
     def validate_parent(self, new_parent):

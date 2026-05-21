@@ -103,6 +103,28 @@ CREATE_TASK_TOOL = {
                     "Never write vague bullets like 'consider the requirements' or 'check with the team'."
                 ),
             },
+            "is_high_stakes": {
+                "type": "boolean",
+                "description": (
+                    "True only when the user's wording signals real consequences if this task slips: "
+                    "money on the line, a partnership or deal at risk, a regulatory or legal deadline, "
+                    "a client or stakeholder explicitly waiting, or any phrase like 'critical', "
+                    "'cannot miss', 'breaks if late', 'lose the contract'. "
+                    "Mere urgency (priority 1) is NOT enough by itself - high-stakes requires a downside. "
+                    "Default false. Omit when in doubt - the user can flag it manually."
+                ),
+            },
+            "stakes_reason": {
+                "type": "string",
+                "description": (
+                    "Short phrase (max 200 chars) explaining the concrete downside if this task slips. "
+                    "Required when is_high_stakes is true. "
+                    "Examples: 'Tender deadline is final; missing it loses the bid', "
+                    "'Partner blocked on this PR before they can ship Friday', "
+                    "'Filing window with KCAA closes Tuesday'. "
+                    "Omit entirely when is_high_stakes is false."
+                ),
+            },
         },
         "required": ["title", "job_context", "priority"],
     },

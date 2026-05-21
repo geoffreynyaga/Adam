@@ -455,6 +455,8 @@ class ProcessCaptureView(APIView):
                     'project_id': resolved_project_id,
                     'source': 'manual',
                     'ai_description': tool_output.get('ai_description', ''),
+                    'is_high_stakes': bool(tool_output.get('is_high_stakes', False)),
+                    'stakes_reason': _truncate(tool_output.get('stakes_reason', ''), 200),
                 },
                 'warnings': {
                     'unresolved_handles': unresolved_handles,
