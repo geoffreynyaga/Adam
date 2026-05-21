@@ -1,7 +1,8 @@
 import type { JobContext, JobContextSetting, Task } from '@/types';
 
+import { DeferPopover } from '@/components/tasks/DeferPopover';
 import { getJobContexts } from '@/api/contexts.api';
-import { getTasks, snoozeUntilTomorrow } from '@/api/tasks.api';
+import { deferUntil, getTasks, snoozeUntilTomorrow } from '@/api/tasks.api';
 import { formatMinutes } from '@/lib/datetime';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -114,6 +115,15 @@ export function VillainSelection() {
     },
   });
 
+  const [deferOpen, setDeferOpen] = useState(false);
+  const deferMutation = useMutation({
+    mutationFn: ({ id, iso }: { id: string; iso: string }) => deferUntil(id, iso),
+    onSuccess: () => {
+      setDeferOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    },
+  });
+
   const { data: tasks = [], isLoading, isError } = useQuery({
     queryKey: ['tasks'],
     queryFn: () => getTasks(),
@@ -152,6 +162,11 @@ export function VillainSelection() {
   function handleSnooze() {
     if (!current || snoozeMutation.isPending) return;
     snoozeMutation.mutate(current.id);
+  }
+
+  function handleDefer(iso: string) {
+    if (!current || deferMutation.isPending) return;
+    deferMutation.mutate({ id: current.id, iso });
   }
 
   return (
@@ -249,14 +264,23 @@ export function VillainSelection() {
             >
               {snoozeMutation.isPending ? 'Snoozing…' : 'Not today'}
             </button>
-            <button
-              type="button"
-              disabled
-              title="Defer-to-date lands in Feature 2"
-              className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Defer
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setDeferOpen(o => !o)}
+                disabled={deferMutation.isPending}
+                className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {deferMutation.isPending ? 'Deferring…' : 'Defer'}
+              </button>
+              <DeferPopover
+                open={deferOpen}
+                busy={deferMutation.isPending}
+                onPick={handleDefer}
+                onClose={() => setDeferOpen(false)}
+                className="absolute left-0 top-full mt-2"
+              />
+            </div>
           </div>
         </>
       )}
