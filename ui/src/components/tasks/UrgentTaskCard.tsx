@@ -116,7 +116,21 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
         <span style={{ color: accent }}>{ctxLabel}</span>
       </div>
 
-      {/* Title */}
+      {/* Title — when next_action is set, original title shows dim above and the
+          action becomes the bold primary line. Empty next_action falls back to
+          title-as-primary so legacy tasks render unchanged. */}
+      {task.nextAction && task.nextAction !== task.title && (
+        <p
+          className="m-0 leading-[1.2] text-ink-2/55 truncate"
+          style={{
+            fontFamily: 'Geist, ui-sans-serif',
+            fontSize: 11.5,
+            letterSpacing: '-0.005em',
+          }}
+        >
+          {task.title}
+        </p>
+      )}
       <h4
         className="m-0 leading-[1.35] text-ink"
         style={{
@@ -126,7 +140,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
           letterSpacing: '-0.005em',
         }}
       >
-        {task.title}
+        {task.nextAction || task.title}
       </h4>
 
       {/* Project / subtask sub-line, kept low-key */}

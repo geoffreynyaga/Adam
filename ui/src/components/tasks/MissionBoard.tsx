@@ -99,9 +99,14 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
       />
 
       <div className="flex min-w-0 flex-col gap-1.5">
+        {task.nextAction && task.nextAction !== task.title && (
+          <span className="font-sans text-[11px] leading-snug text-ink-2/55 truncate">
+            {task.title}
+          </span>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('font-sans text-[14.5px] leading-snug tracking-[-0.005em] text-ink', isBoss ? 'font-semibold' : 'font-medium')}>
-            {task.title}
+            {task.nextAction || task.title}
           </span>
           {isBoss && (
             <span className="rounded-full bg-ink px-[7px] py-[3px] font-mono text-[9.5px] font-semibold uppercase tracking-[0.10em] text-peach">

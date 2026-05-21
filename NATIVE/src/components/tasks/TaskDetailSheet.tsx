@@ -32,6 +32,7 @@ export function TaskDetailSheet({
 }: TaskDetailSheetProps) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
+  const [nextAction, setNextAction] = useState('');
   const [status, setStatus] = useState<'active' | 'completed' | 'snoozed'>('active');
   const [collaboratorIds, setCollaboratorIds] = useState<number[]>([]);
   const [error, setError] = useState('');
@@ -53,6 +54,7 @@ export function TaskDetailSheet({
   useEffect(() => {
     if (!task) {
       setTitle('');
+      setNextAction('');
       setStatus('active');
       setCollaboratorIds([]);
       setError('');
@@ -60,6 +62,7 @@ export function TaskDetailSheet({
     }
 
     setTitle(task.title);
+    setNextAction(task.nextAction ?? '');
     setStatus((task.status as 'active' | 'completed' | 'snoozed') || 'active');
     setCollaboratorIds((task.collaborators ?? []).map((collaborator) => collaborator.id));
     setError('');
@@ -69,6 +72,7 @@ export function TaskDetailSheet({
     mutationFn: () =>
       UpdateTaskAPI(task!.id, {
         title: title.trim(),
+        next_action: nextAction.trim(),
         status,
         collaborator_ids: collaboratorIds,
       }),
@@ -125,6 +129,12 @@ export function TaskDetailSheet({
         >
           <View style={styles.content}>
             <Input label="Title" value={title} onChangeText={setTitle} />
+            <Input
+              label="Next action (optional)"
+              value={nextAction}
+              onChangeText={setNextAction}
+              placeholder="Open findings doc"
+            />
             {task?.project?.title ? (
               <Text style={styles.projectText}>{task.project.title}</Text>
             ) : null}
