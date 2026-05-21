@@ -50,12 +50,13 @@ class ProjectSerializer(serializers.ModelSerializer):
             'context_slug',
             'status',
             'start_date',
-            'deadline',
+            'end_date',
+            'notes_path',
             'created_by',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'slug', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'slug', 'notes_path', 'created_by', 'created_at', 'updated_at']
 
 
 class TaskListSerializer(serializers.ModelSerializer):

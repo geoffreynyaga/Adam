@@ -5,7 +5,7 @@ from .models import Project, Task
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    list_display = ['title', 'context', 'status', 'deadline']
+    list_display = ['title', 'context', 'status', 'start_date', 'end_date']
     list_filter = ['status', 'context']
     search_fields = ['title']
 

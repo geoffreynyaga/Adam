@@ -66,9 +66,14 @@ class Project(models.Model):
         default=ProjectStatus.ACTIVE,
     )
     start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
-    deadline = models.DateTimeField(null=True, blank=True)
 
+    notes_path = models.CharField(
+        max_length=500,
+        blank=True,
+        help_text='Storage-relative path to the project markdown file. Set by signal on create.',
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
