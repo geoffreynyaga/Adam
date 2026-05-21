@@ -12,7 +12,8 @@ class ProjectAdmin(admin.ModelAdmin):
 
 @admin.register(Task)
 class TaskAdmin(admin.ModelAdmin):
-    list_display = ['title', 'project', 'priority', 'villain_level', 'context', 'status', 'deadline', 'snoozed_until', 'deferred_until']
+    list_display = ['title', 'parent', 'project', 'priority', 'villain_level', 'context', 'status', 'deadline', 'snoozed_until', 'deferred_until']
     list_filter = ['status', 'source', 'context']
     search_fields = ['title', 'next_action']
+    raw_id_fields = ['parent']
     readonly_fields = ['villain_level', 'created_at', 'completed_at']

@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
@@ -27,6 +28,13 @@ class TaskStatus(models.TextChoices):
     COMPLETED = 'completed', 'Completed'
     SNOOZED = 'snoozed', 'Snoozed'
     STALE = 'stale', 'Stale'
+
+
+class TopLevelTaskManager(models.Manager):
+    """Returns only tasks without a parent. Use for list endpoints that should hide subtasks."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(parent__isnull=True)
 
 
 class Project(models.Model):
@@ -190,12 +198,29 @@ class Task(models.Model):
         help_text='Hides task from default list until this datetime passes. User-picked date for intentional defer.',
     )
 
+    parent = models.ForeignKey(
+        'self',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='subtasks',
+        help_text='If set, this task is a subtask of the referenced top-level task. Depth is capped at 1.',
+    )
+    order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text='Sibling ordering among subtasks of the same parent. Ignored for top-level tasks.',
+    )
+
+    objects = models.Manager()
+    top_level = TopLevelTaskManager()
+
     class Meta:
         ordering = ['priority', '-created_at']
         indexes = [
             models.Index(fields=['status']),
             models.Index(fields=['deadline']),
             models.Index(fields=['context', 'status']),
+            models.Index(fields=['parent']),
         ]
 
     def __init__(self, *args, **kwargs):
@@ -211,7 +236,33 @@ class Task(models.Model):
             return 'elite'
         return 'minion'
 
+    def clean(self):
+        super().clean()
+        if self.parent_id is not None:
+            parent_parent_id = (
+                Task.objects
+                .filter(pk=self.parent_id)
+                .values_list('parent_id', flat=True)
+                .first()
+            )
+            if parent_parent_id is not None:
+                raise ValidationError({'parent': 'Subtasks cannot have subtasks.'})
+        if self.pk and self.parent_id is not None and self.subtasks.exists():
+            raise ValidationError({'parent': 'A task with subtasks cannot itself become a subtask.'})
+
     def save(self, *args, **kwargs):
+        # Depth guard mirrors clean() so direct ORM writes still cannot create depth 2.
+        # Kept narrow (no full_clean) to avoid validating every field on existing callers.
+        if self.parent_id is not None:
+            parent_parent_id = (
+                Task.objects
+                .filter(pk=self.parent_id)
+                .values_list('parent_id', flat=True)
+                .first()
+            )
+            if parent_parent_id is not None:
+                raise ValidationError('Subtasks cannot have subtasks.')
+
         # If this task belongs to a project that has a context, enforce it.
         # This ensures task.context always matches project.context — no conflicts.
         if self.project_id:
