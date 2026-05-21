@@ -37,20 +37,18 @@ Verification still owed: manual click-through of defer chips on web + NATIVE, co
 
 ---
 
-## Feature 3: Subtasks  ·  STATUS: NOT STARTED
+## Feature 3: Subtasks  ·  STATUS: SHIPPED
 
-Self-FK on `Task`, depth-1 enforced, separate serializer for field discipline. Parent done is manual only.
+Commits: `c2e5b9a` → `fb5b560` on `main`.
 
-- [ ] **Step 1** — `Task.parent` FK + `clean()`/`save()` depth-1 guards + migration.
-- [ ] **Step 2** — `Task.top_level` manager; list endpoints filter `parent__isnull=True`.
-- [ ] **Step 3** — `SubTaskCreateSerializer` (whitelist `title`, `parent`, `order`); routing via `POST /tasks/{parent_id}/subtasks/`.
-- [ ] **Step 4** — Promote/demote behavior (`PATCH {"parent": null}` allowed; demote blocked if would create depth 2).
-- [ ] **Step 5** — Card morph: container with progress + inline checklist when subtasks exist.
-- [ ] **Step 6** — Edit sidebar: subtask creation input + reorder + delete.
+- [x] **Step 1** — `Task.parent` FK + `order` field + `clean()`/`save()` depth-1 guards + migration `0007_*`. `c2e5b9a`
+- [x] **Step 2** — `Task.top_level` manager; list endpoint filters `parent__isnull=True`. `1d2b71e`
+- [x] **Step 3** — `SubTaskCreateSerializer` (whitelist `title`, `order`); routing via `POST /tasks/{parent_id}/subtasks/`. `5690a76`
+- [x] **Step 4** — Promote/demote behavior (`PATCH {"parent": null}` allowed; demote blocked if would create depth 2). `be1f85b`
+- [x] **Step 5** — Card morph: container with progress + inline checklist when subtasks exist. Backend prefetch + compact subtasks payload. `1486f1b`
+- [x] **Step 6** — Edit sidebar: subtask creation input + ↑/↓ reorder + delete. DELETE on `/tasks/<id>/` enabled and scoped to owner. `fb5b560`
 
-Notes:
-- Parent `progress` computed on the fly (not stored).
-- Subtasks cannot be high-stakes-flagged (lives on parent).
+Verification still owed: NATIVE TaskDetailSheet does not yet render or edit subtasks (parity follow-up). Manual click-through of inline checklist + edit-sidebar reorder. dnd-kit intentionally not added; reorder uses ↑/↓ chevrons to ship fast.
 
 ---
 
