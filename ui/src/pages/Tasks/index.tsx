@@ -9,6 +9,7 @@ import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MissionBoard } from '@/components/tasks/MissionBoard';
 import { NewTaskPanel } from '@/components/tasks/NewTaskPanel';
 import { PageWrapper } from '@/components/layout/PageWrapper';
+import { ProjectDrawer } from '@/components/tasks/ProjectDrawer';
 import { TaskEmptyState } from './TaskEmptyState';
 import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
@@ -186,6 +187,7 @@ export function Tasks() {
     queryFn: getJobContexts,
   });
   const [newTaskOpen, setNewTaskOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [visibleTaskCount, setVisibleTaskCount] = useState(apiTasks.length);
 
@@ -229,7 +231,12 @@ export function Tasks() {
       hideSubtitleOnMobile
       headerClassName="py-3.5 md:py-5"
       mainClassName="pt-3 md:pt-5"
-      action={<Button size="sm" onClick={() => setNewTaskOpen(true)}>+ New task</Button>}
+      action={
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setNewProjectOpen(true)}>+ Project</Button>
+          <Button size="sm" onClick={() => setNewTaskOpen(true)}>+ New task</Button>
+        </div>
+      }
     >
       <div className="space-y-4">
         <CaptureInput onCapture={handleCapture} />
@@ -332,7 +339,12 @@ export function Tasks() {
     </PageWrapper>
 
     <NewTaskPanel open={newTaskOpen} onClose={() => setNewTaskOpen(false)} />
-    <EditTaskPanel task={editingTask} onClose={() => setEditingTask(null)} />
+    <ProjectDrawer open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
+    <EditTaskPanel
+      task={editingTask}
+      onClose={() => setEditingTask(null)}
+      onTaskChanged={setEditingTask}
+    />
     </>
   );
 }

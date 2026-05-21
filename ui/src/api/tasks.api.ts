@@ -86,11 +86,27 @@ export interface ApiProject {
   id: number;
   title: string;
   slug: string;
+  description?: string;
   context: { id: number; name: string; slug: string; color_hex: string } | null;
+  status?: string;
+  start_date?: string | null;
+  deadline?: string | null;
 }
 
 export async function getProjects(): Promise<ApiProject[]> {
   return get('/api/tasks/projects/');
+}
+
+export interface CreateProjectPayload {
+  title: string;
+  description?: string;
+  context_slug?: string | null;
+  start_date?: string | null;
+  deadline?: string | null;
+}
+
+export async function createProject(payload: CreateProjectPayload): Promise<ApiProject> {
+  return post('/api/tasks/projects/create/', payload);
 }
 
 export interface CreateTaskPayload {
@@ -112,6 +128,7 @@ export interface UpdateTaskPayload {
   title?: string;
   status?: TaskStatus;
   collaborator_ids?: string[];
+  project_id?: number | null;
   next_action?: string;
   snoozed_until?: string | null;
   deferred_until?: string | null;

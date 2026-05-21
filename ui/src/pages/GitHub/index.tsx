@@ -321,6 +321,13 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
           </section>
         )}
 
+        {!data.ai_description && data.body && (
+          <section>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Description</p>
+            <Md>{data.body}</Md>
+          </section>
+        )}
+
         {/* Linked project + tasks */}
         {data.project_title && (
           <section>

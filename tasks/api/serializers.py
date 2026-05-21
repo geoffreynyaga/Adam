@@ -166,6 +166,14 @@ class TaskCreateSerializer(serializers.ModelSerializer):
             return {'id': obj.project.id, 'title': obj.project.title}
         return None
 
+    def validate_project_id(self, project):
+        if project is None:
+            return None
+        request = self.context.get('request')
+        if request and project.created_by_id not in (request.user.id, None):
+            raise serializers.ValidationError('Project not found.')
+        return project
+
     def validate(self, attrs):
         attrs = super().validate(attrs)
         if attrs.get('is_high_stakes'):
@@ -235,6 +243,13 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         required=False,
         allow_null=True,
     )
+    project_id = serializers.PrimaryKeyRelatedField(
+        queryset=Project.objects.all(),
+        source='project',
+        write_only=True,
+        required=False,
+        allow_null=True,
+    )
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -270,6 +285,14 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
         if self.instance and new_parent.pk == self.instance.pk:
             raise serializers.ValidationError('A task cannot be its own parent.')
         return new_parent
+
+    def validate_project_id(self, project):
+        if project is None:
+            return None
+        request = self.context.get('request')
+        if request and project.created_by_id not in (request.user.id, None):
+            raise serializers.ValidationError('Project not found.')
+        return project
 
     # Read-back fields
     villain_level = serializers.CharField(read_only=True)
@@ -313,6 +336,7 @@ class TaskUpdateSerializer(serializers.ModelSerializer):
             'deferred_until',
             'parent',
             'order',
+            'project_id',
             'is_high_stakes',
             'stakes_reason',
             # read-back

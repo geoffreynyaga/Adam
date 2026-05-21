@@ -11,6 +11,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
+from integrations.services.github import _GHItem, _process_issue, _process_pr
 from tasks.models import Project, Task, TaskSource, TaskStatus
 
 User = get_user_model()
@@ -144,3 +145,59 @@ def test_github_sync_endpoint_requires_authentication():
     response = make_client().post('/api/integrations/github/sync/')
 
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_first_seen_github_pr_records_snapshot_without_project_or_task():
+    user = make_user()
+    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
+    item = _GHItem(
+        number=4888,
+        title='Update snap docs',
+        html_url='https://github.com/canonical/multipass/pull/4888',
+        state='open',
+        author='octocat',
+        labels=['documentation'],
+        body='Docs update',
+        comment_count=0,
+        created_at=timezone.now(),
+    )
+
+    with patch('integrations.services.github._get_current_max_comment_id', return_value=987):
+        created, followup = _process_pr(item, repo, gh_repo=SimpleNamespace())
+
+    assert created is True
+    assert followup is False
+    pr = GitHubPR.objects.get(repo=repo, pr_number=4888)
+    assert pr.linked_project_id is None
+    assert pr.last_comment_id == 987
+    assert Project.objects.count() == 0
+    assert Task.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_first_seen_github_issue_records_snapshot_without_project_or_task():
+    user = make_user()
+    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
+    item = _GHItem(
+        number=42,
+        title='Fix launcher crash',
+        html_url='https://github.com/canonical/multipass/issues/42',
+        state='open',
+        author='octocat',
+        labels=['bug'],
+        body='Crash details',
+        comment_count=0,
+        created_at=timezone.now(),
+    )
+
+    with patch('integrations.services.github._get_current_max_comment_id', return_value=654):
+        created, followup = _process_issue(item, repo, gh_repo=SimpleNamespace())
+
+    assert created is True
+    assert followup is False
+    issue = GitHubIssue.objects.get(repo=repo, issue_number=42)
+    assert issue.linked_project_id is None
+    assert issue.last_comment_id == 654
+    assert Project.objects.count() == 0
+    assert Task.objects.count() == 0

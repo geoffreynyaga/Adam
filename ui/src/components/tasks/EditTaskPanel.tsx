@@ -5,14 +5,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DeferPopover } from '@/components/tasks/DeferPopover';
 import { applyWikilinks } from '@/components/WikiLink';
 import { Markdown } from '@/components/ui/Markdown';
+import { ProjectDrawer } from '@/components/tasks/ProjectDrawer';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
 import {
+  type ApiProject,
   bringBackNow,
   createSubTask,
   deferUntil,
   deleteTask,
+  getProjects,
   getTasks,
   setSubtaskOrder,
   updateTask,
@@ -403,9 +406,10 @@ function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighSt
 interface EditTaskPanelProps {
   task: Task | null;
   onClose: () => void;
+  onTaskChanged?: (task: Task) => void;
 }
 
-export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
+export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelProps) {
   const queryClient = useQueryClient();
   const open = task !== null;
 
@@ -417,6 +421,9 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
   const [error, setError] = useState('');
   const [deferOpen, setDeferOpen] = useState(false);
   const [capModalOpen, setCapModalOpen] = useState(false);
+  const [projectDrawerOpen, setProjectDrawerOpen] = useState(false);
+  const [projectPickerOpen, setProjectPickerOpen] = useState(false);
+  const [projectQuery, setProjectQuery] = useState('');
 
   // Seed form whenever the task changes
   useEffect(() => {
@@ -427,6 +434,8 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
       setIsHighStakes(!!task.isHighStakes);
       setStakesReason(task.stakesReason ?? '');
       setError('');
+      setProjectPickerOpen(false);
+      setProjectQuery('');
     }
   }, [task?.id]);
 
@@ -434,6 +443,12 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
     queryKey: ['people'],
     queryFn: getPeopleList,
     enabled: open,
+  });
+
+  const { data: projects = [] } = useQuery({
+    queryKey: ['projects'],
+    queryFn: getProjects,
+    enabled: open && !task?.project,
   });
 
   // Scope contacts to the task's job context
@@ -445,11 +460,21 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
     [allContacts, task?.jobContext],
   );
 
+  const filteredProjects = useMemo(() => {
+    const scoped = task?.jobContext
+      ? (projects as ApiProject[]).filter(project => project.context?.slug === task.jobContext)
+      : (projects as ApiProject[]);
+    const query = projectQuery.trim().toLowerCase();
+    if (!query) return scoped;
+    return scoped.filter(project => project.title.toLowerCase().includes(query));
+  }, [projectQuery, projects, task?.jobContext]);
+
   const mutation = useMutation({
     mutationFn: (payload: Parameters<typeof updateTask>[1]) =>
       updateTask(task!.id, payload),
-    onSuccess: () => {
+    onSuccess: (updatedTask) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onTaskChanged?.(updatedTask);
       onClose();
     },
     onError: (err: unknown) => {
@@ -485,6 +510,20 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
     },
     onError: (err: unknown) => {
       setError(err instanceof Error ? err.message : 'Could not clear defer. Try again.');
+    },
+  });
+
+  const linkProjectMutation = useMutation({
+    mutationFn: (project: ApiProject) => updateTask(task!.id, { project_id: project.id }),
+    onSuccess: (updatedTask) => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onTaskChanged?.(updatedTask);
+      setProjectPickerOpen(false);
+      setProjectQuery('');
+      setError('');
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not attach project.');
     },
   });
 
@@ -555,6 +594,74 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
             autoFocus
             className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
           />
+        </div>
+
+        {/* Project */}
+        <div>
+          <FieldLabel>Project</FieldLabel>
+          {task?.project ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
+              <span className="min-w-0 truncate text-sm font-medium text-stone-700">{task.project.title}</span>
+            </div>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-dashed border-stone-200 px-3 py-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm text-stone-500">No project linked.</span>
+                <div className="flex flex-none items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setProjectPickerOpen(open => !open)}
+                    disabled={linkProjectMutation.isPending}
+                    className="rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
+                  >
+                    Select project
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProjectDrawerOpen(true)}
+                    disabled={linkProjectMutation.isPending}
+                    className="rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
+                  >
+                    {linkProjectMutation.isPending ? 'Attaching...' : 'Create'}
+                  </button>
+                </div>
+              </div>
+
+              {projectPickerOpen && (
+                <div className="space-y-2 border-t border-stone-100 pt-2">
+                  <input
+                    type="text"
+                    value={projectQuery}
+                    onChange={e => setProjectQuery(e.target.value)}
+                    placeholder="Search projects"
+                    className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                  />
+                  <div className="max-h-44 overflow-y-auto">
+                    {filteredProjects.length > 0 ? (
+                      filteredProjects.map(project => (
+                        <button
+                          key={project.id}
+                          type="button"
+                          onClick={() => linkProjectMutation.mutate(project)}
+                          disabled={linkProjectMutation.isPending}
+                          className="flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm text-stone-700 transition-colors hover:bg-stone-50 disabled:opacity-50"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{project.title}</span>
+                          {project.context?.name && (
+                            <span className="flex-none text-[10px] text-stone-400">{project.context.name}</span>
+                          )}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-2 text-sm text-stone-400">
+                        No matching projects.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Status */}
@@ -733,6 +840,16 @@ export function EditTaskPanel({ task, onClose }: EditTaskPanelProps) {
             is_high_stakes: isHighStakes,
             stakes_reason: isHighStakes ? stakesReason.trim() : '',
           });
+        }}
+      />
+      <ProjectDrawer
+        open={projectDrawerOpen}
+        onClose={() => setProjectDrawerOpen(false)}
+        initialTitle={title.trim()}
+        initialContextSlug={task?.jobContext ?? ''}
+        submitLabel="Create and attach"
+        onCreated={async project => {
+          await linkProjectMutation.mutateAsync(project);
         }}
       />
     </ResponsiveOverlayPanel>

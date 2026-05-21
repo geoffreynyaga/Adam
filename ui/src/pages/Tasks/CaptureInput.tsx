@@ -402,7 +402,7 @@ export function CaptureInput({ onCapture }: CaptureInputProps) {
             >
               {suggestion.items.length === 0 && suggestion.type === 'command' && (
                 <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-                  No projects yet — create one in the admin.
+                  No projects yet — create one from Tasks.
                 </div>
               )}
 

@@ -4,7 +4,7 @@ from integrations.services.github import sync_all_repos
 
 
 class Command(BaseCommand):
-    help = 'Poll GitHub for new PRs, issues, and comments and create tasks.'
+    help = 'Poll GitHub for new PRs, issues, and comments.'
 
     def add_arguments(self, parser):
         parser.add_argument(

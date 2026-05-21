@@ -3,10 +3,8 @@ GitHub polling service.
 
 For each active TrackedRepo:
   - Fetches matching PRs and issues via GitHub search API
-  - On first sight: calls Claude (Sonnet) to generate a better project title,
-    task title, and ai_description. Falls back to the raw GitHub title if
-    Claude is unavailable.
-  - Creates a Project + Task per new item.
+  - On first sight: records a GitHubPR/GitHubIssue snapshot only. Projects are
+    now created manually in the UI, not automatically by the polling service.
   - On subsequent polls: detects new comments via last_comment_id (GitHub
     comment IDs are monotonically increasing integers, so id > last_seen
     means "new"). Fetches the comment bodies, passes them to Claude for a
@@ -26,50 +24,9 @@ from django.utils.timezone import now
 from github import Auth, Github, GithubException
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from tasks.models import Project, Task, TaskSource
+from tasks.models import Task, TaskSource
 
 logger = logging.getLogger(__name__)
-
-# ─── Claude tool schema for enrichment ───────────────────────────────────────
-
-_ENRICH_TOOL = {
-    'name': 'enrich_github_item',
-    'description': (
-        'Generate enriched metadata for a GitHub PR or issue to populate a '
-        'project and task in a personal productivity system.'
-    ),
-    'input_schema': {
-        'type': 'object',
-        'properties': {
-            'project_title': {
-                'type': 'string',
-                'description': (
-                    'A concise project title. Noun phrase, 3-6 words. '
-                    'Should identify what body of work this PR/issue belongs to. '
-                    'Example: "Multipass docs overhaul", "Auth middleware fix".'
-                ),
-            },
-            'task_title': {
-                'type': 'string',
-                'description': (
-                    'Task title starting with an imperative verb. Max 8 words. '
-                    'Example: "Review Multipass snap docs PR", "Fix authentication middleware bug".'
-                ),
-            },
-            'ai_description': {
-                'type': 'string',
-                'description': (
-                    'Markdown summary of this PR/issue. Include: what it is, '
-                    'why it matters, key points to address, and any context '
-                    'useful when sitting down to work on it. '
-                    'Use headings and bullets. Keep it under 300 words.'
-                ),
-            },
-        },
-        'required': ['project_title', 'task_title', 'ai_description'],
-    },
-}
-
 
 # ─── Internal DTO ─────────────────────────────────────────────────────────────
 
@@ -112,8 +69,8 @@ class SyncResult:
 
     def __str__(self) -> str:
         parts = [
-            f'{self.new_prs} new PR project(s)',
-            f'{self.new_issues} new issue project(s)',
+            f'{self.new_prs} new PR(s)',
+            f'{self.new_issues} new issue(s)',
             f'{self.followup_tasks} follow-up task(s)',
         ]
         if self.errors:
@@ -257,61 +214,6 @@ def _get_new_comments(gh_repo: Any, number: int, since_id: int) -> list[dict]:  
 
 # ─── Claude calls ─────────────────────────────────────────────────────────────
 
-def _enrich_with_claude(item: _GHItem, item_type: str) -> dict:
-    """
-    Call Claude Sonnet to generate a better project title, task title, and
-    ai_description for a new PR or issue.
-
-    Returns a dict with keys: project_title, task_title, ai_description.
-    On any failure, falls back to the raw GitHub title.
-    """
-    api_key = config('ANTHROPIC_API_KEY', default='', cast=str)
-    if not api_key:
-        return _fallback_enrichment(item, item_type)
-
-    prompt = (
-        f'GitHub {item_type} #{item.number}: {item.title}\n\n'
-        f'Author: @{item.author}\n'
-        f'Labels: {", ".join(item.labels) or "none"}\n\n'
-        f'Description:\n{item.body or "(no description provided)"}'
-    )
-
-    try:
-        client = anthropic.Anthropic(api_key=api_key)
-        message = client.messages.create(
-            model='claude-sonnet-4-6',
-            max_tokens=1024,
-            system=(
-                'You help a software engineer/CEO stay on top of their GitHub work. '
-                'Given a PR or issue, extract the key information into a structured task.'
-            ),
-            tools=[_ENRICH_TOOL],  # type: ignore[list-item]
-            messages=[{'role': 'user', 'content': prompt}],
-        )
-        for block in message.content:
-            if getattr(block, 'type', '') == 'tool_use' and getattr(block, 'name', '') == 'enrich_github_item':
-                return dict(getattr(block, 'input', {}))  # type: ignore[arg-type]
-    except Exception as exc:
-        logger.warning('Claude enrichment failed for %s #%d: %s', item_type, item.number, exc)
-
-    return _fallback_enrichment(item, item_type)
-
-
-def _fallback_enrichment(item: _GHItem, item_type: str) -> dict:
-    verb = 'Review PR:' if item_type == 'PR' else 'Review issue:'
-    return {
-        'project_title': item.title[:255],
-        'task_title': f'{verb} {item.title}'[:255],
-        'ai_description': (
-            f'**GitHub {item_type} #{item.number}**\n\n'
-            f'Author: @{item.author}\n'
-            f'Labels: {", ".join(item.labels) or "none"}\n\n'
-            f'{item.html_url}'
-            + (f'\n\n---\n\n{item.body}' if item.body else '')
-        ),
-    }
-
-
 def _generate_suggestion(item: _GHItem, new_comments: list[dict], item_type: str) -> str:
     """
     Call Claude Sonnet to analyse new comments on a PR/issue and suggest
@@ -355,32 +257,10 @@ def _generate_suggestion(item: _GHItem, new_comments: list[dict], item_type: str
 # ─── PR processor ─────────────────────────────────────────────────────────────
 
 def _process_pr(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool, bool]:  # gh_repo: GHRepository — using Any to avoid PyGithub internal import issues
-    """Returns (new_project_created, followup_task_created)."""
+    """Returns (new_item_recorded, followup_task_created)."""
     existing = GitHubPR.objects.filter(repo=repo, pr_number=item.number).first()
 
     if existing is None:
-        enriched = _enrich_with_claude(item, 'PR')
-
-        short_title = item.title[:80]
-        project = Project.objects.create(
-            title=f'PR #{item.number}: {short_title}',
-            description=f'Auto-created from GitHub PR #{item.number} in {repo.repo_full_name}',
-            context=repo.context,
-            status='active',
-            start_date=item.created_at.date() if item.created_at else None,
-            created_by=repo.user,
-        )
-        Task.objects.create(
-            title=enriched['task_title'],
-            project=project,
-            context=repo.context,
-            source=TaskSource.GITHUB,
-            ai_generated=True,
-            ai_description=enriched['ai_description'],
-            priority=3,
-            created_by=repo.user,
-        )
-
         # Snapshot the current max comment ID so the next poll only sees
         # comments posted after this moment.
         max_comment_id = _get_current_max_comment_id(gh_repo, item.number)
@@ -396,9 +276,8 @@ def _process_pr(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool, b
             labels=item.labels,
             last_comment_id=max_comment_id,
             last_activity_at=now(),
-            linked_project=project,
         )
-        logger.info('Created project + task for PR %s#%s', repo, item.number)
+        logger.info('Recorded GitHub PR %s#%s without auto-creating a project', repo, item.number)
         return True, False
 
     # Already tracked — check for new comments
@@ -440,32 +319,10 @@ def _process_pr(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool, b
 # ─── Issue processor ──────────────────────────────────────────────────────────
 
 def _process_issue(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool, bool]:  # gh_repo: GHRepository — using Any to avoid PyGithub internal import issues
-    """Returns (new_project_created, followup_task_created)."""
+    """Returns (new_item_recorded, followup_task_created)."""
     existing = GitHubIssue.objects.filter(repo=repo, issue_number=item.number).first()
 
     if existing is None:
-        enriched = _enrich_with_claude(item, 'issue')
-
-        short_title = item.title[:80]
-        project = Project.objects.create(
-            title=f'Issue #{item.number}: {short_title}',
-            description=f'Auto-created from GitHub issue #{item.number} in {repo.repo_full_name}',
-            context=repo.context,
-            status='active',
-            start_date=item.created_at.date() if item.created_at else None,
-            created_by=repo.user,
-        )
-        Task.objects.create(
-            title=enriched['task_title'],
-            project=project,
-            context=repo.context,
-            source=TaskSource.GITHUB,
-            ai_generated=True,
-            ai_description=enriched['ai_description'],
-            priority=3,
-            created_by=repo.user,
-        )
-
         max_comment_id = _get_current_max_comment_id(gh_repo, item.number)
 
         GitHubIssue.objects.create(
@@ -479,9 +336,8 @@ def _process_issue(item: _GHItem, repo: TrackedRepo, gh_repo: Any) -> tuple[bool
             labels=item.labels,
             last_comment_id=max_comment_id,
             last_activity_at=now(),
-            linked_project=project,
         )
-        logger.info('Created project + task for issue %s#%s', repo, item.number)
+        logger.info('Recorded GitHub issue %s#%s without auto-creating a project', repo, item.number)
         return True, False
 
     if item.comment_count > 0:

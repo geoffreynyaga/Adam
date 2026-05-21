@@ -32,7 +32,11 @@ class ProjectListView(APIView):
         responses={200: ProjectSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = Project.objects.filter(status='active').order_by('-created_at')
+        qs = (
+            Project.objects
+            .filter(Q(created_by=request.user) | Q(created_by__isnull=True), status='active')
+            .order_by('-created_at')
+        )
         serializer = ProjectSerializer(qs, many=True)
         return Response(serializer.data)
 
@@ -48,7 +52,7 @@ class ProjectCreateView(APIView):
         responses={201: ProjectSerializer},
     )
     def post(self, request: Request) -> Response:
-        serializer = ProjectSerializer(data=request.data)
+        serializer = ProjectSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save(created_by=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -58,7 +62,9 @@ class ProjectCreateView(APIView):
 class ProjectRetrieveUpdateView(generics.RetrieveUpdateAPIView):
     serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticated]
-    queryset = Project.objects.all()
+
+    def get_queryset(self):
+        return Project.objects.filter(Q(created_by=self.request.user) | Q(created_by__isnull=True))
 
 
 # ─── Tasks ────────────────────────────────────────────────────────────────────
@@ -183,7 +189,7 @@ class TaskCreateView(APIView):
         },
     )
     def post(self, request: Request) -> Response:
-        serializer = TaskCreateSerializer(data=request.data)
+        serializer = TaskCreateSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save(created_by=request.user)
         return Response(serializer.data, status=status.HTTP_201_CREATED)

@@ -158,6 +158,82 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
         self.task.refresh_from_db()
         self.assertIsNone(self.task.snoozed_until)
 
+    def test_patch_links_project_and_inherits_project_context(self):
+        from core.models import JobContext
+        from tasks.models import Project
+
+        ctx = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
+        project = Project.objects.create(title='Docs refresh', context=ctx, created_by=self.user)
+        url = reverse('task-detail', args=[self.task.pk])
+
+        res = self.client.patch(url, {'project_id': project.pk}, format='json')
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.task.refresh_from_db()
+        self.assertEqual(self.task.project_id, project.id)
+        self.assertEqual(self.task.context_id, ctx.id)
+
+    def test_cannot_link_other_users_project(self):
+        from tasks.models import Project
+
+        other = make_user(email='other-project@example.com')
+        project = Project.objects.create(title='Private work', created_by=other)
+        url = reverse('task-detail', args=[self.task.pk])
+
+        res = self.client.patch(url, {'project_id': project.pk}, format='json')
+
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.task.refresh_from_db()
+        self.assertIsNone(self.task.project_id)
+
+
+class ProjectApiTest(APITestCase):
+    def setUp(self):
+        self.user = make_user()
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+    def test_project_list_is_scoped_to_user_and_legacy_unowned_projects(self):
+        from tasks.models import Project
+
+        mine = Project.objects.create(title='My project', created_by=self.user)
+        legacy = Project.objects.create(title='Legacy project')
+        other = make_user(email='other-project-list@example.com')
+        Project.objects.create(title='Other project', created_by=other)
+        Project.objects.create(title='Archived project', created_by=self.user, status='archived')
+
+        res = self.client.get(reverse('project-list'))
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        ids = {project['id'] for project in res.data}
+        self.assertIn(mine.id, ids)
+        self.assertIn(legacy.id, ids)
+        self.assertEqual(len(ids), 2)
+
+    def test_project_create_sets_owner(self):
+        from tasks.models import Project
+
+        res = self.client.post(reverse('project-create'), {'title': 'Launch polish'}, format='json')
+
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        project = Project.objects.get(pk=res.data['id'])
+        self.assertEqual(project.created_by_id, self.user.id)
+
+    def test_task_create_cannot_link_other_users_project(self):
+        from tasks.models import Project
+
+        other = make_user(email='other-project-create@example.com')
+        project = Project.objects.create(title='Private work', created_by=other)
+
+        res = self.client.post(
+            reverse('task-create'),
+            {'title': 'Review private work', 'priority': 3, 'project_id': project.pk},
+            format='json',
+        )
+
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Task.objects.filter(title='Review private work').exists())
+
 
 class SubTaskCreateTest(APITestCase):
     def setUp(self):
