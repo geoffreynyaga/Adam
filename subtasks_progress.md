@@ -52,15 +52,19 @@ Verification still owed: NATIVE TaskDetailSheet does not yet render or edit subt
 
 ---
 
-## Feature 4: High-Stakes Flag  ·  STATUS: NOT STARTED
+## Feature 4: High-Stakes Flag  ·  STATUS: SHIPPED
 
-Renamed from `has_conflict_risk`. One concept covers dangerous/urgent/important/conflict.
+Commits: `fdef32d` → `263a272` on `main`.
 
-- [ ] **Step 1** — `Task.is_high_stakes` + `stakes_reason` + cap-of-3 validator in `clean()` + migration.
-- [ ] **Step 2** — Capture tool call schema additions (`is_high_stakes`, `stakes_reason`).
-- [ ] **Step 3** — Card design: muted 1px red ring + reason tooltip. No filled red. No left-border accent.
-- [ ] **Step 4** — Sort rule: pin high-stakes to top **only when** `due_date IS NULL OR due_date <= today + 2 days`.
-- [ ] **Step 5** — Cap-resolution modal when toggling a fourth task.
+- [x] **Step 1** — `Task.is_high_stakes` + `stakes_reason` + cap-of-3 validator in `clean()` + migration `0008_*`. `fdef32d`
+- [x] **Step 2** — Capture tool call schema additions (`is_high_stakes`, `stakes_reason`) + capture pipeline pass-through + shared cap validator. `0ab778a`
+- [x] **Step 3** — Card design: muted 1px red ring + `stakes_reason` tooltip on hover. `e057d12`
+- [x] **Step 4** — Sort rule: pin high-stakes when no deadline OR ≤ 2 days. Backend annotation orders `_pinned` first; frontend mirrors with a top "High-stakes" bucket. `e057d12`
+- [x] **Step 5** — Cap-resolution modal lists current high-stakes with Unflag buttons; auto-retries the original save after a slot opens. `263a272`
+
+Extra: high-stakes toggle wired into both `EditTaskPanel` and `CapturePreviewCard` (per user request). `df8c085`.
+
+Verification still owed: NATIVE TaskDetailSheet does not yet expose the toggle (parity follow-up). Manual click-through of the cap-resolution modal end-to-end.
 
 ---
 
