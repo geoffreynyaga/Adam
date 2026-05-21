@@ -1,0 +1,499 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+
+import { PageWrapper } from '@/components/layout/PageWrapper';
+import { Button } from '@/components/ui/Button';
+import {
+  archiveProject,
+  closeProject,
+  getProject,
+  getProjectsByStatus,
+  reopenProject,
+  updateProject,
+  type ApiProject,
+  type ApiProjectDetail,
+  type ProjectStatus,
+} from '@/api/tasks.api';
+
+type Tab = 'active' | 'completed' | 'archived' | 'all';
+
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'active', label: 'Active' },
+  { key: 'completed', label: 'Done' },
+  { key: 'archived', label: 'Archived' },
+  { key: 'all', label: 'All' },
+];
+
+export function Projects() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>('active');
+  const selectedId = searchParams.get('id');
+
+  const queryClient = useQueryClient();
+
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ['projects', 'by-status', tab],
+    queryFn: () => getProjectsByStatus(tab),
+  });
+
+  const { data: detail, isFetching: detailLoading } = useQuery<ApiProjectDetail | null>({
+    queryKey: ['project', selectedId],
+    queryFn: () => (selectedId ? getProject(selectedId) : Promise.resolve(null)),
+    enabled: !!selectedId,
+  });
+
+  // Auto-select first project when none is selected (and one is available).
+  const firstId = projects[0]?.id;
+  if (!selectedId && firstId && !isLoading) {
+    setSearchParams({ id: String(firstId) }, { replace: true });
+  }
+
+  function selectProject(id: number | string) {
+    setSearchParams({ id: String(id) });
+  }
+
+  function invalidateAll() {
+    queryClient.invalidateQueries({ queryKey: ['projects'] });
+    if (selectedId) {
+      queryClient.invalidateQueries({ queryKey: ['project', selectedId] });
+    }
+  }
+
+  return (
+    <PageWrapper
+      title="Projects"
+      subtitle={isLoading ? 'Loading...' : `${projects.length} in view`}
+      mainClassName="flex flex-col gap-3 overflow-hidden"
+      action={
+        <div className="flex gap-2">
+          {TABS.map(({ key, label }) => (
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                tab === key ? 'bg-ink text-cream' : 'bg-white/60 text-ink-2 hover:bg-white/80'
+              }`}
+              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[320px_minmax(0,1fr)]">
+        <ProjectList
+          projects={projects}
+          selectedId={selectedId}
+          onSelect={selectProject}
+          loading={isLoading}
+        />
+        <ProjectDetail
+          detail={detail ?? null}
+          loading={detailLoading}
+          onMutated={invalidateAll}
+        />
+      </div>
+    </PageWrapper>
+  );
+}
+
+// ─── List column ──────────────────────────────────────────────────────────────
+
+interface ProjectListProps {
+  projects: ApiProject[];
+  selectedId: string | null;
+  onSelect: (id: number) => void;
+  loading: boolean;
+}
+
+function ProjectList({ projects, selectedId, onSelect, loading }: ProjectListProps) {
+  if (loading) {
+    return (
+      <div className="card-frost flex items-center justify-center text-sm text-mute">
+        Loading projects...
+      </div>
+    );
+  }
+  if (projects.length === 0) {
+    return (
+      <div className="card-frost flex items-center justify-center px-4 text-center text-sm text-mute italic"
+           style={{ fontFamily: 'Fraunces, ui-serif' }}>
+        No projects in this view.
+      </div>
+    );
+  }
+  return (
+    <div className="card-frost flex min-h-0 flex-col overflow-hidden">
+      <div className="border-b border-ink/10 bg-white/40 px-3 py-2">
+        <p className="eyebrow">Projects</p>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {projects.map(p => {
+          const active = String(p.id) === selectedId;
+          return (
+            <button
+              key={p.id}
+              onClick={() => onSelect(p.id)}
+              className={`flex w-full flex-col gap-1 border-b border-ink/5 px-3.5 py-3 text-left transition-colors ${
+                active ? 'bg-white/80' : 'hover:bg-white/45'
+              }`}
+              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[14px] text-ink">{p.title}</span>
+                <StatusPill status={p.status} />
+              </div>
+              <div className="flex items-center gap-2 text-[11px] text-mute">
+                {p.context && (
+                  <span className="flex items-center gap-1">
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: p.context.color_hex }}
+                    />
+                    {p.context.name}
+                  </span>
+                )}
+                <span>·</span>
+                <span>{p.active_task_count ?? 0} open</span>
+                {(p.completed_task_count ?? 0) > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>{p.completed_task_count} done</span>
+                  </>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function StatusPill({ status }: { status: ProjectStatus }) {
+  const style: Record<ProjectStatus, string> = {
+    active: 'bg-sage text-ink-2',
+    completed: 'bg-sky text-ink-2',
+    archived: 'bg-ink/10 text-mute',
+  };
+  const label: Record<ProjectStatus, string> = {
+    active: 'active',
+    completed: 'done',
+    archived: 'archived',
+  };
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wider ${style[status]}`}
+      style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+    >
+      {label[status]}
+    </span>
+  );
+}
+
+// ─── Detail column ────────────────────────────────────────────────────────────
+
+interface ProjectDetailProps {
+  detail: ApiProjectDetail | null;
+  loading: boolean;
+  onMutated: () => void;
+}
+
+function ProjectDetail({ detail, loading, onMutated }: ProjectDetailProps) {
+  if (loading && !detail) {
+    return (
+      <div className="card-frost flex items-center justify-center text-sm text-mute">
+        Loading project...
+      </div>
+    );
+  }
+  if (!detail) {
+    return (
+      <div
+        className="card-frost flex items-center justify-center text-sm text-mute italic"
+        style={{ fontFamily: 'Fraunces, ui-serif' }}
+      >
+        Pick a project on the left.
+      </div>
+    );
+  }
+  return <ProjectDetailLoaded detail={detail} onMutated={onMutated} />;
+}
+
+interface LoadedProps {
+  detail: ApiProjectDetail;
+  onMutated: () => void;
+}
+
+function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
+  const [editing, setEditing] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(detail.title);
+  const [draftDescription, setDraftDescription] = useState(detail.description ?? '');
+  const [draftStart, setDraftStart] = useState(detail.start_date ?? '');
+  const [draftEnd, setDraftEnd] = useState(detail.end_date ?? '');
+
+  // Reset draft state when a different project is loaded.
+  useEffect(() => {
+    setDraftTitle(detail.title);
+    setDraftDescription(detail.description ?? '');
+    setDraftStart(detail.start_date ?? '');
+    setDraftEnd(detail.end_date ?? '');
+    setEditing(false);
+  }, [detail.id, detail.title, detail.description, detail.start_date, detail.end_date]);
+
+  const save = useMutation({
+    mutationFn: () =>
+      updateProject(detail.id, {
+        title: draftTitle.trim() || detail.title,
+        description: draftDescription,
+        start_date: draftStart || null,
+        end_date: draftEnd || null,
+      }),
+    onSuccess: () => {
+      setEditing(false);
+      onMutated();
+    },
+  });
+
+  const close = useMutation({
+    mutationFn: () => closeProject(detail.id),
+    onSuccess: onMutated,
+  });
+  const archive = useMutation({
+    mutationFn: () => archiveProject(detail.id),
+    onSuccess: onMutated,
+  });
+  const reopen = useMutation({
+    mutationFn: () => reopenProject(detail.id),
+    onSuccess: onMutated,
+  });
+
+  return (
+    <div className="card-frost flex min-h-0 flex-col overflow-hidden">
+      <header className="flex items-start justify-between gap-3 border-b border-ink/10 bg-white/40 px-5 py-4">
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <input
+              value={draftTitle}
+              onChange={e => setDraftTitle(e.target.value)}
+              className="w-full rounded border border-ink/15 bg-white/70 px-2 py-1 text-lg text-ink focus:border-orange-300 focus:outline-none"
+              style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}
+            />
+          ) : (
+            <h2
+              className="truncate text-2xl text-ink"
+              style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}
+            >
+              {detail.title}
+            </h2>
+          )}
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-mute"
+               style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <StatusPill status={detail.status} />
+            {detail.context && (
+              <span className="flex items-center gap-1">
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: detail.context.color_hex }}
+                />
+                {detail.context.name}
+              </span>
+            )}
+            <span>·</span>
+            <span>created {detail.created_at?.slice(0, 10) ?? '—'}</span>
+          </div>
+        </div>
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
+          {editing ? (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+                {save.isPending ? 'Saving...' : 'Save'}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+              {detail.status === 'active' && (
+                <Button size="sm" onClick={() => close.mutate()} disabled={close.isPending}>
+                  Close
+                </Button>
+              )}
+              {detail.status === 'completed' && (
+                <Button size="sm" variant="ghost" onClick={() => reopen.mutate()} disabled={reopen.isPending}>
+                  Reopen
+                </Button>
+              )}
+              {detail.status !== 'archived' && (
+                <Button size="sm" variant="ghost" onClick={() => archive.mutate()} disabled={archive.isPending}>
+                  Archive
+                </Button>
+              )}
+              {detail.status === 'archived' && (
+                <Button size="sm" variant="ghost" onClick={() => reopen.mutate()} disabled={reopen.isPending}>
+                  Restore
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+        {/* Dates */}
+        <section className="grid gap-4 sm:grid-cols-2">
+          <DateField
+            label="Start"
+            value={editing ? draftStart : detail.start_date ?? ''}
+            editing={editing}
+            onChange={setDraftStart}
+          />
+          <DateField
+            label="End"
+            value={editing ? draftEnd : detail.end_date ?? ''}
+            editing={editing}
+            onChange={setDraftEnd}
+          />
+        </section>
+
+        {/* Description */}
+        <section className="mt-5">
+          <p className="eyebrow mb-2">Description</p>
+          {editing ? (
+            <textarea
+              value={draftDescription}
+              onChange={e => setDraftDescription(e.target.value)}
+              rows={5}
+              className="w-full rounded border border-ink/15 bg-white/70 px-3 py-2 text-sm text-ink focus:border-orange-300 focus:outline-none"
+              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              placeholder="What is this project, what's the goal, what's the scope?"
+            />
+          ) : detail.description ? (
+            <p className="whitespace-pre-wrap text-sm text-ink-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {detail.description}
+            </p>
+          ) : (
+            <p className="text-sm italic text-mute" style={{ fontFamily: 'Fraunces, ui-serif' }}>
+              No description yet.
+            </p>
+          )}
+        </section>
+
+        {/* Notes path (read-only) */}
+        {detail.notes_path && (
+          <section className="mt-5">
+            <p className="eyebrow mb-1.5">Notes file</p>
+            <code className="block truncate rounded bg-ink/5 px-2 py-1 text-[11px] text-ink-2"
+                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+              {detail.notes_path}
+            </code>
+          </section>
+        )}
+
+        {/* Tasks */}
+        <section className="mt-6">
+          <div className="mb-2 flex items-baseline justify-between">
+            <p className="eyebrow">Tasks</p>
+            <span className="text-[11px] text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              {detail.active_task_count ?? 0} open · {detail.completed_task_count ?? 0} done
+            </span>
+          </div>
+          <TaskList detail={detail} />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  editing,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  editing: boolean;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <p className="eyebrow mb-1.5">{label}</p>
+      {editing ? (
+        <input
+          type="date"
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          className="w-full rounded border border-ink/15 bg-white/70 px-2 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none"
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+        />
+      ) : (
+        <p className="text-sm text-ink-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          {value || '—'}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TaskList({ detail }: { detail: ApiProjectDetail }) {
+  if (!detail.tasks?.length) {
+    return (
+      <p className="text-sm italic text-mute" style={{ fontFamily: 'Fraunces, ui-serif' }}>
+        No tasks linked yet.
+      </p>
+    );
+  }
+  // Group by status: active first, then snoozed/stale, completed last.
+  const order: Record<string, number> = { active: 0, stale: 1, snoozed: 2, completed: 3 };
+  const sorted = [...detail.tasks].sort(
+    (a, b) => (order[a.status] ?? 99) - (order[b.status] ?? 99),
+  );
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {sorted.map(t => (
+        <li
+          key={t.id}
+          className="rounded-md border border-ink/8 bg-white/55 px-3 py-2"
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span
+              className={`truncate text-[13.5px] ${
+                t.status === 'completed' ? 'text-mute line-through' : 'text-ink'
+              }`}
+            >
+              {t.title}
+            </span>
+            <span
+              className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-mute"
+              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            >
+              {t.status}
+            </span>
+          </div>
+          {t.subtasks && t.subtasks.length > 0 && (
+            <ul className="mt-1.5 ml-3 flex flex-col gap-0.5 border-l border-ink/10 pl-3">
+              {t.subtasks.map(s => (
+                <li
+                  key={s.id}
+                  className={`text-[12px] ${
+                    s.status === 'completed' ? 'text-mute line-through' : 'text-ink-2'
+                  }`}
+                >
+                  {s.title}
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
