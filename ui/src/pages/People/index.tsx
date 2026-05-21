@@ -347,6 +347,7 @@ export function People() {
   const [contextFilter, setContextFilter] = useState<number | null>(null);
   const [view, setView] = useState<PeopleView>('graph');
   const [createOpen, setCreateOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
   const { data: apiContacts = [] as ApiContact[], isLoading, isError } = useQuery<ApiContact[]>({
     queryKey: ['people'],
@@ -363,9 +364,19 @@ export function People() {
     return Array.from(seen.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [apiContacts]);
 
-  const filtered = contextFilter !== null
-    ? apiContacts.filter(c => c.context?.id === contextFilter)
-    : apiContacts;
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return apiContacts.filter(c => {
+      if (contextFilter !== null && c.context?.id !== contextFilter) return false;
+      if (!q) return true;
+      return (
+        c.full_name.toLowerCase().includes(q)
+        || (c.handle ?? '').toLowerCase().includes(q)
+        || (c.aliases ?? '').toLowerCase().includes(q)
+        || (c.description ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [apiContacts, contextFilter, query]);
 
   const graphContacts = useMemo(() => apiContacts.map(adaptContact), [apiContacts]);
   const selectedGraphContact = useMemo(
@@ -468,7 +479,18 @@ export function People() {
       )}
 
       {!isLoading && !isError && view === 'list' && (
-        <div className="card-frost overflow-hidden">
+        <div className="card-frost flex max-h-[70vh] flex-col overflow-hidden">
+          <div className="border-b border-ink/10 bg-white/40 px-3 py-2.5 sm:px-[14px]">
+            <input
+              type="search"
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search by name, handle, alias, or description"
+              className="w-full rounded-md border border-ink/10 bg-white/70 px-3 py-1.5 text-sm text-ink placeholder:text-mute focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            />
+          </div>
+
           {/* Table header — desktop only */}
           <div className="hidden grid-cols-[minmax(0,1fr)_140px_120px] gap-3 border-b border-ink/10 bg-white/30 px-[18px] py-3 sm:grid">
             <p className="eyebrow">Name</p>
@@ -476,19 +498,21 @@ export function People() {
             <p className="eyebrow text-right">Last contact</p>
           </div>
 
-          {filtered.length === 0 && (
-            <p className="px-4 py-8 text-sm text-center text-mute italic" style={{ fontFamily: 'Fraunces, ui-serif' }}>
-              No contacts yet.
-            </p>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {filtered.length === 0 && (
+              <p className="px-4 py-8 text-sm text-center text-mute italic" style={{ fontFamily: 'Fraunces, ui-serif' }}>
+                {query.trim() ? 'No matches.' : 'No contacts yet.'}
+              </p>
+            )}
 
-          {filtered.map(contact => (
-            <PersonRow
-              key={contact.id}
-              contact={contact}
-              onClick={() => setSelected(contact)}
-            />
-          ))}
+            {filtered.map(contact => (
+              <PersonRow
+                key={contact.id}
+                contact={contact}
+                onClick={() => setSelected(contact)}
+              />
+            ))}
+          </div>
         </div>
       )}
 
