@@ -12,7 +12,7 @@ import { PageWrapper } from '@/components/layout/PageWrapper';
 import { TaskEmptyState } from './TaskEmptyState';
 import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
-import { getTasks } from '@/api/tasks.api';
+import { getDeferredTasks, getTasks } from '@/api/tasks.api';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 
@@ -176,9 +176,10 @@ function saveCaptureCache(result: ProcessCaptureResponse | null) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function Tasks() {
+  const [viewMode, setViewMode] = useState<'active' | 'deferred'>('active');
   const { data: apiTasks = [], isLoading: tasksLoading } = useQuery({
-    queryKey: ['tasks'],
-    queryFn: () => getTasks(),
+    queryKey: ['tasks', viewMode],
+    queryFn: () => (viewMode === 'deferred' ? getDeferredTasks() : getTasks()),
   });
   const { data: jobContexts = [], isLoading: contextsLoading } = useQuery({
     queryKey: ['job-contexts'],
@@ -294,6 +295,27 @@ export function Tasks() {
             }
           />
         )}
+
+        <div className="flex items-center gap-2 px-1">
+          {(['active', 'deferred'] as const).map(mode => {
+            const isActive = viewMode === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setViewMode(mode)}
+                className={
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors ' +
+                  (isActive
+                    ? 'bg-ink text-white border-ink'
+                    : 'text-ink-2 border-ink/15 hover:border-ink/30')
+                }
+              >
+                {mode === 'active' ? 'Active' : 'Deferred'}
+              </button>
+            );
+          })}
+        </div>
 
         {tasksLoading || apiTasks.length === 0 ? (
           <TaskEmptyState loading={tasksLoading} />
