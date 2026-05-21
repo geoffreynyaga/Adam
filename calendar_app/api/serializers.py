@@ -236,6 +236,7 @@ class MeetingNotesSerializer(serializers.Serializer):
 
 class MeetingAddNotesSerializer(serializers.Serializer):
     notes_markdown = serializers.CharField()
+    notes_file_path = serializers.CharField(required=False, allow_blank=True, default='')
 
 
 class MeetingSuggestionSerializer(serializers.ModelSerializer):

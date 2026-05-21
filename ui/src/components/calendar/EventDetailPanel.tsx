@@ -1,4 +1,5 @@
 import {
+  AddMeetingNotesPayload,
   Meeting,
   MeetingSuggestion,
   SavedContact,
@@ -11,6 +12,7 @@ import {
   markMeetingUnattended,
   patchMeetingAttendees,
   saveContact,
+  searchNoteFiles,
   updateContactEmail,
 } from '@/api/calendar.api';
 import React, { useEffect, useRef, useState } from 'react';
@@ -410,6 +412,8 @@ export function EventDetailPanel({
 
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesDraft, setNotesDraft] = useState('');
+  const [notePathQuery, setNotePathQuery] = useState('');
+  const [selectedNotePath, setSelectedNotePath] = useState('');
   const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
   const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
   const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
@@ -438,12 +442,27 @@ export function EventDetailPanel({
   });
 
   const saveNotes = useMutation({
-    mutationFn: () => addMeetingNotes(event.id, notesDraft),
+    mutationFn: () => {
+      const payload: AddMeetingNotesPayload = { notes_markdown: notesDraft };
+      if (selectedNotePath.trim()) {
+        payload.notes_file_path = selectedNotePath.trim();
+      }
+      return addMeetingNotes(event.id, payload);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
       setNotesDraft('');
+      setNotePathQuery('');
+      setSelectedNotePath('');
       setNotesOpen(false);
     },
+  });
+
+  const trimmedNotePathQuery = notePathQuery.trim();
+  const { data: notePathMatches = [] } = useQuery({
+    queryKey: ['note-search', trimmedNotePathQuery],
+    queryFn: () => searchNoteFiles(trimmedNotePathQuery),
+    enabled: notesOpen && trimmedNotePathQuery.length >= 2,
   });
 
   const { data: suggestions = [] } = useQuery({
@@ -643,7 +662,12 @@ export function EventDetailPanel({
             <div className="flex items-center justify-between mb-1">
               <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Notes</p>
               <button
-                onClick={() => { setNotesOpen(v => !v); setNotesDraft(''); }}
+                onClick={() => {
+                  setNotesOpen(v => !v);
+                  setNotesDraft('');
+                  setNotePathQuery('');
+                  setSelectedNotePath('');
+                }}
                 className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
               >
                 {event.notes_saved_at ? 'Add more' : 'Add notes'}
@@ -665,6 +689,48 @@ export function EventDetailPanel({
 
             {notesOpen && (
               <div className="mt-1.5 space-y-2">
+                <div className="space-y-1.5 rounded-md border border-stone-200 bg-stone-50 p-2">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Target file</p>
+                  <input
+                    value={notePathQuery}
+                    onChange={e => setNotePathQuery(e.target.value)}
+                    placeholder="Search existing note file..."
+                    className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                  />
+                  {selectedNotePath && (
+                    <div className="flex items-center justify-between gap-2 rounded border border-stone-200 bg-white px-2 py-1.5">
+                      <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-stone-600">{selectedNotePath}</p>
+                      <button
+                        onClick={() => setSelectedNotePath('')}
+                        className="text-[10px] text-stone-400 hover:text-stone-700 transition-colors"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                  {!selectedNotePath && trimmedNotePathQuery.length >= 2 && notePathMatches.length > 0 && (
+                    <div className="max-h-32 overflow-y-auto rounded border border-stone-200 bg-white">
+                      {notePathMatches.slice(0, 8).map((path) => (
+                        <button
+                          key={path}
+                          onClick={() => {
+                            setSelectedNotePath(path);
+                            setNotePathQuery(path);
+                          }}
+                          className="block w-full truncate border-b border-stone-100 px-2 py-1.5 text-left font-mono text-[10px] text-stone-600 hover:bg-stone-50 last:border-b-0"
+                        >
+                          {path}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {!selectedNotePath && trimmedNotePathQuery.length >= 2 && notePathMatches.length === 0 && (
+                    <p className="text-[10px] text-stone-400">No matching note files.</p>
+                  )}
+                  <p className="text-[10px] text-stone-400">
+                    Leave blank to let the backend choose a path from meeting context.
+                  </p>
+                </div>
                 <textarea
                   value={notesDraft}
                   onChange={e => setNotesDraft(e.target.value)}
@@ -681,7 +747,12 @@ export function EventDetailPanel({
                     {saveNotes.isPending ? 'Saving...' : 'Save notes'}
                   </button>
                   <button
-                    onClick={() => { setNotesOpen(false); setNotesDraft(''); }}
+                    onClick={() => {
+                      setNotesOpen(false);
+                      setNotesDraft('');
+                      setNotePathQuery('');
+                      setSelectedNotePath('');
+                    }}
                     className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
                   >
                     Cancel

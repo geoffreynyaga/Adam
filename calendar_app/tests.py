@@ -5,7 +5,11 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from calendar_app.models import Meeting
+import calendar_app.api.views as calendar_views
+import calendar_app.tasks as calendar_tasks
+
+from calendar_app.models import CalendarSettings, Meeting
+from core.models import JobContext
 from focus.models import FocusSession
 from focus.tasks import complete_meeting_sessions
 
@@ -34,6 +38,19 @@ def make_client(user):
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+def _stub_meeting_note_side_effects(monkeypatch):
+    writes: list[tuple[str, str]] = []
+
+    monkeypatch.setattr(
+        calendar_views,
+        'prepend_note',
+        lambda path, content: writes.append((path, content)),
+    )
+    monkeypatch.setattr(calendar_tasks.extract_meeting_suggestions, 'delay', lambda *args, **kwargs: None)
+    monkeypatch.setattr(calendar_tasks.format_meeting_notes, 'delay', lambda *args, **kwargs: None)
+    return writes
 
 
 # ─── MeetingAcceptView ────────────────────────────────────────────────────────
@@ -129,6 +146,51 @@ def test_accept_other_users_meeting_returns_404():
     resp = client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
 
     assert resp.status_code == 404
+
+
+@pytest.mark.django_db
+def test_add_notes_uses_default_calendar_context_when_meeting_has_none(monkeypatch):
+    user = make_user()
+    client = make_client(user)
+    meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
+    context = JobContext.objects.create(name='Job A', created_by=user)
+    CalendarSettings.objects.create(user=user, default_job_context=context)
+    writes = _stub_meeting_note_side_effects(monkeypatch)
+
+    resp = client.post(
+        f'/api/calendar/meetings/{meeting.pk}/notes/',
+        {'notes_markdown': 'Weekly summary'},
+        format='json',
+    )
+
+    assert resp.status_code == 200
+    meeting.refresh_from_db()
+    assert meeting.job_context == context
+    assert meeting.notes_file_path
+    assert writes
+    assert writes[0][0] == meeting.notes_file_path
+
+
+@pytest.mark.django_db
+def test_add_notes_accepts_manual_notes_file_path_override(monkeypatch):
+    user = make_user()
+    client = make_client(user)
+    meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
+    writes = _stub_meeting_note_side_effects(monkeypatch)
+
+    resp = client.post(
+        f'/api/calendar/meetings/{meeting.pk}/notes/',
+        {
+            'notes_markdown': 'Weekly summary',
+            'notes_file_path': 'job-a/meetings.md',
+        },
+        format='json',
+    )
+
+    assert resp.status_code == 200
+    meeting.refresh_from_db()
+    assert meeting.notes_file_path == 'job-a/meetings.md'
+    assert writes == [('job-a/meetings.md', writes[0][1])]
 
 
 # ─── MeetingUnattendedView ────────────────────────────────────────────────────
