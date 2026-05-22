@@ -37,9 +37,17 @@ CREATE_TASK_TOOL = {
                 "minimum": 1,
                 "maximum": 5,
                 "description": (
-                    "1 = highest urgency. Default 3. "
-                    "Use 1-2 for: urgent, asap, critical, today, hard deadline. "
-                    "Use 4-5 for: someday, low priority, nice-to-have."
+                    "1 = highest urgency, 5 = lowest. Score by consequence + time pressure. "
+                    "Do NOT default to 3 — judge each capture by its actual content. "
+                    "1: critical / blocker, deadline today, real harm if missed. "
+                    "2: this week, important, has a deadline or known stakeholder waiting. "
+                    "3: standard meaningful work, no specific urgency markers (true middle, not a fallback). "
+                    "4: nice-to-have, vague timing, low downside if delayed. "
+                    "5: someday, optional, can sit indefinitely. "
+                    "Examples: 'submit KCAA cover letter by friday' = 2, "
+                    "'review draft PR' = 3, "
+                    "'maybe explore that grafana dashboard sometime' = 5, "
+                    "'fix bug breaking prod' = 1."
                 ),
             },
             "deadline": {
