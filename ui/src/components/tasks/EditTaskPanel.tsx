@@ -12,11 +12,13 @@ import { getPeopleList } from '@/api/people.api';
 import {
   type ApiProject,
   bringBackNow,
+  clearBossOfDay,
   createSubTask,
   deferUntil,
   deleteTask,
   getProjects,
   getTasks,
+  promoteToBossOfDay,
   setSubtaskOrder,
   updateTask,
 } from '@/api/tasks.api';
@@ -54,17 +56,17 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const selectedContacts = contacts.filter(c => selectedIds.includes(c.id));
-  const unselected = contacts.filter(c => !selectedIds.includes(c.id));
+  const selectedContacts = contacts.filter((c) => selectedIds.includes(c.id));
+  const unselected = contacts.filter((c) => !selectedIds.includes(c.id));
 
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return unselected.slice(0, 8);
-    return unselected.filter(
-      c =>
-        c.full_name.toLowerCase().includes(q) ||
-        (c.handle ?? '').toLowerCase().includes(q),
-    ).slice(0, 8);
+    return unselected
+      .filter(
+        (c) => c.full_name.toLowerCase().includes(q) || (c.handle ?? '').toLowerCase().includes(q),
+      )
+      .slice(0, 8);
   }, [query, unselected]);
 
   function add(c: ApiContact) {
@@ -73,7 +75,7 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
   }
 
   function remove(id: string) {
-    onChange(selectedIds.filter(x => x !== id));
+    onChange(selectedIds.filter((x) => x !== id));
   }
 
   // Close dropdown when clicking outside
@@ -92,7 +94,7 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
       {/* Selected chips */}
       {selectedContacts.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mb-2">
-          {selectedContacts.map(c => (
+          {selectedContacts.map((c) => (
             <span
               key={c.id}
               className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 bg-orange-50 border border-orange-200 rounded-full text-xs text-orange-800"
@@ -104,8 +106,17 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
                 className="flex items-center justify-center w-3.5 h-3.5 rounded-full hover:bg-orange-200 transition-colors text-orange-500"
                 aria-label={`Remove ${c.full_name}`}
               >
-                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                  <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+                <svg
+                  width="8"
+                  height="8"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
               </button>
             </span>
@@ -117,16 +128,28 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
       <div className="relative">
         <svg
           className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-300 pointer-events-none"
-          width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
         >
-          <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
         </svg>
         <input
           type="text"
           value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true); }}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setOpen(true);
+          }}
           onFocus={() => setOpen(true)}
-          placeholder={selectedContacts.length === 0 ? 'Search by name or @handle…' : 'Add another…'}
+          placeholder={
+            selectedContacts.length === 0 ? 'Search by name or @handle…' : 'Add another…'
+          }
           className="w-full border border-stone-200 rounded-lg pl-8 pr-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
         />
       </div>
@@ -134,16 +157,20 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
       {/* Dropdown */}
       {open && suggestions.length > 0 && (
         <ul className="absolute z-10 mt-1 w-full bg-white border border-stone-200 rounded-lg shadow-md overflow-hidden">
-          {suggestions.map(c => (
+          {suggestions.map((c) => (
             <li key={c.id}>
               <button
                 type="button"
-                onPointerDown={e => { e.preventDefault(); add(c); setOpen(false); }}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  add(c);
+                  setOpen(false);
+                }}
                 className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-stone-50 transition-colors text-left"
               >
                 <span className="font-medium text-stone-800">{c.full_name}</span>
                 <span className="text-xs text-stone-400">
-                  {c.handle ? `@${c.handle}` : c.context?.name ?? ''}
+                  {c.handle ? `@${c.handle}` : (c.context?.name ?? '')}
                 </span>
               </button>
             </li>
@@ -170,16 +197,12 @@ interface SubtaskEditorProps {
 function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState('');
-  const sorted = useMemo(
-    () => [...(subtasks ?? [])].sort((a, b) => a.order - b.order),
-    [subtasks],
-  );
+  const sorted = useMemo(() => [...(subtasks ?? [])].sort((a, b) => a.order - b.order), [subtasks]);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['tasks'] });
 
   const createMutation = useMutation({
-    mutationFn: (title: string) =>
-      createSubTask(parentId, { title, order: sorted.length }),
+    mutationFn: (title: string) => createSubTask(parentId, { title, order: sorted.length }),
     onSuccess: () => {
       setDraft('');
       invalidate();
@@ -292,7 +315,7 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
         <input
           type="text"
           value={draft}
-          onChange={e => setDraft(e.target.value)}
+          onChange={(e) => setDraft(e.target.value)}
           placeholder="Add a subtask…"
           className="flex-1 rounded-lg border border-stone-200 px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
         />
@@ -328,7 +351,7 @@ function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighSt
   const flagged = useMemo(
     () =>
       (allTasks as Task[]).filter(
-        t => t.isHighStakes && t.status !== 'completed' && t.id !== excludeTaskId,
+        (t) => t.isHighStakes && t.status !== 'completed' && t.id !== excludeTaskId,
       ),
     [allTasks, excludeTaskId],
   );
@@ -349,7 +372,7 @@ function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighSt
       onClick={onClose}
     >
       <div
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-xl bg-white shadow-xl"
       >
         <div className="border-b border-stone-100 px-5 py-4">
@@ -361,10 +384,12 @@ function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighSt
         <div className="max-h-72 overflow-y-auto px-5 py-3">
           {isLoading && <p className="text-sm text-stone-400">Loading…</p>}
           {!isLoading && flagged.length === 0 && (
-            <p className="text-sm text-stone-400">No other flagged tasks found. Try saving again.</p>
+            <p className="text-sm text-stone-400">
+              No other flagged tasks found. Try saving again.
+            </p>
           )}
           <ul className="flex flex-col gap-2">
-            {flagged.map(t => (
+            {flagged.map((t) => (
               <li
                 key={t.id}
                 className="flex items-start gap-3 rounded-lg border border-stone-200 px-3 py-2"
@@ -430,7 +455,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
     if (task) {
       setTitle(task.title);
       setStatus(task.status);
-      setCollaboratorIds((task.collaborators ?? []).map(c => c.id));
+      setCollaboratorIds((task.collaborators ?? []).map((c) => c.id));
       setIsHighStakes(!!task.isHighStakes);
       setStakesReason(task.stakesReason ?? '');
       setError('');
@@ -451,27 +476,32 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
     enabled: open && !task?.project,
   });
 
+  // Check if a different task is already boss-of-day (warn before promoting)
+  const existingBoss = useMemo(() => {
+    const cached = queryClient.getQueryData<Task[]>(['tasks']) ?? [];
+    return cached.find((t) => t.isBossOfDay && t.id !== task?.id) ?? null;
+  }, [queryClient, task?.id]);
+
   // Scope contacts to the task's job context
   const filteredContacts = useMemo(
     () =>
       task?.jobContext
-        ? (allContacts as any[]).filter(c => c.context?.slug === task.jobContext)
+        ? (allContacts as any[]).filter((c) => c.context?.slug === task.jobContext)
         : (allContacts as any[]),
     [allContacts, task?.jobContext],
   );
 
   const filteredProjects = useMemo(() => {
     const scoped = task?.jobContext
-      ? (projects as ApiProject[]).filter(project => project.context?.slug === task.jobContext)
+      ? (projects as ApiProject[]).filter((project) => project.context?.slug === task.jobContext)
       : (projects as ApiProject[]);
     const query = projectQuery.trim().toLowerCase();
     if (!query) return scoped;
-    return scoped.filter(project => project.title.toLowerCase().includes(query));
+    return scoped.filter((project) => project.title.toLowerCase().includes(query));
   }, [projectQuery, projects, task?.jobContext]);
 
   const mutation = useMutation({
-    mutationFn: (payload: Parameters<typeof updateTask>[1]) =>
-      updateTask(task!.id, payload),
+    mutationFn: (payload: Parameters<typeof updateTask>[1]) => updateTask(task!.id, payload),
     onSuccess: (updatedTask) => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
       onTaskChanged?.(updatedTask);
@@ -513,6 +543,18 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
     },
   });
 
+  const bossMutation = useMutation({
+    mutationFn: (promote: boolean) =>
+      promote ? promoteToBossOfDay(task!.id) : clearBossOfDay(task!.id),
+    onSuccess: (updatedTask) => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onTaskChanged?.(updatedTask);
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not update boss status.');
+    },
+  });
+
   const linkProjectMutation = useMutation({
     mutationFn: (project: ApiProject) => updateTask(task!.id, { project_id: project.id }),
     onSuccess: (updatedTask) => {
@@ -531,12 +573,15 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
   const isCurrentlyDeferred = deferredUntil && deferredUntil > new Date();
 
   function handleStatusToggle(s: 'completed' | 'snoozed') {
-    setStatus(prev => (prev === s ? 'active' : s));
+    setStatus((prev) => (prev === s ? 'active' : s));
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) { setError('Title is required.'); return; }
+    if (!title.trim()) {
+      setError('Title is required.');
+      return;
+    }
     setError('');
     if (isHighStakes && !stakesReason.trim()) {
       setError('High-stakes tasks need a reason. What breaks if this slips?');
@@ -590,7 +635,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
           <input
             type="text"
             value={title}
-            onChange={e => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.target.value)}
             autoFocus
             className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
           />
@@ -601,7 +646,9 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
           <FieldLabel>Project</FieldLabel>
           {task?.project ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 bg-stone-50/70 px-3 py-2">
-              <span className="min-w-0 truncate text-sm font-medium text-stone-700">{task.project.title}</span>
+              <span className="min-w-0 truncate text-sm font-medium text-stone-700">
+                {task.project.title}
+              </span>
             </div>
           ) : (
             <div className="space-y-2 rounded-lg border border-dashed border-stone-200 px-3 py-2.5">
@@ -610,7 +657,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 <div className="flex flex-none items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setProjectPickerOpen(open => !open)}
+                    onClick={() => setProjectPickerOpen((open) => !open)}
                     disabled={linkProjectMutation.isPending}
                     className="rounded-md border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-600 transition-colors hover:border-stone-300 hover:bg-stone-50 disabled:opacity-50"
                   >
@@ -632,13 +679,13 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                   <input
                     type="text"
                     value={projectQuery}
-                    onChange={e => setProjectQuery(e.target.value)}
+                    onChange={(e) => setProjectQuery(e.target.value)}
                     placeholder="Search projects"
                     className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
                   />
                   <div className="max-h-44 overflow-y-auto">
                     {filteredProjects.length > 0 ? (
-                      filteredProjects.map(project => (
+                      filteredProjects.map((project) => (
                         <button
                           key={project.id}
                           type="button"
@@ -648,14 +695,14 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                         >
                           <span className="min-w-0 flex-1 truncate">{project.title}</span>
                           {project.context?.name && (
-                            <span className="flex-none text-[10px] text-stone-400">{project.context.name}</span>
+                            <span className="flex-none text-[10px] text-stone-400">
+                              {project.context.name}
+                            </span>
                           )}
                         </button>
                       ))
                     ) : (
-                      <p className="px-3 py-2 text-sm text-stone-400">
-                        No matching projects.
-                      </p>
+                      <p className="px-3 py-2 text-sm text-stone-400">No matching projects.</p>
                     )}
                   </div>
                 </div>
@@ -678,7 +725,16 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                   : 'bg-white border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
               )}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
               Done
@@ -694,7 +750,16 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                   : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
               )}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <path d="M17.657 18.657A8 8 0 0 1 6.343 7.343" />
                 <path d="M3.868 3.868A8 8 0 0 0 12 20a8 8 0 0 0 7.071-4.272" />
                 <line x1="12" y1="12" x2="12" y2="8" />
@@ -713,10 +778,15 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
         {/* High-stakes */}
         <div>
           <FieldLabel>High-stakes</FieldLabel>
-          <div className={cn('space-y-2', isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0')}>
+          <div
+            className={cn(
+              'space-y-2',
+              isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0',
+            )}
+          >
             <button
               type="button"
-              onClick={() => setIsHighStakes(v => !v)}
+              onClick={() => setIsHighStakes((v) => !v)}
               className={cn(
                 'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors',
                 isHighStakes
@@ -749,12 +819,59 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
               <input
                 type="text"
                 value={stakesReason}
-                onChange={e => setStakesReason(e.target.value)}
+                onChange={(e) => setStakesReason(e.target.value)}
                 maxLength={200}
                 placeholder="What breaks if this slips?"
                 className="w-full rounded-lg border border-rose-200 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
+            )}
+          </div>
+        </div>
+
+        {/* Boss of Day */}
+        <div>
+          <FieldLabel>Boss of Day</FieldLabel>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              disabled={bossMutation.isPending}
+              onClick={() => bossMutation.mutate(!task?.isBossOfDay)}
+              className={cn(
+                'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50',
+                task?.isBossOfDay
+                  ? 'border-orange-200 bg-orange-50/70 text-orange-800'
+                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300',
+              )}
+              style={{ fontFamily: 'Inter, ui-sans-serif' }}
+            >
+              <span className="flex-1 leading-snug">
+                {bossMutation.isPending
+                  ? 'Updating...'
+                  : task?.isBossOfDay
+                    ? 'Boss of Day — tap to clear.'
+                    : 'Set as Boss of Day.'}
+              </span>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
+                  task?.isBossOfDay ? 'bg-orange-500' : 'bg-stone-300',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
+                    task?.isBossOfDay ? 'translate-x-4' : 'translate-x-0',
+                  )}
+                />
+              </span>
+            </button>
+            {!task?.isBossOfDay && existingBoss && (
+              <p className="text-[11px] text-amber-600">
+                "{existingBoss.title.slice(0, 40)}" is already boss today. Promoting this will
+                replace it.
+              </p>
             )}
           </div>
         </div>
@@ -765,7 +882,11 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
           {isCurrentlyDeferred ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2">
               <span className="text-sm text-stone-700">
-                Hidden until {deferredUntil!.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                Hidden until{' '}
+                {deferredUntil!.toLocaleString(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
               </span>
               <button
                 type="button"
@@ -780,7 +901,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
             <div className="relative inline-block">
               <button
                 type="button"
-                onClick={() => setDeferOpen(o => !o)}
+                onClick={() => setDeferOpen((o) => !o)}
                 disabled={deferMutation.isPending}
                 className="px-3 py-2 rounded-lg border border-stone-200 text-sm text-stone-600 hover:border-stone-300 disabled:opacity-50"
               >
@@ -852,7 +973,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
         initialTitle={title.trim()}
         initialContextSlug={task?.jobContext ?? ''}
         submitLabel="Create and attach"
-        onCreated={async project => {
+        onCreated={async (project) => {
           await linkProjectMutation.mutateAsync(project);
         }}
       />
