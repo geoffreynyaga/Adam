@@ -307,6 +307,22 @@ class Task(models.Model):
                         {'is_high_stakes': 'Max 3 active high-stakes tasks. Resolve one first.'}
                     )
 
+        if self.is_boss_of_day:
+            if self.parent_id is not None:
+                raise ValidationError(
+                    {'is_boss_of_day': 'Subtasks cannot be boss of day. Flag the parent instead.'}
+                )
+            # Block setting boss-of-day on an already-completed task. The save()
+            # auto-clear still fires on the active→completed transition (normal
+            # workflow), but a completed task should not be promoted retroactively.
+            if (
+                self.status == TaskStatus.COMPLETED
+                and getattr(self, '_original_status', None) == TaskStatus.COMPLETED
+            ):
+                raise ValidationError(
+                    {'is_boss_of_day': 'Completed tasks cannot be boss of day. Reopen the task first.'}
+                )
+
     def save(self, *args, **kwargs):
         # Depth guard mirrors clean() so direct ORM writes still cannot create depth 2.
         # Kept narrow (no full_clean) to avoid validating every field on existing callers.

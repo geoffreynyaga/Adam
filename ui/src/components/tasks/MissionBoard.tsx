@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateTask } from '@/api/tasks.api';
+import { BossAlertCard } from '@/components/tasks/BossAlertCard';
 
 type BucketId = 'pinned' | 'overdue' | 'soon' | 'week' | 'later' | 'none';
 
@@ -313,15 +314,21 @@ export function MissionBoard({
     onVisibleCountChange?.(visible.length);
   }, [onVisibleCountChange, visible.length]);
 
+  // Hoist boss-of-day task above the bucket list so it renders as the
+  // dramatic full-width card. Subtasks (parent set) are not eligible since
+  // BossAlertCard expects a top-level task.
+  const bossTask = useMemo(() => visible.find((t) => t.isBossOfDay) ?? null, [visible]);
+
   const grouped = useMemo(() => {
     const map = new Map<BucketId, Task[]>();
     BUCKETS.forEach((b) => map.set(b.id, []));
     visible.forEach((t) => {
+      if (bossTask && t.id === bossTask.id) return;
       const list = map.get(getBucket(t));
       if (list) list.push(t);
     });
     return map;
-  }, [visible]);
+  }, [visible, bossTask]);
 
   return (
     <section className="card-frost px-3 py-3 md:px-5 md:py-4 shadow-[0_12px_32px_-22px_rgba(42,36,64,.18)]">
@@ -362,6 +369,12 @@ export function MissionBoard({
           </div>
         )}
       </div>
+
+      {bossTask && (
+        <div className="mb-4 px-1">
+          <BossAlertCard task={bossTask} onClick={() => onTaskClick(bossTask)} />
+        </div>
+      )}
 
       <div className="flex flex-col gap-5 px-1 py-1">
         <AnimatePresence>
