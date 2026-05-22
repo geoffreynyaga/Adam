@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { getMe } from '@/api/accounts.api';
 import { useQuery } from '@tanstack/react-query';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 import { CalendarGlyph } from '@/components/ui/CalendarGlyph';
 
 function getCsrfToken(): string {
@@ -192,19 +193,7 @@ export function Sidebar({ onClose }: SidebarProps) {
     >
       {/* Brand */}
       <div className="flex items-center justify-between px-2 pb-5">
-        <span className="flex items-baseline gap-2.5">
-          <span
-            className="text-[28px] leading-none text-ink"
-            style={{ fontFamily: 'Fraunces, ui-serif', fontWeight: 400, fontVariationSettings: '"opsz" 144, "SOFT" 60' }}
-          >
-            ADAM
-          </span>
-          <span
-            className="brand-dot inline-block w-2 h-2 rounded-full bg-primary"
-            style={{ boxShadow: '0 0 0 4px rgba(232,84,13,.18)' }}
-            aria-hidden="true"
-          />
-        </span>
+        <BrandLogo className="h-10 max-w-[132px]" />
         {onClose && (
           <button
             onClick={onClose}

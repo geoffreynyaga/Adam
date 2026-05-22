@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Orbs } from './Orbs';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
+import { BrandLogo } from '@/components/ui/BrandLogo';
 
 export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -40,7 +41,7 @@ export function AppLayout() {
               <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
             </svg>
           </button>
-          <span className="font-serif font-bold text-base text-stone-900 tracking-tight">ADAM</span>
+          <BrandLogo className="h-7 max-w-[92px]" />
         </div>
 
         <Outlet />

@@ -263,16 +263,6 @@ body::before {
 .boss-pulse   { animation: boss-pulse 2.4s ease-out infinite; }
 .timer-blink  { animation: timer-blink 1.4s steps(2) infinite; }
 
-/* ─── Brand pulse ─────────────────────────────────────────────────────── */
-@keyframes brand-breathe {
-  0%, 100% { transform: scale(1);    opacity: .95; }
-  50%      { transform: scale(1.25); opacity: .7; }
-}
-
-.brand-dot {
-  animation: brand-breathe 4s ease-in-out infinite;
-}
-
 @media (max-width: 767px) {
   input,
   textarea,
