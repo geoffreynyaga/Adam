@@ -4,6 +4,7 @@ import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
 import { Priority, getThemeTier } from '@/lib/taskThemes';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateTask } from '@/api/tasks.api';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
@@ -283,6 +284,7 @@ export function MissionBoard({
   onTaskClick,
   onVisibleCountChange,
 }: MissionBoardProps) {
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [ctxFilter, setCtxFilter] = useState<string>('all');
 
@@ -375,7 +377,11 @@ export function MissionBoard({
 
       {bossTask && (
         <div className="mb-4 px-1">
-          <BossAlertCard task={bossTask} onClick={() => onTaskClick(bossTask)} />
+          <BossAlertCard
+            task={bossTask}
+            onClick={() => onTaskClick(bossTask)}
+            onFocus={() => navigate('/ui/focus/')}
+          />
         </div>
       )}
 
