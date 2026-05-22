@@ -26,3 +26,30 @@ def clear_boss_of_day() -> dict:
     cleared = Task.objects.filter(is_boss_of_day=True).update(is_boss_of_day=False)
     logger.info('tasks.clear_boss_of_day: cleared %d task(s)', cleared)
     return {'cleared': cleared}
+
+
+@shared_task(name='tasks.refresh_nudges')
+def refresh_nudges() -> dict:
+    """Refresh nudges for tasks that are overdue, due today, or due tomorrow."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from intelligence.services.nudge import generate_nudge_for_task
+    from tasks.models import Task, TaskStatus
+
+    now = timezone.now()
+    tomorrow_end = (now + timedelta(days=1)).replace(hour=23, minute=59, second=59)
+    tasks = Task.objects.filter(
+        status=TaskStatus.ACTIVE,
+        deadline__lte=tomorrow_end,
+    ).select_related('project', 'nudge')
+
+    refreshed = 0
+    for task in tasks:
+        result = generate_nudge_for_task(task)
+        if result is not None:
+            refreshed += 1
+
+    logger.info('tasks.refresh_nudges: refreshed %d nudge(s)', refreshed)
+    return {'refreshed': refreshed}

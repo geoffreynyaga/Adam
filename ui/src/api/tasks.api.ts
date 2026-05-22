@@ -32,6 +32,7 @@ interface ApiTask {
   project: { id: number; title: string } | null;
   collaborators: { id: string; handle: string }[];
   subtasks?: ApiSubTask[];
+  nudge?: string | null;
 }
 
 function adaptSubTask(api: ApiSubTask): SubTask {
@@ -72,10 +73,13 @@ function adaptTask(api: ApiTask): Task {
     project: api.project ? { id: String(api.project.id), title: api.project.title } : null,
     collaborators: api.collaborators ?? [],
     subtasks: api.subtasks?.map(adaptSubTask) ?? [],
+    nudge: api.nudge ?? null,
   };
 }
 
-export async function getTasks(status?: 'all' | 'active' | 'completed' | 'snoozed' | 'stale'): Promise<Task[]> {
+export async function getTasks(
+  status?: 'all' | 'active' | 'completed' | 'snoozed' | 'stale',
+): Promise<Task[]> {
   const query = status ? `?status=${status}` : '';
   const data: ApiTask[] = await get(`/api/tasks/${query}`);
   return data.map(adaptTask);
@@ -228,7 +232,10 @@ export interface CreateSubTaskPayload {
   order?: number;
 }
 
-export async function createSubTask(parentId: string | number, payload: CreateSubTaskPayload): Promise<SubTask> {
+export async function createSubTask(
+  parentId: string | number,
+  payload: CreateSubTaskPayload,
+): Promise<SubTask> {
   const data: ApiSubTask = await post(`/api/tasks/${parentId}/subtasks/`, payload);
   return adaptSubTask(data);
 }

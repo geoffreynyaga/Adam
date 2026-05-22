@@ -141,6 +141,49 @@ def _prepend_completed_task_to_project(task: Task) -> None:
 
 
 @receiver(post_save, sender=Task)
+def on_task_nudge(sender, instance, created, **kwargs):
+    """
+    Queue nudge generation when:
+    - Task is created with a deadline within 48 hours.
+    - Task is updated and title, priority, deadline, or is_boss_of_day changed.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from tasks.tasks import refresh_nudges
+
+    deadline = instance.deadline
+    if deadline is None:
+        return
+
+    now = timezone.now()
+    if hasattr(deadline, 'date'):
+        hours_until = (deadline - now).total_seconds() / 3600
+    else:
+        hours_until = ((deadline - now.date()).days * 24)
+
+    if created:
+        if hours_until <= 48:
+            try:
+                refresh_nudges.delay()
+            except Exception as exc:
+                logger.warning('signals.on_task_nudge: failed to enqueue on create pk=%d: %s', instance.pk, exc)
+        return
+
+    watched = ('title', 'priority', 'deadline', 'is_boss_of_day')
+    changed = any(
+        getattr(instance, f'_original_{field}', None) != getattr(instance, field, None)
+        for field in watched
+    )
+    if changed:
+        try:
+            refresh_nudges.delay()
+        except Exception as exc:
+            logger.warning('signals.on_task_nudge: failed to enqueue on update pk=%d: %s', instance.pk, exc)
+
+
+@receiver(post_save, sender=Task)
 def on_task_completed(sender, instance, created, **kwargs):
     """
     When a task transitions to 'completed':

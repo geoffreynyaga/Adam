@@ -265,8 +265,12 @@ class Task(models.Model):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Snapshot status at load time so signals can detect transitions.
+        # Snapshot fields at load time so signals can detect transitions.
         self._original_status = self.status
+        self._original_title = self.title
+        self._original_priority = self.priority
+        self._original_deadline = self.deadline
+        self._original_is_boss_of_day = self.is_boss_of_day
 
     def clean(self):
         super().clean()

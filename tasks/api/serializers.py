@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from core.models import JobContext
 from people.models import Contact
-from tasks.models import Project, Task, TaskStatus
+from tasks.models import Project, Task, TaskNudge, TaskStatus
 
 
 def _enforce_high_stakes_cap(user_id, exclude_pk=None):
@@ -107,6 +107,14 @@ class TaskListSerializer(serializers.ModelSerializer):
     # Subtasks: compact shape for inline checklist rendering on parent cards
     subtasks = serializers.SerializerMethodField(read_only=True)
 
+    nudge = serializers.SerializerMethodField(read_only=True)
+
+    def get_nudge(self, obj):
+        try:
+            return obj.nudge.body
+        except TaskNudge.DoesNotExist:
+            return None
+
     def get_collaborators(self, obj):
         return [{'id': c.id, 'handle': c.handle} for c in obj.collaborators.all()]
 
@@ -154,6 +162,7 @@ class TaskListSerializer(serializers.ModelSerializer):
             'subtasks',
             'ai_generated',
             'ai_description',
+            'nudge',
         ]
         read_only_fields = fields
 

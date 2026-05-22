@@ -6,18 +6,41 @@ export type VillainLevel = 'normal' | 'boss';
 export type MoodScore = 0 | 1 | 2 | 3 | 4 | 5;
 export type MoodCaptureMode = 'now' | 'range';
 export type MoodLabel =
-  | 'angry' | 'sad' | 'anxious' | 'guilty' | 'ashamed'
-  | 'rejected' | 'criticized' | 'dismissed'
-  | 'celebratory' | 'happy' | 'appreciated'
-  | 'burnout' | 'restless' | 'lonely' | 'overstimulated'
-  | 'hyperfocused' | 'procrastinating'
-  | 'tired' | 'hungry'
-  | 'clear' | 'grounded';
+  | 'angry'
+  | 'sad'
+  | 'anxious'
+  | 'guilty'
+  | 'ashamed'
+  | 'rejected'
+  | 'criticized'
+  | 'dismissed'
+  | 'celebratory'
+  | 'happy'
+  | 'appreciated'
+  | 'burnout'
+  | 'restless'
+  | 'lonely'
+  | 'overstimulated'
+  | 'hyperfocused'
+  | 'procrastinating'
+  | 'tired'
+  | 'hungry'
+  | 'clear'
+  | 'grounded';
 // Kept for backwards compat with any remaining references; prefer MoodLabel
 type MoodFactor = MoodLabel;
 export type DistractionType =
-  | 'mattermost' | 'phone' | 'email' | 'social_media' | 'person'
-  | 'hunger' | 'fatigue' | 'anxiety' | 'hyperfocus_drift' | 'environment' | 'other';
+  | 'mattermost'
+  | 'phone'
+  | 'email'
+  | 'social_media'
+  | 'person'
+  | 'hunger'
+  | 'fatigue'
+  | 'anxiety'
+  | 'hyperfocus_drift'
+  | 'environment'
+  | 'other';
 type FocusStep = 'select' | 'active' | 'complete';
 type ChatRole = 'user' | 'ai';
 type NoteTab = string;
@@ -26,13 +49,20 @@ type IntegrationStatus = 'connected' | 'disconnected';
 export type RelationshipStrength = 'green' | 'amber' | 'red';
 export type ContactChannel = 'email' | 'whatsapp' | 'meet' | 'mattermost' | 'call' | 'sms';
 export type UrgencyLevel = 'critical' | 'overdue' | 'due-today' | 'urgent' | 'soon' | 'normal';
-export type TaskSource = 'github' | 'gmail' | 'meet' | 'mattermost' | 'calendar' | 'manual' | 'ai_meeting_extract';
+export type TaskSource =
+  | 'github'
+  | 'gmail'
+  | 'meet'
+  | 'mattermost'
+  | 'calendar'
+  | 'manual'
+  | 'ai_meeting_extract';
 type CaptureStatus = 'pending' | 'processing' | 'done' | 'failed';
 
 export interface CaptureMetadata {
   contextHint?: JobContext;
   typeHints: string[];
-  mentions: string[];  // contact ids
+  mentions: string[]; // contact ids
 }
 
 interface PendingCapture {
@@ -59,14 +89,14 @@ export interface Task {
   priority: 1 | 2 | 3 | 4 | 5;
   jobContext: JobContext;
   source?: TaskSource;
-  deadline?: string;          // ISO datetime string
+  deadline?: string; // ISO datetime string
   tags: string[];
   villainLevel: VillainLevel;
   isBossOfDay: boolean;
   estimatedMinutes: number;
   actualMinutes?: number;
   status: TaskStatus;
-  progress: number;           // 0–100
+  progress: number; // 0–100
   createdAt: string;
   completedAt?: string;
   completionSignal?: string;
@@ -79,6 +109,7 @@ export interface Task {
   currentSubtaskId?: string;
   project?: { id: string; title: string } | null;
   collaborators?: { id: string; handle: string }[];
+  nudge?: string | null;
 }
 
 export interface StaleItem {

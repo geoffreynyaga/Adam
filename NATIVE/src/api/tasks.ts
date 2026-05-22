@@ -19,6 +19,7 @@ interface ApiTask {
   context: { id: number; name: string; slug: string; color_hex: string } | null;
   project: { id: number; title: string } | null;
   collaborators: { id: number; handle: string }[];
+  nudge?: string | null;
 }
 
 export interface Task {
@@ -42,6 +43,7 @@ export interface Task {
   deferredUntil?: string | null;
   project: { id: string; title: string } | null;
   collaborators: { id: number; handle: string }[];
+  nudge?: string | null;
 }
 
 function adaptTask(raw: ApiTask): Task {
@@ -68,6 +70,7 @@ function adaptTask(raw: ApiTask): Task {
     deferredUntil: raw.deferred_until,
     project: raw.project ? { id: String(raw.project.id), title: raw.project.title } : null,
     collaborators: raw.collaborators ?? [],
+    nudge: raw.nudge ?? null,
   };
 }
 

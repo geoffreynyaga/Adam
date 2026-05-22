@@ -290,4 +290,8 @@ CELERY_BEAT_SCHEDULE = {
         'task': 'tasks.clear_boss_of_day',
         'schedule': crontab(hour=21, minute=5),  # 00:05 EAT (UTC+3) every day
     },
+    'refresh-nudges': {
+        'task': 'tasks.refresh_nudges',
+        'schedule': crontab(hour=4, minute=0),  # 07:00 EAT (UTC+3) every day
+    },
 }
