@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { Priority, getThemeTier } from '@/lib/taskThemes';
+import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
 import { Task } from '@/types';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -104,16 +104,21 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             />
             {tag}
           </div>
-          <span
-            className="inline-flex items-center gap-1.5 text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-          >
-            {(() => {
-              const TierIcon = getThemeTier(task.priority as Priority).Icon;
-              return <TierIcon size={14} color="#C4BBA9" aria-hidden="true" />;
-            })()}
-            {getThemeTier(task.priority as Priority).shortLabel}
-          </span>
+          {(() => {
+            const tier = getThemeTier(task.priority as Priority);
+            const TierIcon = tier.Icon;
+            const shirt = getShirtSize(task.estimatedMinutes);
+            return (
+              <span
+                className="inline-flex items-center gap-1.5 text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
+                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              >
+                <TierIcon size={14} color="#C4BBA9" aria-hidden="true" />
+                {tier.shortLabel}
+                {shirt && <span className="opacity-70">· {shirt}</span>}
+              </span>
+            );
+          })()}
         </div>
 
         {/* Body: title left, timer right */}
@@ -180,6 +185,15 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             </div>
           )}
         </div>
+
+        {task.nudge && (
+          <p
+            className="mt-4 text-[#C4BBA9] text-[13px] leading-snug italic"
+            style={{ fontFamily: 'Fraunces, ui-serif' }}
+          >
+            {task.nudge}
+          </p>
+        )}
 
         {/* Attack CTA */}
         <button
