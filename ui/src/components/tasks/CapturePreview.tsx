@@ -18,16 +18,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Markdown } from '@/components/ui/Markdown';
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
+import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
 import { useState } from 'react';
 
 // ─── Priority labels ───────────────────────────────────────────────────────────
 
-const PRIORITY_META: Record<number, { label: string; color: string }> = {
-  1: { label: 'Boss',   color: '#DC2626' },
-  2: { label: 'Boss',   color: '#DC2626' },
-  3: { label: 'Elite',  color: '#D97706' },
-  4: { label: 'Minion', color: '#6B7280' },
-  5: { label: 'Minion', color: '#6B7280' },
+const PRIORITY_META: Record<number, { color: string }> = {
+  1: { color: '#DC2626' },
+  2: { color: '#DC2626' },
+  3: { color: '#D97706' },
+  4: { color: '#6B7280' },
+  5: { color: '#6B7280' },
 };
 
 // ─── Single preview card ───────────────────────────────────────────────────────
@@ -41,15 +42,18 @@ interface CapturePreviewCardProps {
 
 function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePreviewCardProps) {
   const queryClient = useQueryClient();
-  const { data: jobContexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
-  const ctxMeta = (jobContexts as JobContextSetting[]).find(c => c.slug === job_context);
+  const { data: jobContexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+  });
+  const ctxMeta = (jobContexts as JobContextSetting[]).find((c) => c.slug === job_context);
   const ctxLabel = ctxMeta?.name ?? job_context;
 
   // Editable fields — pre-populated from Adam's output
-  const [title, setTitle]             = useState(item.task.title);
-  const [priority, setPriority]       = useState<1|2|3|4|5>(item.task.priority);
-  const [deadline, setDeadline]       = useState(item.task.deadline ?? '');
-  const [estMinutes, setEstMinutes]   = useState(String(item.task.estimated_minutes ?? 30));
+  const [title, setTitle] = useState(item.task.title);
+  const [priority, setPriority] = useState<1 | 2 | 3 | 4 | 5>(item.task.priority);
+  const [deadline, setDeadline] = useState(item.task.deadline ?? '');
+  const [estMinutes, setEstMinutes] = useState(String(item.task.estimated_minutes ?? 30));
   const [isHighStakes, setIsHighStakes] = useState(!!item.task.is_high_stakes);
   const [stakesReason, setStakesReason] = useState(item.task.stakes_reason ?? '');
 
@@ -76,12 +80,15 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
   });
 
   const discardMutation = useMutation({
-    mutationFn: () =>
-      discardCapture({ raw, job_context, claude_output: item.claude_output }),
+    mutationFn: () => discardCapture({ raw, job_context, claude_output: item.claude_output }),
     onSuccess: onDismiss,
   });
 
   const meta = PRIORITY_META[priority] ?? PRIORITY_META[3];
+  const tier = getThemeTier(priority as Priority);
+  const TierIcon = tier.Icon;
+  const estMinutesNum = parseInt(estMinutes) || 0;
+  const shirt = getShirtSize(estMinutesNum);
 
   return (
     <motion.div
@@ -93,19 +100,22 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100 bg-stone-50">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+        <span
+          className="text-[11px] font-bold uppercase tracking-widest text-stone-400"
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+        >
           AI Preview
         </span>
         <div className="flex items-center gap-1.5">
           <span
-            className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+            className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
             style={{ background: `${meta.color}18`, color: meta.color }}
           >
-            P{priority} · {meta.label}
+            <TierIcon size={11} aria-hidden="true" />
+            {tier.shortLabel}
+            {shirt && <span className="opacity-70">· {shirt}</span>}
           </span>
-          <span className="text-[10px] text-stone-400">
-            {ctxLabel}
-          </span>
+          <span className="text-[10px] text-stone-400">{ctxLabel}</span>
         </div>
       </div>
 
@@ -114,21 +124,29 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
         {(item.warnings.unresolved_handles.length > 0 || item.warnings.unresolved_project) && (
           <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 space-y-0.5">
             {item.warnings.unresolved_handles.length > 0 && (
-              <p>Unresolved people: {item.warnings.unresolved_handles.join(', ')} — assign manually after saving</p>
+              <p>
+                Unresolved people: {item.warnings.unresolved_handles.join(', ')} — assign manually
+                after saving
+              </p>
             )}
             {item.warnings.unresolved_project && (
-              <p>Project <span className="font-mono">/{item.warnings.unresolved_project}</span> not found — task will be saved without a project</p>
+              <p>
+                Project <span className="font-mono">/{item.warnings.unresolved_project}</span> not
+                found — task will be saved without a project
+              </p>
             )}
           </div>
         )}
 
         {/* Title */}
         <div>
-          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Title</label>
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">
+            Title
+          </label>
           <input
             type="text"
             value={title}
-            onChange={e => setTitle(e.target.value)}
+            onChange={(e) => setTitle(e.target.value)}
             className="w-full border border-stone-200 rounded-md px-3 py-1.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 focus:border-orange-300 transition-colors"
           />
         </div>
@@ -136,22 +154,28 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
         <div className="flex gap-3">
           {/* Priority */}
           <div className="flex-1">
-            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Priority</label>
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">
+              Priority
+            </label>
             <div className="flex gap-1">
-              {([1,2,3,4,5] as const).map(p => {
+              {([1, 2, 3, 4, 5] as const).map((p) => {
                 const m = PRIORITY_META[p];
+                const PIcon = getThemeTier(p as Priority).Icon;
                 return (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setPriority(p)}
+                    title={getThemeTier(p as Priority).label}
                     className={cn(
-                      'flex-1 py-1.5 rounded border text-xs font-semibold transition-colors',
-                      priority === p ? 'border-transparent text-white' : 'bg-white border-stone-200 text-stone-400',
+                      'flex-1 py-1.5 rounded border text-xs font-semibold transition-colors flex items-center justify-center',
+                      priority === p
+                        ? 'border-transparent text-white'
+                        : 'bg-white border-stone-200 text-stone-400',
                     )}
                     style={priority === p ? { backgroundColor: m.color } : {}}
                   >
-                    {p}
+                    <PIcon size={14} aria-hidden="true" />
                   </button>
                 );
               })}
@@ -160,12 +184,14 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
 
           {/* Estimated */}
           <div className="w-24">
-            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Est. min</label>
+            <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">
+              Est. min
+            </label>
             <input
               type="number"
               min="0"
               value={estMinutes}
-              onChange={e => setEstMinutes(e.target.value)}
+              onChange={(e) => setEstMinutes(e.target.value)}
               className="w-full border border-stone-200 rounded-md px-2 py-1.5 text-sm text-stone-900 text-center focus:outline-none focus:ring-2 focus:ring-orange-200 transition-colors"
             />
           </div>
@@ -173,11 +199,13 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
 
         {/* Deadline */}
         <div>
-          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Deadline</label>
+          <label className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">
+            Deadline
+          </label>
           <input
             type="datetime-local"
             value={deadline ? deadline.slice(0, 16) : ''}
-            onChange={e => setDeadline(e.target.value ? `${e.target.value}:00` : '')}
+            onChange={(e) => setDeadline(e.target.value ? `${e.target.value}:00` : '')}
             className="w-full border border-stone-200 rounded-md px-3 py-1.5 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-orange-200 transition-colors"
           />
         </div>
@@ -190,10 +218,15 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           >
             High-stakes
           </label>
-          <div className={cn('space-y-1.5', isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0')}>
+          <div
+            className={cn(
+              'space-y-1.5',
+              isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0',
+            )}
+          >
             <button
               type="button"
-              onClick={() => setIsHighStakes(v => !v)}
+              onClick={() => setIsHighStakes((v) => !v)}
               className={cn(
                 'flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-xs transition-colors',
                 isHighStakes
@@ -226,7 +259,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
               <input
                 type="text"
                 value={stakesReason}
-                onChange={e => setStakesReason(e.target.value)}
+                onChange={(e) => setStakesReason(e.target.value)}
                 maxLength={200}
                 placeholder="What breaks if this slips?"
                 className="w-full rounded-md border border-rose-200 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
@@ -266,7 +299,9 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           <button
             type="button"
             onClick={() => confirmMutation.mutate()}
-            disabled={confirmMutation.isPending || !title.trim() || (isHighStakes && !stakesReason.trim())}
+            disabled={
+              confirmMutation.isPending || !title.trim() || (isHighStakes && !stakesReason.trim())
+            }
             className="px-4 py-1.5 bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
           >
             {confirmMutation.isPending ? 'Saving…' : 'Confirm'}
@@ -291,7 +326,13 @@ interface CapturePreviewListProps {
   onPreviewDismissed?: (remainingPreviews: CapturePreviewItem[]) => void;
 }
 
-export function CapturePreviewList({ previews: initialPreviews, raw, job_context, onAllDismissed, onPreviewDismissed }: CapturePreviewListProps) {
+export function CapturePreviewList({
+  previews: initialPreviews,
+  raw,
+  job_context,
+  onAllDismissed,
+  onPreviewDismissed,
+}: CapturePreviewListProps) {
   // Own a local copy so index shifts from parent state updates don't corrupt dismissal tracking
   const [previews, setPreviews] = useState(initialPreviews);
 

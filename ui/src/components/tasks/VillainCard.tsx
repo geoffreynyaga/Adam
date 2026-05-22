@@ -1,5 +1,6 @@
 import { daysFromNow } from '@/lib/datetime';
 import { Priority, getShirtSize, getThemeTier, shouldShowComment } from '@/lib/taskThemes';
+import { cn } from '@/lib/utils';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -89,13 +90,21 @@ function TaskMetaRow({ task, dark }: { task: Task; dark: boolean }) {
     ? 'text-[#6B7280] text-[11px] uppercase tracking-wider'
     : 'text-xs text-[#9CA3AF] font-medium';
   const tier = getThemeTier(task.priority as Priority);
+  const TierIcon = tier.Icon;
   const shirt = getShirtSize(task.estimatedMinutes);
+  const iconColor = dark ? '#9CA3AF' : '#6B7280';
 
   return (
     <div className="flex items-center gap-2 flex-wrap mt-3 mb-3">
       <span className={contextClass}>{task.jobContext.replace('_', ' ')}</span>
       <span className={dark ? 'text-[#4B5563] text-[11px]' : 'text-[#D1D5DB] text-[11px]'}>·</span>
-      <span className={dark ? 'text-[#6B7280] text-[11px]' : 'text-xs text-[#9CA3AF]'}>
+      <span
+        className={cn(
+          'inline-flex items-center gap-1',
+          dark ? 'text-[#6B7280] text-[11px]' : 'text-xs text-[#9CA3AF]',
+        )}
+      >
+        <TierIcon size={12} color={iconColor} aria-hidden="true" />
         {tier.shortLabel}
       </span>
       {shirt && (

@@ -226,14 +226,21 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
         )}
 
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          <Chip
-            className={cn(
-              'font-semibold tracking-[0.06em]',
-              priorityChipClass(Number(task.priority)),
-            )}
-          >
-            {getThemeTier(task.priority as Priority).shortLabel}
-          </Chip>
+          {(() => {
+            const tier = getThemeTier(task.priority as Priority);
+            const TierIcon = tier.Icon;
+            return (
+              <Chip
+                className={cn(
+                  'inline-flex items-center gap-1 font-semibold tracking-[0.06em]',
+                  priorityChipClass(Number(task.priority)),
+                )}
+              >
+                <TierIcon size={10} aria-hidden="true" />
+                {tier.shortLabel}
+              </Chip>
+            );
+          })()}
           {task.aiDescription && (
             <Chip className="bg-[rgba(110,102,201,.12)] text-[#4F46E5]">AI brief</Chip>
           )}

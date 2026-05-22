@@ -97,9 +97,16 @@ function FocusCard({ task }: FocusCardProps) {
         <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
           {formatMinutes(task.estimatedMinutes || 25)}
         </span>
-        <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
-          {getThemeTier(task.priority as Priority).shortLabel}
-        </span>
+        {(() => {
+          const tier = getThemeTier(task.priority as Priority);
+          const TierIcon = tier.Icon;
+          return (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ink/[0.05]">
+              <TierIcon size={11} aria-hidden="true" />
+              {tier.shortLabel}
+            </span>
+          );
+        })()}
         {getShirtSize(task.estimatedMinutes) && (
           <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
             {getShirtSize(task.estimatedMinutes)}

@@ -1,6 +1,7 @@
 import { Task, UrgencyLevel } from '@/types';
 import { cn } from '@/lib/utils';
 import { daysFromNow, formatMinutes } from '@/lib/datetime';
+import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
 import { getUrgencyLevel } from '@/lib/urgency';
 
 import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
@@ -65,7 +66,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
   const isLarge = size === 'large';
 
   const currentSubtask = task.subtasks?.find(
-    s => s.id === task.currentSubtaskId && s.status === 'active'
+    (s) => s.id === task.currentSubtaskId && s.status === 'active',
   );
 
   const tilt = rotation ?? (isLarge ? '-rotate-1' : 'rotate-1');
@@ -100,21 +101,32 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
       )}
 
       {/* Eyebrow row */}
-      <div
-        className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.1em] text-mute font-medium"
-        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-      >
-        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] bg-ink/[0.06] text-ink-2 flex-shrink-0">
-          <TaskSourceIcon source={task.source} size={9} />
-        </span>
-        {lateLabel && (
-          <>
-            <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>{lateLabel}</span>
+      {(() => {
+        const tier = getThemeTier(task.priority as Priority);
+        const TierIcon = tier.Icon;
+        return (
+          <div
+            className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.1em] text-mute font-medium"
+            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          >
+            <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] bg-ink/[0.06] text-ink-2 flex-shrink-0">
+              <TaskSourceIcon source={task.source} size={9} />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <TierIcon size={10} aria-hidden="true" />
+              {tier.shortLabel}
+            </span>
+            {lateLabel && (
+              <>
+                <span className="w-1 h-1 rounded-full bg-current opacity-60" />
+                <span style={{ color: isOverdue ? '#DC2626' : 'inherit' }}>{lateLabel}</span>
+              </>
+            )}
             <span className="w-1 h-1 rounded-full bg-current opacity-60" />
-          </>
-        )}
-        <span style={{ color: accent }}>{ctxLabel}</span>
-      </div>
+            <span style={{ color: accent }}>{ctxLabel}</span>
+          </div>
+        );
+      })()}
 
       {/* Title — when next_action is set, original title shows dim above and the
           action becomes the bold primary line. Empty next_action falls back to
@@ -157,7 +169,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
         </p>
       )}
 
-      {/* Footer: estimate pill + deadline */}
+      {/* Footer: estimate pill + shirt size + deadline */}
       <div className="flex items-center gap-2 mt-auto pt-1 flex-wrap">
         <span
           className="px-2 py-0.5 rounded-full text-[10px] tracking-[.04em] font-medium text-ink-2 bg-ink/[0.05]"
@@ -165,6 +177,18 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
         >
           {formatMinutes(task.estimatedMinutes)}
         </span>
+        {(() => {
+          const shirt = getShirtSize(task.estimatedMinutes);
+          if (!shirt) return null;
+          return (
+            <span
+              className="px-2 py-0.5 rounded-full text-[10px] tracking-[.04em] font-medium text-ink-2 bg-ink/[0.05]"
+              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            >
+              {shirt}
+            </span>
+          );
+        })()}
         {task.deadline && (
           <span
             className="ml-auto text-[11px] tracking-[.04em] font-medium"

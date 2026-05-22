@@ -6,6 +6,8 @@
  * only when shouldShowComment returns true.
  */
 
+import { Atom, Baby, Backpack, Glasses, GraduationCap, type LucideIcon } from 'lucide-react';
+
 import type { Task } from '@/types';
 
 export type TaskThemeKey = 'academic_chaos';
@@ -19,15 +21,41 @@ export interface ThemeTier {
   label: string;
   shortLabel: string;
   iconKey: string;
+  Icon: LucideIcon;
 }
 
 export const TASK_THEMES: Record<TaskThemeKey, Record<Priority, ThemeTier>> = {
   academic_chaos: {
-    1: { label: 'Einstein Problem', shortLabel: 'Einstein', iconKey: 'einstein_tongue' },
-    2: { label: 'Professor Problem', shortLabel: 'Professor', iconKey: 'professor_glasses' },
-    3: { label: 'Grad Student Problem', shortLabel: 'Grad Student', iconKey: 'graduate_cap' },
-    4: { label: 'Undergraduate Problem', shortLabel: 'Undergrad', iconKey: 'teen_student' },
-    5: { label: 'Kindergarten Worksheet', shortLabel: 'Kindergarten', iconKey: 'toddler_scholar' },
+    1: {
+      label: 'Einstein Problem',
+      shortLabel: 'Einstein',
+      iconKey: 'einstein_tongue',
+      Icon: Atom,
+    },
+    2: {
+      label: 'Professor Problem',
+      shortLabel: 'Professor',
+      iconKey: 'professor_glasses',
+      Icon: Glasses,
+    },
+    3: {
+      label: 'Grad Student Problem',
+      shortLabel: 'Grad Student',
+      iconKey: 'graduate_cap',
+      Icon: GraduationCap,
+    },
+    4: {
+      label: 'Undergraduate Problem',
+      shortLabel: 'Undergrad',
+      iconKey: 'teen_student',
+      Icon: Backpack,
+    },
+    5: {
+      label: 'Kindergarten Worksheet',
+      shortLabel: 'Kindergarten',
+      iconKey: 'toddler_scholar',
+      Icon: Baby,
+    },
   },
 };
 

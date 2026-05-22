@@ -105,9 +105,13 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             {tag}
           </div>
           <span
-            className="text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
+            className="inline-flex items-center gap-1.5 text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
             style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
+            {(() => {
+              const TierIcon = getThemeTier(task.priority as Priority).Icon;
+              return <TierIcon size={14} color="#C4BBA9" aria-hidden="true" />;
+            })()}
             {getThemeTier(task.priority as Priority).shortLabel}
           </span>
         </div>
