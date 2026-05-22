@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+
+import { Priority, getThemeTier } from '@/lib/taskThemes';
 import { Task } from '@/types';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -40,7 +42,7 @@ function useTicker(deadline?: string): DeltaParts | null {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!deadline) return;
-    const id = window.setInterval(() => setTick(t => t + 1), 1000);
+    const id = window.setInterval(() => setTick((t) => t + 1), 1000);
     return () => window.clearInterval(id);
   }, [deadline]);
   // tick triggers re-render; recompute on each render
@@ -65,16 +67,14 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
     <div
       className="relative isolate overflow-hidden cursor-pointer text-[#F4ECDD] p-5 sm:p-7 md:p-8 mt-2"
       style={{
-        background:
-          'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1F1D38 100%)',
+        background: 'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1F1D38 100%)',
         borderRadius: 26,
-        boxShadow:
-          '0 30px 60px -30px rgba(31,29,56,.55), 0 0 0 1px rgba(255,255,255,.04) inset',
+        boxShadow: '0 30px 60px -30px rgba(31,29,56,.55), 0 0 0 1px rgba(255,255,255,.04) inset',
       }}
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={event => {
+      onKeyDown={(event) => {
         if ((event.key === 'Enter' || event.key === ' ') && onClick) {
           event.preventDefault();
           onClick();
@@ -108,7 +108,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             className="text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
             style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
           >
-            priority {task.priority} / 5
+            {getThemeTier(task.priority as Priority).shortLabel}
           </span>
         </div>
 
@@ -126,7 +126,10 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             }}
           >
             {head}
-            <em className="not-italic" style={{ fontStyle: 'italic', color: '#FFC8A8', fontWeight: 400 }}>
+            <em
+              className="not-italic"
+              style={{ fontStyle: 'italic', color: '#FFC8A8', fontWeight: 400 }}
+            >
               {tail}
             </em>
             .
@@ -176,7 +179,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
 
         {/* Attack CTA */}
         <button
-          onClick={event => {
+          onClick={(event) => {
             event.stopPropagation();
             onFocus?.();
           }}
@@ -205,8 +208,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             aria-hidden="true"
             className="pointer-events-none absolute -inset-y-1/2 -inset-x-1/2 -translate-x-full transition-transform duration-1000 group-hover:translate-x-full"
             style={{
-              background:
-                'linear-gradient(90deg, transparent, rgba(255,255,255,.20), transparent)',
+              background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.20), transparent)',
             }}
           />
         </button>

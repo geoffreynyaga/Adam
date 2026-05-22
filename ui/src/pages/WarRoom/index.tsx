@@ -23,8 +23,16 @@ import { useQuery } from '@tanstack/react-query';
 // ─── Up Next grid ─────────────────────────────────────────────────────────────
 
 const TILT_POOL = [
-  '-rotate-1', 'rotate-2', '-rotate-2', 'rotate-1',
-  '-rotate-3', 'rotate-3', '', 'rotate-1', '-rotate-1', '',
+  '-rotate-1',
+  'rotate-2',
+  '-rotate-2',
+  'rotate-1',
+  '-rotate-3',
+  'rotate-3',
+  '',
+  'rotate-1',
+  '-rotate-1',
+  '',
 ];
 
 function shuffle<T>(arr: T[]): T[] {
@@ -38,9 +46,15 @@ function shuffle<T>(arr: T[]): T[] {
 
 const MOBILE_LIMIT = 5;
 
-function UpNextGridWithEdit({ tasks, onTaskClick }: { tasks: Task[]; onTaskClick: (task: Task) => void }) {
-  if (!tasks.length) return null;
+function UpNextGridWithEdit({
+  tasks,
+  onTaskClick,
+}: {
+  tasks: Task[];
+  onTaskClick: (task: Task) => void;
+}) {
   const tilts = useMemo(() => shuffle(TILT_POOL), []);
+  if (!tasks.length) return null;
 
   return (
     <div className="gap-5 columns-1 md:columns-3">
@@ -106,7 +120,9 @@ function MorningHeader({ firstName }: { firstName?: string }) {
               className="absolute left-[-2%] right-[-4%] -bottom-2 h-[11px] pointer-events-none"
               style={{ background: SQUIGGLE_BG }}
             />
-            <span aria-hidden="true" className="text-ink not-italic">.</span>
+            <span aria-hidden="true" className="text-ink not-italic">
+              .
+            </span>
           </span>
         </h1>
         <span
@@ -124,13 +140,31 @@ function MorningHeader({ firstName }: { firstName?: string }) {
 
       <div className="flex flex-shrink-0 items-center gap-3">
         <IconBtn label="Notifications" onClick={() => navigate('/ui/suggestions/')}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
           </svg>
         </IconBtn>
         <IconBtn label="Quick capture" onClick={() => navigate('/ui/tasks/')}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
@@ -188,10 +222,19 @@ function PendingSuggestionsCard() {
             {suggestions.length}
           </span>
           <p className="text-xs font-medium text-stone-700 truncate">
-            {suggestions.length === 1 ? 'Pending action item' : 'Pending action items'} from meetings
+            {suggestions.length === 1 ? 'Pending action item' : 'Pending action items'} from
+            meetings
           </p>
         </div>
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-stone-400 flex-shrink-0">
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          className="text-stone-400 flex-shrink-0"
+        >
           <polyline points="9 18 15 12 9 6" />
         </svg>
       </div>
@@ -205,15 +248,20 @@ function PendingSuggestionsCard() {
 
 // ─── Context breakdown row ─────────────────────────────────────────────────────
 
-function ContextBreakdown({ breakdown }: { breakdown: { slug: string; name: string; completed: number; active: number }[] }) {
+function ContextBreakdown({
+  breakdown,
+}: {
+  breakdown: { slug: string; name: string; completed: number; active: number }[];
+}) {
   if (!breakdown.length) return null;
   return (
     <div className="flex gap-3 mt-2">
-      {breakdown.map(ctx => (
+      {breakdown.map((ctx) => (
         <div key={ctx.slug} className="flex-1 min-w-0">
           <p className="text-[10px] text-stone-500 truncate">{ctx.name}</p>
           <p className="text-xs font-semibold text-stone-700">
-            {ctx.completed}<span className="text-stone-400 font-normal">/{ctx.active + ctx.completed}</span>
+            {ctx.completed}
+            <span className="text-stone-400 font-normal">/{ctx.active + ctx.completed}</span>
           </p>
         </div>
       ))}
@@ -289,7 +337,13 @@ function BriefingCard({ text, status }: { text: string; status: 'normal' | 'heav
           fill="none"
           className={`transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
         >
-          <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M2 4l4 4 4-4"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
         {expanded ? 'COLLAPSE' : 'EXPAND'}
       </button>
@@ -323,8 +377,8 @@ export function WarRoom() {
     queryFn: () => getWeeklyStats(),
   });
 
-  const staleTasks = tasks.filter(t => t.status === 'stale');
-  const orderedActiveTasks = tasks.filter(t => t.status !== 'stale');
+  const staleTasks = tasks.filter((t) => t.status === 'stale');
+  const orderedActiveTasks = tasks.filter((t) => t.status !== 'stale');
 
   // Pick the most dangerous task for the Boss Alert card
   const bossAlertTask = useMemo(() => {
@@ -333,20 +387,20 @@ export function WarRoom() {
 
     // 1. Overdue boss task — most overdue first (already sorted by deadline asc)
     const overdueBoss = orderedActiveTasks.find(
-      t => t.villainLevel === 'boss' && t.deadline && new Date(t.deadline) < now
+      (t) => t.isBossOfDay && t.deadline && new Date(t.deadline) < now,
     );
     if (overdueBoss) return overdueBoss;
 
     // 2. Boss task due today
-    const todayBoss = orderedActiveTasks.find(t => {
-      if (t.villainLevel !== 'boss' || !t.deadline) return false;
+    const todayBoss = orderedActiveTasks.find((t) => {
+      if (!t.isBossOfDay || !t.deadline) return false;
       return daysFromNow(t.deadline) === 0;
     });
     if (todayBoss) return todayBoss;
 
     // 3. Overdue non-boss P1/P2
     const overdueUrgent = orderedActiveTasks.find(
-      t => t.priority <= 2 && t.deadline && new Date(t.deadline) < now
+      (t) => t.priority <= 2 && t.deadline && new Date(t.deadline) < now,
     );
     if (overdueUrgent) return overdueUrgent;
 
@@ -354,105 +408,99 @@ export function WarRoom() {
     return orderedActiveTasks[0];
   }, [orderedActiveTasks]);
 
-  const upNext = orderedActiveTasks
-    .filter(t => t.id !== bossAlertTask?.id)
-    .slice(0, 9);
+  const upNext = orderedActiveTasks.filter((t) => t.id !== bossAlertTask?.id).slice(0, 9);
 
   return (
     <>
-    <div className="flex flex-col h-full">
-      <MorningHeader firstName={me?.first_name} />
-      <main className="flex-1 overflow-y-auto px-4 pt-3 pb-10 md:px-12">
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div className="flex flex-col h-full">
+        <MorningHeader firstName={me?.first_name} />
+        <main className="flex-1 overflow-y-auto px-4 pt-3 pb-10 md:px-12">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            {/* ── Main column ──────────────────────────────── */}
+            <div className="space-y-5 md:col-span-2">
+              {briefing?.summary && (
+                <BriefingCard text={briefing.summary} status={briefing.status ?? 'normal'} />
+              )}
 
-        {/* ── Main column ──────────────────────────────── */}
-        <div className="space-y-5 md:col-span-2">
+              {isLoading && <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />}
 
-          {briefing?.summary && (
-            <BriefingCard
-              text={briefing.summary}
-              status={briefing.status ?? 'normal'}
-            />
-          )}
+              {!isLoading && bossAlertTask && (
+                <BossAlertCard
+                  task={bossAlertTask}
+                  onClick={() => setEditingTask(bossAlertTask)}
+                  onFocus={() => navigate('/ui/focus/')}
+                />
+              )}
 
-          {isLoading && (
-            <div className="bg-[#111827] rounded-xl p-5 animate-pulse h-40" />
-          )}
+              {!isLoading && upNext.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="eyebrow">Up next</p>
+                    <button
+                      onClick={() => navigate('/ui/tasks/')}
+                      className="text-[11px] text-mute hover:text-ink transition-colors flex items-center gap-1"
+                      style={{
+                        fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                        letterSpacing: '.06em',
+                      }}
+                    >
+                      VIEW ALL <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                  <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
+                </div>
+              )}
 
-          {!isLoading && bossAlertTask && (
-            <BossAlertCard
-              task={bossAlertTask}
-              onClick={() => setEditingTask(bossAlertTask)}
-              onFocus={() => navigate('/ui/focus/')}
-            />
-          )}
+              {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
+                <BalanceSection breakdown={weeklyStats.context_breakdown} />
+              )}
 
-          {!isLoading && upNext.length > 0 && (
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <p className="eyebrow">Up next</p>
-                <button
-                  onClick={() => navigate('/ui/tasks/')}
-                  className="text-[11px] text-mute hover:text-ink transition-colors flex items-center gap-1"
-                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', letterSpacing: '.06em' }}
-                >
-                  VIEW ALL <span aria-hidden="true">→</span>
-                </button>
+              <StaleItemsSection tasks={staleTasks} onTaskClick={setEditingTask} />
+            </div>
+
+            {/* ── Right column ─────────────────────────────── */}
+            <div className="space-y-5">
+              <MoodCheckInCard />
+              <PeopleToPing />
+              <CalendarPreview />
+              <PendingSuggestionsCard />
+
+              <div
+                className="relative overflow-hidden border border-ink/10 rounded-[18px] p-4"
+                style={{
+                  background:
+                    'linear-gradient(160deg, rgba(239,230,240,.85), rgba(255,255,255,.55))',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                }}
+              >
+                <RightSideLabel>This week</RightSideLabel>
+                <div className="grid grid-cols-3 gap-2.5">
+                  <StatCard
+                    label="Done"
+                    value={weeklyStats?.tasks_completed ?? '—'}
+                    sub="this week"
+                  />
+                  <StatCard
+                    label="On time"
+                    value={weeklyStats ? `${weeklyStats.on_time_rate}%` : '—'}
+                    sub="of done"
+                  />
+                  <StatCard
+                    label="Overdue"
+                    value={weeklyStats?.tasks_overdue ?? '—'}
+                    sub="lower better"
+                  />
+                </div>
+                {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
+                  <ContextBreakdown breakdown={weeklyStats.context_breakdown} />
+                )}
               </div>
-              <UpNextGridWithEdit tasks={upNext} onTaskClick={setEditingTask} />
             </div>
-          )}
-
-          {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
-            <BalanceSection breakdown={weeklyStats.context_breakdown} />
-          )}
-
-          <StaleItemsSection tasks={staleTasks} onTaskClick={setEditingTask} />
-        </div>
-
-        {/* ── Right column ─────────────────────────────── */}
-        <div className="space-y-5">
-          <MoodCheckInCard />
-          <PeopleToPing />
-          <CalendarPreview />
-          <PendingSuggestionsCard />
-
-          <div
-            className="relative overflow-hidden border border-ink/10 rounded-[18px] p-4"
-            style={{
-              background: 'linear-gradient(160deg, rgba(239,230,240,.85), rgba(255,255,255,.55))',
-              backdropFilter: 'blur(14px)',
-              WebkitBackdropFilter: 'blur(14px)',
-            }}
-          >
-            <RightSideLabel>This week</RightSideLabel>
-            <div className="grid grid-cols-3 gap-2.5">
-              <StatCard
-                label="Done"
-                value={weeklyStats?.tasks_completed ?? '—'}
-                sub="this week"
-              />
-              <StatCard
-                label="On time"
-                value={weeklyStats ? `${weeklyStats.on_time_rate}%` : '—'}
-                sub="of done"
-              />
-              <StatCard
-                label="Overdue"
-                value={weeklyStats?.tasks_overdue ?? '—'}
-                sub="lower better"
-              />
-            </div>
-            {weeklyStats?.context_breakdown && weeklyStats.context_breakdown.length > 0 && (
-              <ContextBreakdown breakdown={weeklyStats.context_breakdown} />
-            )}
           </div>
-        </div>
-
+        </main>
       </div>
-      </main>
-    </div>
-    <EditTaskPanel task={editingTask} onClose={() => setEditingTask(null)} />
+      <EditTaskPanel task={editingTask} onClose={() => setEditingTask(null)} />
     </>
   );
 }

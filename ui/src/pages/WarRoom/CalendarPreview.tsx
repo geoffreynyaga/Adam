@@ -17,7 +17,7 @@ export function CalendarPreview() {
   const end = endOfDay(today).toISOString();
 
   const { data: meetings = [], isLoading } = useQuery({
-    queryKey: ['warroom-calendar-meetings', start],
+    queryKey: ['warroom-calendar-meetings', start, end],
     queryFn: () => getMeetings({ start, end }),
   });
 
@@ -55,7 +55,7 @@ export function CalendarPreview() {
 
         {isLoading && (
           <div className="space-y-1.5">
-            {[1, 2, 3].map(i => (
+            {[1, 2, 3].map((i) => (
               <div key={i} className="h-10 bg-white/60 rounded-md animate-pulse" />
             ))}
           </div>
@@ -72,7 +72,7 @@ export function CalendarPreview() {
 
         {!isLoading && sorted.length > 0 && (
           <div className="space-y-1.5">
-            {sorted.map(meeting => {
+            {sorted.map((meeting) => {
               const startDate = new Date(meeting.starts_at);
               const timeFmt = !isNaN(startDate.getTime()) ? format(startDate, 'HH:mm') : '';
               const dotColor = meeting.job_context?.color_hex ?? '#78716c';
@@ -114,8 +114,19 @@ export function CalendarPreview() {
                       <span className="text-[10px] text-green-600 font-medium">Notes</span>
                     )}
                     {meeting.meeting_url && (
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-stone-300">
-                        <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
+                      <svg
+                        width="11"
+                        height="11"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="text-stone-300"
+                      >
+                        <polygon points="23 7 16 12 23 17 23 7" />
+                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
                       </svg>
                     )}
                   </span>

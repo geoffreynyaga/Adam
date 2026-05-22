@@ -4,6 +4,7 @@ import { DeferPopover } from '@/components/tasks/DeferPopover';
 import { getJobContexts } from '@/api/contexts.api';
 import { deferUntil, getTasks, snoozeUntilTomorrow } from '@/api/tasks.api';
 import { formatMinutes } from '@/lib/datetime';
+import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
@@ -96,7 +97,14 @@ function FocusCard({ task }: FocusCardProps) {
         <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
           {formatMinutes(task.estimatedMinutes || 25)}
         </span>
-        <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">P{task.priority}</span>
+        <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
+          {getThemeTier(task.priority as Priority).shortLabel}
+        </span>
+        {getShirtSize(task.estimatedMinutes) && (
+          <span className="px-2 py-0.5 rounded-full bg-ink/[0.05]">
+            {getShirtSize(task.estimatedMinutes)}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -124,7 +132,11 @@ export function VillainSelection() {
     },
   });
 
-  const { data: tasks = [], isLoading, isError } = useQuery({
+  const {
+    data: tasks = [],
+    isLoading,
+    isError,
+  } = useQuery({
     queryKey: ['tasks'],
     queryFn: () => getTasks(),
   });
@@ -134,7 +146,7 @@ export function VillainSelection() {
   });
 
   const sorted = useMemo(() => {
-    const filtered = activeFilter ? tasks.filter(t => t.jobContext === activeFilter) : tasks;
+    const filtered = activeFilter ? tasks.filter((t) => t.jobContext === activeFilter) : tasks;
     return sortByUrgency(filtered);
   }, [tasks, activeFilter]);
 
@@ -148,11 +160,11 @@ export function VillainSelection() {
   const current = sorted[currentIndex];
 
   function goPrev() {
-    setCurrentIndex(i => (i - 1 + sorted.length) % sorted.length);
+    setCurrentIndex((i) => (i - 1 + sorted.length) % sorted.length);
   }
 
   function goNext() {
-    setCurrentIndex(i => (i + 1) % sorted.length);
+    setCurrentIndex((i) => (i + 1) % sorted.length);
   }
 
   function startSession() {
@@ -171,9 +183,7 @@ export function VillainSelection() {
 
   return (
     <div className="max-w-2xl mx-auto py-6">
-      <h2 className="font-serif font-bold text-xl text-[#111827] mb-1">
-        One thing at a time
-      </h2>
+      <h2 className="font-serif font-bold text-xl text-[#111827] mb-1">One thing at a time</h2>
       <p className="text-sm text-[#6B7280] mb-4">
         Skim, then start. Not today? Push it and move on.
       </p>
@@ -190,13 +200,13 @@ export function VillainSelection() {
           All
         </button>
         {contextsLoading ? (
-          [80, 96, 72].map(w => (
+          [80, 96, 72].map((w) => (
             <div key={w} className="h-6 rounded-full bg-ink/5 animate-pulse" style={{ width: w }} />
           ))
         ) : jobContexts.length === 0 ? (
           <span className="text-xs text-mute italic">No contexts configured.</span>
         ) : (
-          (jobContexts as JobContextSetting[]).map(ctx => (
+          (jobContexts as JobContextSetting[]).map((ctx) => (
             <button
               key={ctx.slug}
               onClick={() =>
@@ -218,9 +228,7 @@ export function VillainSelection() {
       {isError && <p className="text-sm text-red-400">Could not load tasks.</p>}
 
       {!isLoading && !isError && sorted.length === 0 && (
-        <p className="text-sm text-mute">
-          No open tasks. Add one from the Tasks page.
-        </p>
+        <p className="text-sm text-mute">No open tasks. Add one from the Tasks page.</p>
       )}
 
       {current && (
@@ -267,7 +275,7 @@ export function VillainSelection() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setDeferOpen(o => !o)}
+                onClick={() => setDeferOpen((o) => !o)}
                 disabled={deferMutation.isPending}
                 className="px-3 py-2 rounded-lg border border-ink/15 text-ink-2 text-sm hover:border-ink/30 disabled:opacity-50 disabled:cursor-not-allowed"
               >

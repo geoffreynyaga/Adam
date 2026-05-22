@@ -1,4 +1,5 @@
-import { daysFromNow, formatMinutes } from '@/lib/datetime';
+import { daysFromNow } from '@/lib/datetime';
+import { Priority, getShirtSize, getThemeTier, shouldShowComment } from '@/lib/taskThemes';
 
 import { BossIndicator } from '@/components/ui/BossIndicator';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -19,28 +20,6 @@ function preciseCountdown(deadline: string): { label: string; overdue: boolean }
   if (h > 0) parts.push(`${h}h`);
   if (m > 0 || parts.length === 0) parts.push(`${m}m`);
   return { label: overdue ? `+${parts.join(' ')}` : parts.join(' '), overdue };
-}
-
-/** Inline hourglass icon — communicates "work needed", not elapsed time. */
-function HourglassIcon({ className = '' }: { className?: string }) {
-  return (
-    <svg
-      width="11"
-      height="13"
-      viewBox="0 0 11 13"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="M1 1h9M1 12h9M2.5 1v2.5C2.5 5 5.5 6.5 5.5 6.5S8.5 5 8.5 3.5V1M2.5 12V9.5C2.5 8 5.5 6.5 5.5 6.5S8.5 8 8.5 9.5V12"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
 }
 
 interface VillainCardProps {
@@ -91,12 +70,12 @@ function getUrgencyMeta(deadline?: string): UrgencyMeta {
     days === null
       ? null
       : days < 0
-      ? `${Math.abs(days)}d overdue`
-      : days === 0
-      ? 'Due today'
-      : days === 1
-      ? 'Due tomorrow'
-      : null;
+        ? `${Math.abs(days)}d overdue`
+        : days === 0
+          ? 'Due today'
+          : days === 1
+            ? 'Due tomorrow'
+            : null;
 
   return {
     label,
@@ -106,15 +85,27 @@ function getUrgencyMeta(deadline?: string): UrgencyMeta {
 }
 
 function TaskMetaRow({ task, dark }: { task: Task; dark: boolean }) {
-  const contextClass = dark ? 'text-[#6B7280] text-[11px] uppercase tracking-wider' : 'text-xs text-[#9CA3AF] font-medium';
+  const contextClass = dark
+    ? 'text-[#6B7280] text-[11px] uppercase tracking-wider'
+    : 'text-xs text-[#9CA3AF] font-medium';
+  const tier = getThemeTier(task.priority as Priority);
+  const shirt = getShirtSize(task.estimatedMinutes);
 
   return (
     <div className="flex items-center gap-2 flex-wrap mt-3 mb-3">
       <span className={contextClass}>{task.jobContext.replace('_', ' ')}</span>
-      {dark && (
+      <span className={dark ? 'text-[#4B5563] text-[11px]' : 'text-[#D1D5DB] text-[11px]'}>·</span>
+      <span className={dark ? 'text-[#6B7280] text-[11px]' : 'text-xs text-[#9CA3AF]'}>
+        {tier.shortLabel}
+      </span>
+      {shirt && (
         <>
-          <span className="text-[#4B5563] text-[11px]">·</span>
-          <span className="text-[#6B7280] text-[11px]">P{task.priority}</span>
+          <span className={dark ? 'text-[#4B5563] text-[11px]' : 'text-[#D1D5DB] text-[11px]'}>
+            ·
+          </span>
+          <span className={dark ? 'text-[#6B7280] text-[11px]' : 'text-xs text-[#9CA3AF]'}>
+            {shirt}
+          </span>
         </>
       )}
     </div>
@@ -122,40 +113,31 @@ function TaskMetaRow({ task, dark }: { task: Task; dark: boolean }) {
 }
 
 function TimeRow({
-  estimatedMinutes,
   countdown,
   dark,
   critical,
 }: {
-  estimatedMinutes: number;
   countdown: { label: string; overdue: boolean } | null;
   dark: boolean;
   critical?: boolean;
 }) {
+  if (!countdown) return null;
   const borderClass = dark ? 'border-[#1F2937]' : 'border-stone-100';
-  const iconClass = dark ? 'text-[#4B5563]' : 'text-[#D1D5DB]';
-  const textClass = dark ? 'text-[#6B7280]' : 'text-[#9CA3AF]';
   const countdownClass = dark
-    ? countdown?.overdue
+    ? countdown.overdue
       ? 'text-[#EA580C]'
       : 'text-[#6B7280]'
-    : countdown?.overdue
-    ? critical
-      ? 'text-[#DC2626]'
-      : 'text-[#D97706]'
-    : 'text-[#9CA3AF]';
+    : countdown.overdue
+      ? critical
+        ? 'text-[#DC2626]'
+        : 'text-[#D97706]'
+      : 'text-[#9CA3AF]';
 
   return (
-    <div className={`mt-3 pt-3 border-t ${borderClass} flex items-center justify-between`}>
-      <div className="flex items-center gap-1.5">
-        <HourglassIcon className={iconClass} />
-        <span className={`${textClass} text-[11px]`}>{formatMinutes(estimatedMinutes)}</span>
-      </div>
-      {countdown && (
-        <span className={`text-[11px] font-bold tabular-nums ${countdownClass}`}>
-          {countdown.label}
-        </span>
-      )}
+    <div className={`mt-3 pt-3 border-t ${borderClass} flex items-center justify-end`}>
+      <span className={`text-[11px] font-bold tabular-nums ${countdownClass}`}>
+        {countdown.label}
+      </span>
     </div>
   );
 }
@@ -171,7 +153,6 @@ function FeaturedVillainCard({
   countdown: { label: string; overdue: boolean } | null;
   onClick: () => void;
 }) {
-  const isBoss = task.villainLevel === 'boss';
   return (
     <div
       onClick={onClick}
@@ -180,7 +161,7 @@ function FeaturedVillainCard({
       <div className="flex items-start justify-between mb-5">
         <div className="flex items-center gap-2.5">
           <TaskSourceIcon source={task.source} size={20} />
-          {isBoss && <BossIndicator />}
+          {task.isBossOfDay && <BossIndicator />}
         </div>
         {urgencyLabel && <HandDrawnBadge label={urgencyLabel} />}
       </div>
@@ -188,6 +169,10 @@ function FeaturedVillainCard({
       <p className="text-white font-bold text-xl leading-snug group-hover:text-[#EA580C] transition-colors duration-200">
         {task.title}
       </p>
+
+      {shouldShowComment(task) && task.nudge && (
+        <p className="text-[#6B7280] text-[12px] mt-1 leading-snug italic">{task.nudge}</p>
+      )}
 
       {task.project ? (
         <div className="flex items-center gap-1.5 mt-1 mb-5">
@@ -200,7 +185,7 @@ function FeaturedVillainCard({
 
       <TaskMetaRow task={task} dark />
       <ProgressBar value={task.progress} />
-      <TimeRow estimatedMinutes={task.estimatedMinutes} countdown={countdown} dark />
+      <TimeRow countdown={countdown} dark />
     </div>
   );
 }
@@ -242,6 +227,10 @@ function StandardVillainCard({
         {task.title}
       </p>
 
+      {shouldShowComment(task) && task.nudge && (
+        <p className="text-[#9CA3AF] text-[11px] mt-1 leading-snug italic">{task.nudge}</p>
+      )}
+
       {task.project && (
         <div className="flex items-center gap-1.5 mt-1">
           <span className="text-[#D1D5DB] select-none text-xs font-mono">└</span>
@@ -251,12 +240,7 @@ function StandardVillainCard({
 
       <TaskMetaRow task={task} dark={false} />
       <ProgressBar value={task.progress} />
-      <TimeRow
-        estimatedMinutes={task.estimatedMinutes}
-        countdown={countdown}
-        dark={false}
-        critical={urgency.isCritical}
-      />
+      <TimeRow countdown={countdown} dark={false} critical={urgency.isCritical} />
     </div>
   );
 }
@@ -277,11 +261,6 @@ export function VillainCard({ task, featured = false, onClick }: VillainCardProp
   }
 
   return (
-    <StandardVillainCard
-      task={task}
-      urgency={urgency}
-      countdown={countdown}
-      onClick={onClick}
-    />
+    <StandardVillainCard task={task} urgency={urgency} countdown={countdown} onClick={onClick} />
   );
 }
