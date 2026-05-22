@@ -15,16 +15,25 @@ logger = logging.getLogger(__name__)
 @shared_task(name='tasks.clear_boss_of_day')
 def clear_boss_of_day() -> dict:
     """
-    Clear is_boss_of_day on every task at the user's local midnight. The boss
-    designation is per-day; yesterday's boss should not linger as today's
-    framing.
+    Clear is_boss_of_day on every ACTIVE task at the user's local midnight.
+    The boss designation is per-day; yesterday's still-active boss should not
+    linger as today's framing.
+
+    Completed boss-of-day tasks are intentionally preserved — the flag is a
+    permanent training trail of "which tasks did the user deem the boss",
+    and wiping it on completed rows would lose that history.
 
     Uses .update() so no save()/signal recursion. Returns a summary for logs.
     """
-    from tasks.models import Task
+    from tasks.models import Task, TaskStatus
 
-    cleared = Task.objects.filter(is_boss_of_day=True).update(is_boss_of_day=False)
-    logger.info('tasks.clear_boss_of_day: cleared %d task(s)', cleared)
+    cleared = (
+        Task.objects
+        .filter(is_boss_of_day=True)
+        .exclude(status=TaskStatus.COMPLETED)
+        .update(is_boss_of_day=False)
+    )
+    logger.info('tasks.clear_boss_of_day: cleared %d active task(s)', cleared)
     return {'cleared': cleared}
 
 

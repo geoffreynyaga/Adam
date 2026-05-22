@@ -248,7 +248,13 @@ class Task(models.Model):
     is_boss_of_day = models.BooleanField(
         default=False,
         db_index=True,
-        help_text='When True, this task renders as the dramatic full-width boss card. Max one True per user at a time; setting True on another task clears the previous. Auto-clears at local midnight and on completion.',
+        help_text=(
+            'When True, this task renders as the dramatic full-width boss card. '
+            'Max one ACTIVE True per user at a time; setting True on another active task '
+            'clears the previous active boss (completed bosses keep the flag as training '
+            'history). Cleared automatically on defer or snooze. Persists on completion. '
+            'Midnight Celery reset only clears active tasks.'
+        ),
     )
 
     objects = models.Manager()
@@ -353,20 +359,31 @@ class Task(models.Model):
             if ctx_id:
                 self.context_id = ctx_id
 
-        # Boss-of-day: completing a task always clears its own flag, so a
-        # completed task never sits as today's boss.
-        if self.is_boss_of_day and self.status == TaskStatus.COMPLETED:
-            self.is_boss_of_day = False
+        # Boss-of-day: defer or snooze always strips the flag. A task that is
+        # explicitly hidden from today's list cannot also be today's boss.
+        # Completion is intentionally NOT auto-cleared: completed bosses retain
+        # the flag as a permanent training trail. The midnight Celery job only
+        # wipes active tasks, and the bulk single-boss enforcer below excludes
+        # completed rows so prior bosses are never overwritten.
+        if self.is_boss_of_day:
+            from django.utils import timezone as _tz
+            _now = _tz.now()
+            if self.snoozed_until and self.snoozed_until > _now:
+                self.is_boss_of_day = False
+            elif self.deferred_until and self.deferred_until > _now:
+                self.is_boss_of_day = False
 
         super().save(*args, **kwargs)
 
-        # Enforce single boss-of-day per user. .update() bypasses save()/signals
-        # so this cannot recurse. Skipped when created_by is None (orphaned tasks).
-        if self.is_boss_of_day and self.created_by_id:
+        # Enforce single ACTIVE boss-of-day per user. .update() bypasses
+        # save()/signals so this cannot recurse. Skipped when created_by is
+        # None (orphaned tasks). Completed bosses are excluded so historical
+        # training data is preserved across promotions.
+        if self.is_boss_of_day and self.created_by_id and self.status != TaskStatus.COMPLETED:
             Task.objects.filter(
                 created_by_id=self.created_by_id,
                 is_boss_of_day=True,
-            ).exclude(pk=self.pk).update(is_boss_of_day=False)
+            ).exclude(pk=self.pk).exclude(status=TaskStatus.COMPLETED).update(is_boss_of_day=False)
 
     def __str__(self) -> str:
         return self.title

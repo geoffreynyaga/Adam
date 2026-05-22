@@ -631,8 +631,8 @@ class BossOfDayCompletedValidationTest(TestCase):
         self.assertIn('is_boss_of_day', cm.exception.message_dict)
         self.assertIn('Completed tasks', str(cm.exception.message_dict['is_boss_of_day']))
 
-    def test_active_to_completed_with_boss_flag_auto_clears(self):
-        """The natural active->completed transition silently clears the flag."""
+    def test_active_to_completed_keeps_boss_flag_for_training(self):
+        """Completing a boss-of-day task RETAINS the flag as training history."""
         task = mixer.blend(
             Task,
             title=mixer.faker.sentence(nb_words=3),
@@ -641,16 +641,17 @@ class BossOfDayCompletedValidationTest(TestCase):
             status=TaskStatus.ACTIVE,
             is_boss_of_day=True,
         )
-        # Reload so _original_status reflects DB state (active).
         task = Task.objects.get(pk=task.pk)
         self.assertTrue(task.is_boss_of_day)
 
         task.status = TaskStatus.COMPLETED
-        # full_clean should NOT raise — the transition is allowed.
         task.full_clean()
         task.save()
         task.refresh_from_db()
-        self.assertFalse(task.is_boss_of_day, 'save() should silently clear the flag on completion')
+        self.assertTrue(
+            task.is_boss_of_day,
+            'completed boss tasks must keep the flag so historical "this was boss" data survives',
+        )
         self.assertEqual(task.status, TaskStatus.COMPLETED)
 
     def test_reopened_task_can_become_boss(self):
@@ -674,3 +675,144 @@ class BossOfDayCompletedValidationTest(TestCase):
         task.save()
         task.refresh_from_db()
         self.assertTrue(task.is_boss_of_day)
+
+
+class BossOfDayDeferSnoozeClearTest(TestCase):
+    """Deferring or snoozing a boss task strips the flag — it cannot be both today's
+    focus and hidden from today's list."""
+
+    def setUp(self):
+        self.user = make_user(email='boss-defer@example.com')
+
+    def _boss_task(self):
+        return mixer.blend(
+            Task,
+            title=mixer.faker.sentence(nb_words=3),
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.ACTIVE,
+            is_boss_of_day=True,
+        )
+
+    def test_defer_clears_boss_flag(self):
+        task = self._boss_task()
+        task = Task.objects.get(pk=task.pk)
+        task.deferred_until = timezone.now() + timedelta(days=1)
+        task.save()
+        task.refresh_from_db()
+        self.assertFalse(task.is_boss_of_day)
+
+    def test_snooze_clears_boss_flag(self):
+        task = self._boss_task()
+        task = Task.objects.get(pk=task.pk)
+        task.snoozed_until = timezone.now() + timedelta(hours=4)
+        task.save()
+        task.refresh_from_db()
+        self.assertFalse(task.is_boss_of_day)
+
+    def test_past_defer_does_not_clear(self):
+        """A defer_until in the past means the task is no longer hidden, so the
+        flag should survive — only a future-dated defer is an actual defer."""
+        task = self._boss_task()
+        task = Task.objects.get(pk=task.pk)
+        task.deferred_until = timezone.now() - timedelta(days=1)
+        task.save()
+        task.refresh_from_db()
+        self.assertTrue(task.is_boss_of_day)
+
+    def test_past_snooze_does_not_clear(self):
+        task = self._boss_task()
+        task = Task.objects.get(pk=task.pk)
+        task.snoozed_until = timezone.now() - timedelta(hours=1)
+        task.save()
+        task.refresh_from_db()
+        self.assertTrue(task.is_boss_of_day)
+
+
+class BossOfDayBulkClearPreservesCompletedTest(TestCase):
+    """Setting a new active boss must clear OTHER active bosses, but must
+    preserve completed boss history (training data)."""
+
+    def setUp(self):
+        self.user = make_user(email='boss-bulk@example.com')
+
+    def test_promoting_new_active_boss_preserves_completed_boss(self):
+        old_completed = mixer.blend(
+            Task,
+            title='Old completed boss',
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.COMPLETED,
+            completed_at=timezone.now() - timedelta(days=2),
+            is_boss_of_day=True,
+        )
+        old_active = mixer.blend(
+            Task,
+            title='Old still-active boss',
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.ACTIVE,
+            is_boss_of_day=True,
+        )
+        new = mixer.blend(
+            Task,
+            title='New boss today',
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.ACTIVE,
+            is_boss_of_day=False,
+        )
+
+        new = Task.objects.get(pk=new.pk)
+        new.is_boss_of_day = True
+        new.save()
+
+        old_completed.refresh_from_db()
+        old_active.refresh_from_db()
+        new.refresh_from_db()
+
+        self.assertTrue(
+            old_completed.is_boss_of_day,
+            'completed boss must keep flag — bulk-clear should exclude completed rows',
+        )
+        self.assertFalse(
+            old_active.is_boss_of_day,
+            'previously-active boss must be cleared so only one active boss exists',
+        )
+        self.assertTrue(new.is_boss_of_day)
+
+
+class ClearBossOfDayCeleryTest(TestCase):
+    """The midnight Celery wipe clears active boss flags but preserves completed ones."""
+
+    def setUp(self):
+        self.user = make_user(email='boss-celery@example.com')
+
+    def test_celery_clear_preserves_completed_boss(self):
+        from tasks.tasks import clear_boss_of_day
+
+        completed_boss = mixer.blend(
+            Task,
+            title='Yesterday completed boss',
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.COMPLETED,
+            completed_at=timezone.now(),
+            is_boss_of_day=True,
+        )
+        active_boss = mixer.blend(
+            Task,
+            title='Yesterday active boss',
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.ACTIVE,
+            is_boss_of_day=True,
+        )
+
+        result = clear_boss_of_day()
+
+        completed_boss.refresh_from_db()
+        active_boss.refresh_from_db()
+        self.assertEqual(result['cleared'], 1)
+        self.assertTrue(completed_boss.is_boss_of_day)
+        self.assertFalse(active_boss.is_boss_of_day)

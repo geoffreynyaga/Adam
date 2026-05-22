@@ -317,7 +317,10 @@ export function MissionBoard({
   // Hoist boss-of-day task above the bucket list so it renders as the
   // dramatic full-width card. Subtasks (parent set) are not eligible since
   // BossAlertCard expects a top-level task.
-  const bossTask = useMemo(() => visible.find((t) => t.isBossOfDay) ?? null, [visible]);
+  const bossTask = useMemo(
+    () => visible.find((t) => t.isBossOfDay && t.status === 'active') ?? null,
+    [visible],
+  );
 
   const grouped = useMemo(() => {
     const map = new Map<BucketId, Task[]>();

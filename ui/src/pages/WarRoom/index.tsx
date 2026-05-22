@@ -386,14 +386,16 @@ export function WarRoom() {
     const now = new Date();
 
     // 1. Overdue boss task — most overdue first (already sorted by deadline asc)
+    // Only active boss counts; completed bosses retain the flag for training
+    // history but should not surface in today's UI.
     const overdueBoss = orderedActiveTasks.find(
-      (t) => t.isBossOfDay && t.deadline && new Date(t.deadline) < now,
+      (t) => t.isBossOfDay && t.status === 'active' && t.deadline && new Date(t.deadline) < now,
     );
     if (overdueBoss) return overdueBoss;
 
     // 2. Boss task due today
     const todayBoss = orderedActiveTasks.find((t) => {
-      if (!t.isBossOfDay || !t.deadline) return false;
+      if (!t.isBossOfDay || t.status !== 'active' || !t.deadline) return false;
       return daysFromNow(t.deadline) === 0;
     });
     if (todayBoss) return todayBoss;

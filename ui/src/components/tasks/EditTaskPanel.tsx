@@ -480,7 +480,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
   // Check if a different task is already boss-of-day (warn before promoting)
   const existingBoss = useMemo(() => {
     const cached = queryClient.getQueryData<Task[]>(['tasks']) ?? [];
-    return cached.find((t) => t.isBossOfDay && t.id !== task?.id) ?? null;
+    return cached.find((t) => t.isBossOfDay && t.status === 'active' && t.id !== task?.id) ?? null;
   }, [queryClient, task?.id]);
 
   // Scope contacts to the task's job context
@@ -781,9 +781,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
           <SwitchRow
             title={isHighStakes ? 'Flagged' : 'High-stakes'}
             description={
-              isHighStakes
-                ? 'Pinned when due in ≤ 2 days.'
-                : 'Flag if slipping has real downside.'
+              isHighStakes ? 'Pinned when due in ≤ 2 days.' : 'Flag if slipping has real downside.'
             }
             checked={isHighStakes}
             onCheckedChange={setIsHighStakes}
