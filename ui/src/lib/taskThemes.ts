@@ -39,8 +39,8 @@ export const TASK_THEMES: Record<TaskThemeKey, Record<Priority, ThemeTier>> = {
       Icon: Glasses,
     },
     3: {
-      label: 'Grad Student Problem',
-      shortLabel: 'Grad Student',
+      label: 'Masters Problem',
+      shortLabel: 'Masters',
       iconKey: 'graduate_cap',
       Icon: GraduationCap,
     },

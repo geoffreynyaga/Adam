@@ -15,7 +15,7 @@ SHAME_PHRASES = ['you failed', 'you missed', "you didn't", 'you forgot', 'you ig
 PRIORITY_LABELS = {
     1: 'P1 Einstein Emergency',
     2: 'P2 Professor Problem',
-    3: 'P3 Grad Student Grind',
+    3: 'P3 Masters Grind',
     4: 'P4 Undergrad Urgency',
     5: 'P5 Kindergarten Concern',
 }
