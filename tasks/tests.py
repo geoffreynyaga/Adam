@@ -516,3 +516,161 @@ class TaskDepthGuardTest(APITestCase):
         leaf = Task(title='Would be grandchild', parent=self.sub, created_by=self.user)
         with self.assertRaises(ValidationError):
             leaf.save()
+
+
+# ─── Boss-of-day validation ───────────────────────────────────────────────────
+#
+# Three rules enforced in Task.clean():
+#   1. Subtasks (parent set) cannot be is_boss_of_day=True.
+#   2. An already-completed task cannot be promoted to boss-of-day
+#      (detected via _original_status snapshot in __init__).
+#   3. The active->completed transition keeps the silent auto-clear in save()
+#      so completing an active boss-task just clears the flag, no error.
+
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.django import TestCase as HypothesisTestCase
+from mixer.backend.django import mixer
+
+from tasks.models import TaskStatus
+
+
+class BossOfDaySubtaskValidationTest(TestCase):
+    """Subtasks cannot be boss-of-day. Mirrors the existing is_high_stakes rule."""
+
+    def setUp(self):
+        self.user = make_user(email='boss-subtask@example.com')
+        self.parent = mixer.blend(
+            Task,
+            title=mixer.faker.sentence(nb_words=3),
+            created_by=self.user,
+            parent=None,
+        )
+
+    def test_subtask_boss_of_day_raises(self):
+        subtask = Task(
+            title='Sub problem',
+            parent=self.parent,
+            created_by=self.user,
+            is_boss_of_day=True,
+        )
+        with self.assertRaises(ValidationError) as cm:
+            subtask.full_clean()
+        self.assertIn('is_boss_of_day', cm.exception.message_dict)
+        self.assertIn('Subtasks cannot be boss', str(cm.exception.message_dict['is_boss_of_day']))
+
+    def test_top_level_boss_of_day_allowed(self):
+        top = Task(
+            title='Top problem',
+            created_by=self.user,
+            is_boss_of_day=True,
+        )
+        top.full_clean()
+        top.save()
+        self.assertTrue(top.is_boss_of_day)
+
+
+class BossOfDaySubtaskHypothesisTest(HypothesisTestCase):
+    """Property-based: any priority/title combo on a subtask is rejected."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = make_user(email='boss-subtask-hyp@example.com')
+        cls.parent = mixer.blend(
+            Task,
+            title='Parent for hypothesis',
+            created_by=cls.user,
+            parent=None,
+        )
+
+    @settings(
+        suppress_health_check=[HealthCheck.function_scoped_fixture],
+        max_examples=20,
+        deadline=None,
+    )
+    @given(
+        title=st.text(min_size=1, max_size=50).filter(lambda s: s.strip()),
+        priority=st.integers(min_value=1, max_value=5),
+    )
+    def test_subtask_boss_always_rejected(self, title, priority):
+        sub = Task(
+            title=title,
+            parent=self.parent,
+            priority=priority,
+            created_by=self.user,
+            is_boss_of_day=True,
+        )
+        with self.assertRaises(ValidationError):
+            sub.full_clean()
+
+
+class BossOfDayCompletedValidationTest(TestCase):
+    """Already-completed tasks cannot be promoted to boss-of-day."""
+
+    def setUp(self):
+        self.user = make_user(email='boss-completed@example.com')
+
+    def test_promote_completed_task_raises(self):
+        task = mixer.blend(
+            Task,
+            title=mixer.faker.sentence(nb_words=3),
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.COMPLETED,
+            completed_at=timezone.now(),
+            is_boss_of_day=False,
+        )
+        # Reload to refresh _original_status snapshot from DB.
+        task = Task.objects.get(pk=task.pk)
+        task.is_boss_of_day = True
+
+        with self.assertRaises(ValidationError) as cm:
+            task.full_clean()
+        self.assertIn('is_boss_of_day', cm.exception.message_dict)
+        self.assertIn('Completed tasks', str(cm.exception.message_dict['is_boss_of_day']))
+
+    def test_active_to_completed_with_boss_flag_auto_clears(self):
+        """The natural active->completed transition silently clears the flag."""
+        task = mixer.blend(
+            Task,
+            title=mixer.faker.sentence(nb_words=3),
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.ACTIVE,
+            is_boss_of_day=True,
+        )
+        # Reload so _original_status reflects DB state (active).
+        task = Task.objects.get(pk=task.pk)
+        self.assertTrue(task.is_boss_of_day)
+
+        task.status = TaskStatus.COMPLETED
+        # full_clean should NOT raise — the transition is allowed.
+        task.full_clean()
+        task.save()
+        task.refresh_from_db()
+        self.assertFalse(task.is_boss_of_day, 'save() should silently clear the flag on completion')
+        self.assertEqual(task.status, TaskStatus.COMPLETED)
+
+    def test_reopened_task_can_become_boss(self):
+        """Completed task -> active -> boss-of-day should work (no original-completed lock)."""
+        task = mixer.blend(
+            Task,
+            title=mixer.faker.sentence(nb_words=3),
+            created_by=self.user,
+            parent=None,
+            status=TaskStatus.COMPLETED,
+            is_boss_of_day=False,
+        )
+        task = Task.objects.get(pk=task.pk)
+        task.status = TaskStatus.ACTIVE
+        task.save()
+
+        # Re-fetch so _original_status snapshots as ACTIVE.
+        task = Task.objects.get(pk=task.pk)
+        task.is_boss_of_day = True
+        task.full_clean()
+        task.save()
+        task.refresh_from_db()
+        self.assertTrue(task.is_boss_of_day)
