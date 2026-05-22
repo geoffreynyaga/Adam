@@ -16,6 +16,7 @@ import { applyWikilinks } from '@/components/WikiLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Markdown } from '@/components/ui/Markdown';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { cn } from '@/lib/utils';
 import { getJobContexts } from '@/api/contexts.api';
 import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
@@ -218,43 +219,18 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           >
             High-stakes
           </label>
-          <div
-            className={cn(
-              'space-y-1.5',
-              isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0',
-            )}
+          <SwitchRow
+            title={isHighStakes ? 'Flagged' : 'High-stakes'}
+            description={
+              isHighStakes
+                ? 'Real downside if this slips.'
+                : 'Flag if slipping has real downside.'
+            }
+            checked={isHighStakes}
+            onCheckedChange={setIsHighStakes}
+            accent="rose"
+            className="rounded-md px-3 py-2"
           >
-            <button
-              type="button"
-              onClick={() => setIsHighStakes((v) => !v)}
-              className={cn(
-                'flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left text-xs transition-colors',
-                isHighStakes
-                  ? 'border-rose-200 bg-rose-50/70 text-rose-800'
-                  : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300',
-              )}
-              style={{ fontFamily: 'Inter, ui-sans-serif' }}
-            >
-              <span className="flex-1 leading-snug">
-                {isHighStakes
-                  ? 'Flagged — real downside if this slips.'
-                  : 'Flag if slipping has real downside.'}
-              </span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
-                  isHighStakes ? 'bg-rose-600' : 'bg-stone-300',
-                )}
-              >
-                <span
-                  className={cn(
-                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
-                    isHighStakes ? 'translate-x-4' : 'translate-x-0',
-                  )}
-                />
-              </span>
-            </button>
             {isHighStakes && (
               <input
                 type="text"
@@ -266,7 +242,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
             )}
-          </div>
+          </SwitchRow>
         </div>
 
         {/* AI description — read-only, shown only when present */}

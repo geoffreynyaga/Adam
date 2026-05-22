@@ -7,6 +7,7 @@ import { applyWikilinks } from '@/components/WikiLink';
 import { Markdown } from '@/components/ui/Markdown';
 import { ProjectDrawer } from '@/components/tasks/ProjectDrawer';
 import { ResponsiveOverlayPanel } from '@/components/ui/ResponsiveOverlayPanel';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { cn } from '@/lib/utils';
 import { getPeopleList } from '@/api/people.api';
 import {
@@ -777,44 +778,17 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
 
         {/* High-stakes */}
         <div>
-          <FieldLabel>High-stakes</FieldLabel>
-          <div
-            className={cn(
-              'space-y-2',
-              isHighStakes && 'md:grid md:grid-cols-2 md:gap-2 md:space-y-0',
-            )}
+          <SwitchRow
+            title={isHighStakes ? 'Flagged' : 'High-stakes'}
+            description={
+              isHighStakes
+                ? 'Pinned when due in ≤ 2 days.'
+                : 'Flag if slipping has real downside.'
+            }
+            checked={isHighStakes}
+            onCheckedChange={setIsHighStakes}
+            accent="rose"
           >
-            <button
-              type="button"
-              onClick={() => setIsHighStakes((v) => !v)}
-              className={cn(
-                'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors',
-                isHighStakes
-                  ? 'border-rose-200 bg-rose-50/70 text-rose-800'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300',
-              )}
-              style={{ fontFamily: 'Inter, ui-sans-serif' }}
-            >
-              <span className="flex-1 leading-snug">
-                {isHighStakes
-                  ? 'Flagged. Pinned when due in ≤ 2 days.'
-                  : 'Flag if slipping has real downside.'}
-              </span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
-                  isHighStakes ? 'bg-rose-600' : 'bg-stone-300',
-                )}
-              >
-                <span
-                  className={cn(
-                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
-                    isHighStakes ? 'translate-x-4' : 'translate-x-0',
-                  )}
-                />
-              </span>
-            </button>
             {isHighStakes && (
               <input
                 type="text"
@@ -826,47 +800,26 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
             )}
-          </div>
+          </SwitchRow>
         </div>
 
         {/* Boss of Day */}
         <div>
-          <FieldLabel>Boss of Day</FieldLabel>
           <div className="space-y-1.5">
-            <button
-              type="button"
-              disabled={bossMutation.isPending}
-              onClick={() => bossMutation.mutate(!task?.isBossOfDay)}
-              className={cn(
-                'flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors disabled:opacity-50',
-                task?.isBossOfDay
-                  ? 'border-orange-200 bg-orange-50/70 text-orange-800'
-                  : 'border-stone-200 bg-white text-stone-600 hover:border-stone-300',
-              )}
-              style={{ fontFamily: 'Inter, ui-sans-serif' }}
-            >
-              <span className="flex-1 leading-snug">
-                {bossMutation.isPending
+            <SwitchRow
+              title="Boss of Day"
+              description={
+                bossMutation.isPending
                   ? 'Updating...'
                   : task?.isBossOfDay
-                    ? 'Boss of Day — tap to clear.'
-                    : 'Set as Boss of Day.'}
-              </span>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'flex h-5 w-9 flex-none items-center rounded-full p-0.5 transition-colors',
-                  task?.isBossOfDay ? 'bg-orange-500' : 'bg-stone-300',
-                )}
-              >
-                <span
-                  className={cn(
-                    'h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
-                    task?.isBossOfDay ? 'translate-x-4' : 'translate-x-0',
-                  )}
-                />
-              </span>
-            </button>
+                    ? 'Clears with one tap when the day changes.'
+                    : 'Make this the one task that owns today.'
+              }
+              checked={!!task?.isBossOfDay}
+              onCheckedChange={(checked) => bossMutation.mutate(checked)}
+              disabled={bossMutation.isPending}
+              accent="orange"
+            />
             {!task?.isBossOfDay && existingBoss && (
               <p className="text-[11px] text-amber-600">
                 "{existingBoss.title.slice(0, 40)}" is already boss today. Promoting this will
@@ -878,7 +831,6 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
 
         {/* Defer */}
         <div>
-          <FieldLabel>Defer</FieldLabel>
           {isCurrentlyDeferred ? (
             <div className="flex items-center justify-between gap-2 rounded-lg border border-stone-200 px-3 py-2">
               <span className="text-sm text-stone-700">

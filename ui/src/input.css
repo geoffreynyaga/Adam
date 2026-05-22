@@ -178,6 +178,70 @@ body::before {
   .adam-toast-icon {
     color: #5A8A6E !important;
   }
+
+  .adam-switch {
+    position: relative;
+    display: inline-flex;
+    width: 40px;
+    height: 22px;
+    flex: 0 0 auto;
+    cursor: pointer;
+    align-items: center;
+    border: 1px solid #D6D3D1;
+    border-radius: 9999px;
+    background: #D6D3D1;
+    padding: 2px;
+    transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+
+  .adam-switch:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, .22);
+  }
+
+  .adam-switch:disabled {
+    cursor: not-allowed;
+    opacity: .55;
+  }
+
+  .adam-switch[data-state='checked'].adam-switch-orange {
+    border-color: #EA580C;
+    background: #EA580C;
+  }
+
+  .adam-switch[data-state='checked'].adam-switch-rose {
+    border-color: #E11D48;
+    background: #E11D48;
+  }
+
+  .adam-switch-thumb {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, .22);
+    transform: translateX(0);
+    transition: transform .16s ease;
+  }
+
+  .adam-switch[data-state='checked'] .adam-switch-thumb {
+    transform: translateX(18px);
+  }
+
+  .adam-switch-sm {
+    width: 36px;
+    height: 20px;
+  }
+
+  .adam-switch-sm .adam-switch-thumb {
+    width: 14px;
+    height: 14px;
+  }
+
+  .adam-switch-sm[data-state='checked'] .adam-switch-thumb {
+    transform: translateX(16px);
+  }
 }
 
 /* ─── Boss card motion ───────────────────────────────────────────────── */
