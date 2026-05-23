@@ -48,8 +48,8 @@ class GitHubConfigWriteSerializer(serializers.Serializer):
         except GithubException as exc:
             if exc.status == 401:
                 raise serializers.ValidationError(
-                    {"token": "Token is invalid or expired."}
-                ) from exc  # nosec B105 - "token" is form field key
+                    {"token": "Token is invalid or expired."}  # nosec B105 - "token" is form field key
+                ) from exc
             raise serializers.ValidationError(
                 {"token": f"GitHub API error: {exc.data.get('message', str(exc))}"}
             ) from exc
@@ -127,6 +127,7 @@ class GitHubPRSerializer(serializers.ModelSerializer):
             "title",
             "url",
             "state",
+            "matches_tracking",
             "is_merged",
             "closed_at",
             "merged_at",
@@ -185,6 +186,7 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
             "title",
             "url",
             "state",
+            "matches_tracking",
             "closed_at",
             "author",
             "labels",
