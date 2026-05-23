@@ -51,6 +51,7 @@ export interface LinkedTask {
   title: string;
   status: string;
   priority: number;
+  project_title: string | null;
 }
 
 export interface GitHubPRItem {
@@ -71,6 +72,7 @@ export interface GitHubPRItem {
   project_title: string | null;
   project_id: number | null;
   active_tasks: LinkedTask[];
+  related_tasks: LinkedTask[];
   has_suggestion: boolean;
 }
 
@@ -92,6 +94,7 @@ export interface GitHubIssueItem {
   project_title: string | null;
   project_id: number | null;
   active_tasks: LinkedTask[];
+  related_tasks: LinkedTask[];
   has_suggestion: boolean;
 }
 

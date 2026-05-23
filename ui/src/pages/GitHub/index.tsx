@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getGitHubActivity,
@@ -7,6 +8,7 @@ import {
   getGitHubIssueComments,
   triggerGitHubSync,
   type GitHubComment,
+  type LinkedTask,
   type GitHubPRItem,
   type GitHubIssueItem,
 } from '@/api/integrations.api';
@@ -189,6 +191,40 @@ function CommentBubble({ comment }: { comment: GitHubComment }) {
   );
 }
 
+function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
+  if (!tasks.length) return null;
+
+  const visible = tasks.slice(0, 3);
+  const extra = tasks.length - visible.length;
+
+  return (
+    <div className="mt-3 border-t border-ink/10 pt-3">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-mute">
+          Related tasks
+          <span className="ml-1.5 font-normal tracking-normal text-mute">{tasks.length}</span>
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {visible.map(task => (
+          <span
+            key={task.id}
+            className="max-w-full truncate rounded bg-ink/5 px-2 py-1 text-[11px] text-ink-2"
+            title={task.title}
+          >
+            {task.title}
+          </span>
+        ))}
+        {extra > 0 && (
+          <span className="rounded bg-ink/5 px-2 py-1 text-[11px] text-mute">
+            +{extra} more
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function CommentsSection({ type, id }: { type: ItemType; id: number }) {
   const { data, isLoading, isError } = useQuery({
     queryKey: ['github-comments', type, id],
@@ -262,17 +298,19 @@ function DetailPanel({
 
   const { type, data } = selected;
   const number = prNumber(selected);
+  const relatedTasks = data.related_tasks ?? [];
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 overflow-y-auto rounded-t-[24px] bg-white/60 md:rounded-none md:bg-transparent">
       {/* Header */}
       <div className="sticky top-0 z-10 border-b border-ink/10 bg-white px-4 py-4 md:px-5">
         <button
           type="button"
           onClick={onBack}
-          className="mb-3 inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-ink-2 hover:bg-ink/5 md:hidden"
+          className="mb-3 inline-flex items-center gap-1.5 rounded px-1 py-1 text-sm font-medium text-[#5B6FA8] transition-colors hover:text-[#334C86] hover:underline md:hidden"
+          aria-label="Back to GitHub list"
         >
-          <span aria-hidden="true">&lt;</span>
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
           GitHub
         </button>
         <div className="flex items-start justify-between gap-3">
@@ -312,6 +350,8 @@ function DetailPanel({
             ))}
           </div>
         )}
+
+        <RelatedTasksHeader tasks={relatedTasks} />
       </div>
 
       <div className="space-y-5 px-4 py-4 md:px-5">
@@ -339,24 +379,6 @@ function DetailPanel({
           <section>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Description</p>
             <Md>{data.body}</Md>
-          </section>
-        )}
-
-        {/* Linked project + tasks */}
-        {data.project_title && (
-          <section>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Project</p>
-            <p className="text-xs font-medium text-ink-2 mb-2">{data.project_title}</p>
-            {data.active_tasks.length > 0 && (
-              <ul className="space-y-1.5">
-                {data.active_tasks.map(task => (
-                  <li key={task.id} className="flex items-start gap-2">
-                    <span className="mt-0.5 w-1 h-1 rounded-full bg-stone-300 flex-shrink-0" />
-                    <span className="text-xs text-ink-2">{task.title}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         )}
 

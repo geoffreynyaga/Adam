@@ -57,7 +57,7 @@ def test_poll_github_schedule_runs_every_two_hours_from_9am_to_7pm_eat():
 
 
 @pytest.mark.django_db
-def test_github_activity_counts_active_tasks_linked_to_visible_repo_projects():
+def test_github_activity_returns_related_tasks_that_reference_items():
     user = make_user()
     repo = TrackedRepo.objects.create(user=user, repo_full_name="canonical/multipass")
     linked_project = Project.objects.create(title="Tracked GitHub work", created_by=user)
@@ -87,17 +87,33 @@ def test_github_activity_counts_active_tasks_linked_to_visible_repo_projects():
         last_activity_at=now,
     )
     Task.objects.create(
-        title="Respond to review",
+        title="Legacy project task without PR reference",
         project=linked_project,
         source=TaskSource.GITHUB,
         status=TaskStatus.ACTIVE,
         created_by=user,
     )
     Task.objects.create(
+        title="Review PR #4888",
+        project=None,
+        source=TaskSource.MANUAL,
+        status=TaskStatus.ACTIVE,
+        created_by=user,
+    )
+    Task.objects.create(
         title="Completed tracked task",
-        project=linked_project,
+        ai_description="https://github.com/canonical/multipass/pull/4888",
+        project=None,
         source=TaskSource.GITHUB,
         status=TaskStatus.COMPLETED,
+        created_by=user,
+    )
+    Task.objects.create(
+        title="Investigate crash report",
+        ai_description="https://github.com/canonical/multipass/issues/12",
+        project=None,
+        source=TaskSource.MANUAL,
+        status=TaskStatus.ACTIVE,
         created_by=user,
     )
     Task.objects.create(
@@ -113,7 +129,14 @@ def test_github_activity_counts_active_tasks_linked_to_visible_repo_projects():
     assert response.status_code == 200
     assert response.data["stats"]["open_prs"] == 1
     assert response.data["stats"]["open_issues"] == 1
-    assert response.data["stats"]["active_tasks"] == 1
+    assert response.data["stats"]["active_tasks"] == 2
+    assert [task["title"] for task in response.data["prs"][0]["related_tasks"]] == [
+        "Review PR #4888",
+        "Completed tracked task",
+    ]
+    assert [task["title"] for task in response.data["issues"][0]["related_tasks"]] == [
+        "Investigate crash report",
+    ]
 
 
 @pytest.mark.django_db

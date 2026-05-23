@@ -1,8 +1,10 @@
+from django.db.models import Q
 from github import Auth, Github, GithubException
 from rest_framework import serializers
 
 from core.models import JobContext
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo
+from tasks.models import Task, TaskStatus
 
 
 class GitHubConfigStatusSerializer(serializers.Serializer):
@@ -98,6 +100,63 @@ class LinkedTaskSerializer(serializers.Serializer):
     title = serializers.CharField()
     status = serializers.CharField()
     priority = serializers.IntegerField()
+    project_title = serializers.CharField(allow_null=True)
+
+
+def _task_reference_query(*, repo_name: str, url: str, number: int, item_type: str) -> Q:
+    if item_type == "pr":
+        fragments = [
+            url,
+            f"/pull/{number}",
+            f"pull/{number}",
+            f"PR #{number}",
+            f"PR#{number}",
+            f"pull request #{number}",
+            f"{repo_name}#{number}",
+        ]
+    else:
+        fragments = [
+            url,
+            f"/issues/{number}",
+            f"issues/{number}",
+            f"issue #{number}",
+            f"issue#{number}",
+            f"{repo_name}#{number}",
+        ]
+
+    query = Q()
+    for fragment in fragments:
+        query |= Q(title__icontains=fragment) | Q(ai_description__icontains=fragment)
+    return query
+
+
+def related_tasks_for_github_item(obj, *, item_type: str, limit: int | None = None) -> list[dict]:
+    number = obj.pr_number if item_type == "pr" else obj.issue_number
+    qs = (
+        Task.objects.filter(created_by=obj.repo.user, parent__isnull=True)
+        .filter(
+            _task_reference_query(
+                repo_name=obj.repo.repo_full_name,
+                url=obj.url,
+                number=number,
+                item_type=item_type,
+            )
+        )
+        .select_related("project")
+    )
+
+    tasks = [
+        {
+            "id": task.id,
+            "title": task.title,
+            "status": task.status,
+            "priority": task.priority,
+            "project_title": task.project.title if task.project else None,
+        }
+        for task in qs
+    ]
+    tasks.sort(key=lambda task: (task["status"] != TaskStatus.ACTIVE, task["priority"], task["title"]))
+    return tasks[:limit] if limit else tasks
 
 
 class GitHubPRSerializer(serializers.ModelSerializer):
@@ -110,6 +169,7 @@ class GitHubPRSerializer(serializers.ModelSerializer):
         source="linked_project.id", allow_null=True, read_only=True
     )
     active_tasks = serializers.SerializerMethodField()
+    related_tasks = serializers.SerializerMethodField()
     has_suggestion = serializers.SerializerMethodField()
 
     class Meta:
@@ -131,6 +191,7 @@ class GitHubPRSerializer(serializers.ModelSerializer):
             "project_title",
             "project_id",
             "active_tasks",
+            "related_tasks",
             "has_suggestion",
         ]
 
@@ -146,6 +207,9 @@ class GitHubPRSerializer(serializers.ModelSerializer):
         )
         return list(tasks)
 
+    def get_related_tasks(self, obj):
+        return related_tasks_for_github_item(obj, item_type="pr")
+
     def get_has_suggestion(self, obj):
         return bool(obj.ai_suggestion)
 
@@ -160,6 +224,7 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
         source="linked_project.id", allow_null=True, read_only=True
     )
     active_tasks = serializers.SerializerMethodField()
+    related_tasks = serializers.SerializerMethodField()
     has_suggestion = serializers.SerializerMethodField()
 
     class Meta:
@@ -181,6 +246,7 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
             "project_title",
             "project_id",
             "active_tasks",
+            "related_tasks",
             "has_suggestion",
         ]
 
@@ -195,6 +261,9 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
             "id", "title", "status", "priority"
         )
         return list(tasks)
+
+    def get_related_tasks(self, obj):
+        return related_tasks_for_github_item(obj, item_type="issue")
 
     def get_has_suggestion(self, obj):
         return bool(obj.ai_suggestion)

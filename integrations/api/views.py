@@ -16,10 +16,11 @@ from integrations.api.serializers import (
     GitHubIssueSerializer,
     GitHubPRSerializer,
     TrackedRepoSerializer,
+    related_tasks_for_github_item,
 )
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
 from integrations.services.github import sync_all_repos
-from tasks.models import Task, TaskStatus
+from tasks.models import TaskStatus
 
 logger = logging.getLogger(__name__)
 
@@ -254,37 +255,38 @@ class GitHubActivityView(APIView):
     def get(self, request: Request) -> Response:
         repos = TrackedRepo.objects.filter(user=request.user, is_active=True)
 
-        prs = (
+        prs = list(
             GitHubPR.objects.filter(repo__in=repos)
             .select_related("repo", "repo__context", "linked_project")
             .prefetch_related("linked_project__tasks")
             .order_by("-last_activity_at")
         )
-        issues = (
+        issues = list(
             GitHubIssue.objects.filter(repo__in=repos)
             .select_related("repo", "repo__context", "linked_project")
             .prefetch_related("linked_project__tasks")
             .order_by("-last_activity_at")
         )
 
-        linked_project_ids = set(
-            prs.exclude(linked_project_id__isnull=True).values_list("linked_project_id", flat=True)
-        )
-        linked_project_ids.update(
-            issues.exclude(linked_project_id__isnull=True).values_list(
-                "linked_project_id", flat=True
+        active_task_ids = set()
+        for pr in prs:
+            active_task_ids.update(
+                task["id"]
+                for task in related_tasks_for_github_item(pr, item_type="pr")
+                if task["status"] == TaskStatus.ACTIVE
             )
-        )
-        active_gh_tasks = Task.objects.filter(
-            project_id__in=linked_project_ids,
-            status=TaskStatus.ACTIVE,
-        ).count()
+        for issue in issues:
+            active_task_ids.update(
+                task["id"]
+                for task in related_tasks_for_github_item(issue, item_type="issue")
+                if task["status"] == TaskStatus.ACTIVE
+            )
 
         stats = {
-            "open_prs": prs.count(),
-            "open_issues": issues.count(),
+            "open_prs": len(prs),
+            "open_issues": len(issues),
             "repos_tracked": repos.count(),
-            "active_tasks": active_gh_tasks,
+            "active_tasks": len(active_task_ids),
         }
 
         return Response(

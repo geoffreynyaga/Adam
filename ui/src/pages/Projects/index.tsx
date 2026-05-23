@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -303,14 +304,15 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
   });
 
   return (
-    <div className="card-frost flex min-h-0 flex-1 flex-col overflow-hidden rounded-none border-x-0 md:rounded-[18px] md:border-x">
+    <div className="card-frost flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] border-x-0 md:rounded-[18px] md:border-x">
       <header className="flex flex-col gap-3 border-b border-ink/10 bg-white/40 px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex w-fit items-center gap-1 rounded px-2 py-1 text-xs font-medium text-ink-2 hover:bg-ink/5 md:hidden"
+          className="inline-flex w-fit items-center gap-1.5 rounded px-1 py-1 text-sm font-medium text-[#5B6FA8] transition-colors hover:text-[#334C86] hover:underline md:hidden"
+          aria-label="Back to projects list"
         >
-          <span aria-hidden="true">&lt;</span>
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
           Projects
         </button>
         <div className="min-w-0 flex-1">
