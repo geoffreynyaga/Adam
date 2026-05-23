@@ -1,13 +1,14 @@
 import type { JobContextSetting, SubTask, Task } from '@/types';
 import { cn } from '@/lib/utils';
 import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
-import { Priority, getThemeTier } from '@/lib/taskThemes';
+import { Priority } from '@/lib/taskThemes';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { updateTask } from '@/api/tasks.api';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
+import { TaskDifficultyChip } from '@/components/tasks/TaskDifficultyChip';
 
 type BucketId = 'pinned' | 'overdue' | 'soon' | 'week' | 'later' | 'none';
 
@@ -172,7 +173,7 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
           : undefined
       }
       className={cn(
-        'group grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
+        'group grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 overflow-hidden rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
         isBoss && 'bg-gradient-to-br from-peach/55 to-white/70',
         task.isHighStakes && 'ring-1 ring-rose-300/60',
       )}
@@ -193,7 +194,7 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
         <div className="flex flex-wrap items-center gap-2">
           <span
             className={cn(
-              'font-sans text-[14.5px] leading-snug tracking-[-0.005em] text-ink',
+              'min-w-0 max-w-full font-sans text-[14.5px] leading-snug tracking-[-0.005em] text-ink [overflow-wrap:anywhere]',
               isBoss ? 'font-semibold' : 'font-medium',
             )}
           >
@@ -228,21 +229,14 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
         )}
 
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-          {(() => {
-            const tier = getThemeTier(task.priority as Priority);
-            const TierIcon = tier.Icon;
-            return (
-              <Chip
-                className={cn(
-                  'inline-flex items-center gap-1 font-semibold tracking-[0.06em]',
-                  priorityChipClass(Number(task.priority)),
-                )}
-              >
-                <TierIcon size={10} aria-hidden="true" />
-                {tier.shortLabel}
-              </Chip>
-            );
-          })()}
+          <Chip
+            className={cn(
+              'inline-flex items-center gap-1 font-semibold tracking-[0.06em]',
+              priorityChipClass(Number(task.priority)),
+            )}
+          >
+            <TaskDifficultyChip priority={task.priority as Priority} iconSize={10} />
+          </Chip>
           {task.aiDescription && (
             <Chip className="bg-[rgba(110,102,201,.12)] text-[#4F46E5]">AI brief</Chip>
           )}

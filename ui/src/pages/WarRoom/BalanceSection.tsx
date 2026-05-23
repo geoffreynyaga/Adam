@@ -44,11 +44,11 @@ export function BalanceSection({ breakdown }: BalanceSectionProps) {
       className="card-frost px-5 py-5 md:px-6 md:py-5"
       style={{ borderRadius: 20 }}
     >
-      <div className="flex items-start justify-between gap-4 mb-2">
-        <div>
+      <div className="flex flex-col items-start gap-2 mb-2 md:flex-row md:justify-between md:gap-4">
+        <div className="min-w-0 w-full md:w-auto">
           <p className="eyebrow">Dual-job balance · this week</p>
           <h3
-            className="mt-1 text-ink m-0"
+            className="mt-1 text-ink m-0 max-w-none md:max-w-[19rem]"
             style={{ fontFamily: 'Fraunces, ui-serif', fontSize: 22, lineHeight: 1.25, fontWeight: 400 }}
           >
             The two flags you carry, and the third you keep dropping.
@@ -56,7 +56,7 @@ export function BalanceSection({ breakdown }: BalanceSectionProps) {
         </div>
         {tilt && (
           <span
-            className="text-primary flex-shrink-0"
+            className="text-primary flex-shrink-0 self-start md:self-auto"
             style={{
               fontFamily: 'Caveat, cursive',
               fontSize: 18,

@@ -8,7 +8,7 @@ export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="relative flex w-full h-screen overflow-hidden">
+    <div className="relative flex h-[100dvh] w-full max-w-full overflow-hidden">
       <Orbs />
       {/* Desktop sidebar — always visible */}
       <div className="hidden md:flex">
