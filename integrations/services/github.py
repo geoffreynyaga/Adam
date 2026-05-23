@@ -258,6 +258,7 @@ def _refresh_missing_prs(
 
         old_terminal = pr.state != "open" or pr.is_merged
         pr.state = gh_pr.state
+        pr.matches_tracking = False
         pr.is_merged = bool(getattr(gh_pr, "merged", False))
         pr.closed_at = getattr(gh_pr, "closed_at", None)
         pr.merged_at = getattr(gh_pr, "merged_at", None)
@@ -270,6 +271,7 @@ def _refresh_missing_prs(
         pr.save(
             update_fields=[
                 "state",
+                "matches_tracking",
                 "is_merged",
                 "closed_at",
                 "merged_at",
@@ -304,6 +306,7 @@ def _refresh_missing_issues(
 
         old_terminal = issue.state != "open"
         issue.state = gh_issue.state
+        issue.matches_tracking = False
         issue.closed_at = getattr(gh_issue, "closed_at", None)
         issue.title = gh_issue.title or issue.title
         issue.body = (gh_issue.body or "")[:3000]
@@ -314,6 +317,7 @@ def _refresh_missing_issues(
         issue.save(
             update_fields=[
                 "state",
+                "matches_tracking",
                 "closed_at",
                 "title",
                 "body",
@@ -445,6 +449,7 @@ def _process_pr(
     existing.body = item.body
     existing.url = item.html_url
     existing.state = item.state
+    existing.matches_tracking = True
     existing.is_merged = False
     existing.closed_at = None
     existing.merged_at = None
@@ -456,6 +461,7 @@ def _process_pr(
             "body",
             "url",
             "state",
+            "matches_tracking",
             "is_merged",
             "closed_at",
             "merged_at",
@@ -540,6 +546,7 @@ def _process_issue(
     existing.body = item.body
     existing.url = item.html_url
     existing.state = item.state
+    existing.matches_tracking = True
     existing.closed_at = None
     existing.author = item.author
     existing.labels = item.labels
@@ -549,6 +556,7 @@ def _process_issue(
             "body",
             "url",
             "state",
+            "matches_tracking",
             "closed_at",
             "author",
             "labels",

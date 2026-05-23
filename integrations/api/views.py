@@ -287,7 +287,7 @@ class GitHubActivityView(APIView):
         visible_prs = [
             pr
             for pr in prs
-            if pr.state == "open"
+            if (pr.state == "open" and pr.matches_tracking)
             or any(
                 task["status"] == TaskStatus.ACTIVE
                 for task in related_task_dicts(pr, item_type="pr")
@@ -296,7 +296,7 @@ class GitHubActivityView(APIView):
         visible_issues = [
             issue
             for issue in issues
-            if issue.state == "open"
+            if (issue.state == "open" and issue.matches_tracking)
             or any(
                 task["status"] == TaskStatus.ACTIVE
                 for task in related_task_dicts(issue, item_type="issue")

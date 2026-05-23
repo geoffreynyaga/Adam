@@ -62,6 +62,7 @@ export interface GitHubPRItem {
   title: string;
   url: string;
   state: string;
+  matches_tracking: boolean;
   is_merged: boolean;
   closed_at: string | null;
   merged_at: string | null;
@@ -87,6 +88,7 @@ export interface GitHubIssueItem {
   title: string;
   url: string;
   state: string;
+  matches_tracking: boolean;
   closed_at: string | null;
   author: string;
   labels: string[];

@@ -278,6 +278,7 @@ def test_missing_open_pr_refresh_marks_merged_and_escalates_related_tasks():
     done.refresh_from_db()
 
     assert pr.state == "closed"
+    assert pr.matches_tracking is False
     assert pr.is_merged is True
     assert pr.merged_at == closed_at
     assert result.terminal_items == 1
