@@ -1,9 +1,8 @@
+import contextlib
 
 from ADAM.settings.base import *
 
 # from ADAM.settings.production import *
 
-try:
+with contextlib.suppress(ImportError):
     from ADAM.settings.local import *
-except ImportError:
-    pass

@@ -26,10 +26,10 @@ from core.models import JobContext
 
 User = get_user_model()
 
-FRONTMATTER_RE = re.compile(r'^---\n(.*?)\n---\n?', re.DOTALL)
+FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n?", re.DOTALL)
 
 # Files to skip -- not vault notes
-SKIP_NAMES = {'skills'}
+SKIP_NAMES = {"skills"}
 
 
 def _walk(prefix: str):
@@ -39,11 +39,11 @@ def _walk(prefix: str):
     except OSError:
         return
     for name in sorted(files):
-        if name.endswith('.md') and not name.startswith('.'):
-            yield f'{prefix}/{name}'
+        if name.endswith(".md") and not name.startswith("."):
+            yield f"{prefix}/{name}"
     for name in sorted(dirs):
-        if not name.startswith('.') and name not in SKIP_NAMES:
-            yield from _walk(f'{prefix}/{name}')
+        if not name.startswith(".") and name not in SKIP_NAMES:
+            yield from _walk(f"{prefix}/{name}")
 
 
 def _infer_type(parts: tuple) -> str:
@@ -51,21 +51,21 @@ def _infer_type(parts: tuple) -> str:
     Infer the note type from its path components (relative to the user notes root).
     e.g. ('job a', 'daily_logs', '2026-04-16.md') -> 'daily_log'
     """
-    name_stem = PurePosixPath(parts[-1]).stem if parts else ''
+    name_stem = PurePosixPath(parts[-1]).stem if parts else ""
     parts_lower = [p.lower() for p in parts]
 
-    if 'daily_logs' in parts_lower:
-        return 'daily_log'
-    if 'people' in parts_lower:
-        return 'people_page'
-    if name_stem == 'meetings':
-        return 'meetings_log'
-    if name_stem == 'progress':
-        return 'performance'
+    if "daily_logs" in parts_lower:
+        return "daily_log"
+    if "people" in parts_lower:
+        return "people_page"
+    if name_stem == "meetings":
+        return "meetings_log"
+    if name_stem == "progress":
+        return "performance"
     # index.md directly inside a project subfolder (depth >= 3: context/project/index.md)
-    if name_stem == 'index' and len(parts) >= 3:
-        return 'project_index'
-    return 'note'
+    if name_stem == "index" and len(parts) >= 3:
+        return "project_index"
+    return "note"
 
 
 def _parse(content: str) -> tuple[dict, str]:
@@ -79,35 +79,35 @@ def _parse(content: str) -> tuple[dict, str]:
             return {}, content
     except yaml.YAMLError:
         return {}, content
-    return fm, content[m.end():]
+    return fm, content[m.end() :]
 
 
 def _render(fm: dict, body: str) -> str:
     yaml_text = yaml.dump(fm, default_flow_style=False, allow_unicode=True, sort_keys=False)
-    return f'---\n{yaml_text}---\n\n{body.lstrip()}'
+    return f"---\n{yaml_text}---\n\n{body.lstrip()}"
 
 
 class Command(BaseCommand):
-    help = 'Inject missing YAML frontmatter into notes vault .md files.'
+    help = "Inject missing YAML frontmatter into notes vault .md files."
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--dry-run',
-            action='store_true',
-            help='Print what would change without writing any files.',
+            "--dry-run",
+            action="store_true",
+            help="Print what would change without writing any files.",
         )
         parser.add_argument(
-            '--user',
-            metavar='EMAIL',
-            help='Only process files for this user email (default: all active users).',
+            "--user",
+            metavar="EMAIL",
+            help="Only process files for this user email (default: all active users).",
         )
 
     def handle(self, *args, **options):
-        dry_run = options['dry_run']
-        user_email = options.get('user')
+        dry_run = options["dry_run"]
+        user_email = options.get("user")
 
         if dry_run:
-            self.stdout.write(self.style.WARNING('DRY RUN -- no files will be written'))
+            self.stdout.write(self.style.WARNING("DRY RUN -- no files will be written"))
 
         qs = User.objects.filter(is_active=True)
         if user_email:
@@ -115,28 +115,29 @@ class Command(BaseCommand):
 
         # Build notes_folder -> context_slug map once (shared across users)
         context_map = dict(
-            JobContext.objects.exclude(notes_folder='')
-            .values_list('notes_folder', 'slug')
+            JobContext.objects.exclude(notes_folder="").values_list("notes_folder", "slug")
         )
 
         total_checked = 0
         total_updated = 0
 
         for user in qs:
-            user_root = f'notes/{user.email}'
+            user_root = f"notes/{user.email}"
             updated, checked = self._process_user(user, user_root, context_map, dry_run)
             total_checked += checked
             total_updated += updated
-            self.stdout.write(
-                f'{user.email}: checked {checked}, updated {updated}'
+            self.stdout.write(f"{user.email}: checked {checked}, updated {updated}")
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"Done. Total checked: {total_checked}, updated: {total_updated}"
+                + (" (dry run)" if dry_run else "")
             )
+        )
 
-        self.stdout.write(self.style.SUCCESS(
-            f'Done. Total checked: {total_checked}, updated: {total_updated}'
-            + (' (dry run)' if dry_run else '')
-        ))
-
-    def _process_user(self, user, user_root: str, context_map: dict, dry_run: bool) -> tuple[int, int]:
+    def _process_user(
+        self, user, user_root: str, context_map: dict, dry_run: bool
+    ) -> tuple[int, int]:
         today = date.today().isoformat()
         checked = 0
         updated = 0
@@ -148,29 +149,29 @@ class Command(BaseCommand):
 
             try:
                 with default_storage.open(storage_path) as f:
-                    content = f.read().decode('utf-8')
+                    content = f.read().decode("utf-8")
             except Exception as exc:
-                self.stderr.write(f'  skip (read error) {storage_path}: {exc}')
+                self.stderr.write(f"  skip (read error) {storage_path}: {exc}")
                 continue
 
             fm, body = _parse(content)
             original_fm = dict(fm)
 
             # Infer defaults
-            context_folder = parts[0] if parts else ''
+            context_folder = parts[0] if parts else ""
             context_slug = context_map.get(context_folder, context_folder.lower())
             note_type = _infer_type(parts)
-            title = fm.get('title') or PurePosixPath(storage_path).stem.replace('-', ' ').title()
+            title = fm.get("title") or PurePosixPath(storage_path).stem.replace("-", " ").title()
 
             # Merge only missing fields -- never overwrite existing values
             defaults = {
-                'title': title,
-                'context': context_slug,
-                'type': note_type,
-                'created': today,
-                'last_edited': today,
-                'tags': [],
-                'related': [],
+                "title": title,
+                "context": context_slug,
+                "type": note_type,
+                "created": today,
+                "last_edited": today,
+                "tags": [],
+                "related": [],
             }
             changed = False
             for key, value in defaults.items():
@@ -186,14 +187,14 @@ class Command(BaseCommand):
 
             if dry_run:
                 added_keys = [k for k in defaults if k not in original_fm]
-                self.stdout.write(f'  would update {rel_to_root} (+{added_keys})')
+                self.stdout.write(f"  would update {rel_to_root} (+{added_keys})")
             else:
                 try:
                     if default_storage.exists(storage_path):
                         default_storage.delete(storage_path)
-                    default_storage.save(storage_path, ContentFile(new_content.encode('utf-8')))
-                    self.stdout.write(f'  updated {rel_to_root}')
+                    default_storage.save(storage_path, ContentFile(new_content.encode("utf-8")))
+                    self.stdout.write(f"  updated {rel_to_root}")
                 except Exception as exc:
-                    self.stderr.write(f'  failed to write {storage_path}: {exc}')
+                    self.stderr.write(f"  failed to write {storage_path}: {exc}")
 
         return updated, checked

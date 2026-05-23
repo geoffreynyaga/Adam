@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  Circle,
+  CircleX,
+  GitMerge,
+  GitPullRequestClosed,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+
 import {
   getGitHubActivity,
   getGitHubPRComments,
   getGitHubIssueComments,
   triggerGitHubSync,
   type GitHubComment,
+  type LinkedTask,
   type GitHubPRItem,
   type GitHubIssueItem,
 } from '@/api/integrations.api';
+import { PageWrapper } from '@/components/layout/PageWrapper';
 import { Button } from '@/components/ui/Button';
 import { Markdown } from '@/components/ui/Markdown';
-import { PageWrapper } from '@/components/layout/PageWrapper';
 
 const COMMENTS_STALE_MS = 2 * 60 * 1000; // 2 min in-memory cache — free re-click speed
+const EMPTY_PRS: GitHubPRItem[] = [];
+const EMPTY_ISSUES: GitHubIssueItem[] = [];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -108,6 +121,23 @@ function TypeBadge({ type }: { type: ItemType }) {
   );
 }
 
+function TerminalAttentionMark({ label, merged }: { label: string; merged: boolean }) {
+  const BaseIcon = merged ? GitMerge : GitPullRequestClosed;
+
+  return (
+    <span
+      className="relative inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#B45309]/10 text-[#8A3D06]"
+      title={`${label} with open related tasks`}
+      aria-label={`${label} with open related tasks`}
+    >
+      <BaseIcon size={13} strokeWidth={2.3} aria-hidden="true" />
+      <span className="absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white">
+        <CircleX size={13} className="text-[#B42318]" strokeWidth={2.8} aria-hidden="true" />
+      </span>
+    </span>
+  );
+}
+
 // ─── Item row ─────────────────────────────────────────────────────────────────
 
 function ItemRow({
@@ -124,25 +154,58 @@ function ItemRow({
   const number = type === 'pr'
     ? (item as GitHubPRItem).pr_number
     : (item as GitHubIssueItem).issue_number;
+  const relatedTasks = item.related_tasks ?? [];
+  const activeRelatedCount = relatedTasks.filter(task => task.status === 'active').length;
+  const terminalLabel = item.attention_label ?? (
+    type === 'pr' && (item as GitHubPRItem).is_merged
+      ? 'Merged'
+      : item.state === 'closed'
+        ? 'Closed'
+        : null
+  );
+  const needsAttention = item.requires_attention;
 
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 border-b border-stone-50 transition-colors ${
-        selected ? 'bg-orange-50' : 'hover:bg-white/40'
+      className={`relative w-full border-b border-stone-50 px-4 py-3 text-left transition-colors ${
+        selected
+          ? 'bg-orange-50'
+          : needsAttention
+            ? 'bg-[#B42318]/[0.04] hover:bg-[#B42318]/[0.07]'
+            : 'hover:bg-white/40'
       }`}
     >
+      {needsAttention && (
+        <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#B42318]" aria-hidden="true" />
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
+            {needsAttention && (
+              <TerminalAttentionMark
+                label={terminalLabel ?? 'Closed'}
+                merged={type === 'pr' && (item as GitHubPRItem).is_merged}
+              />
+            )}
             <TypeBadge type={type} />
             <span className="text-xs text-mute tabular-nums">#{number}</span>
+            {terminalLabel && (
+              <span className="rounded bg-[#B45309]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8A3D06]">
+                {terminalLabel}
+              </span>
+            )}
             {item.has_suggestion && (
               <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] flex-shrink-0" title="New activity needs response" />
             )}
           </div>
           <p className="text-sm text-ink font-medium leading-snug line-clamp-2">{item.title}</p>
           <p className="text-xs text-mute mt-1 truncate">{item.repo_name}</p>
+          {terminalLabel && activeRelatedCount > 0 && (
+            <p className="mt-1 text-[11px] font-medium text-[#8A3D06]">
+              {activeRelatedCount} task{activeRelatedCount === 1 ? '' : 's'} still open
+            </p>
+          )}
         </div>
         <div className="flex-shrink-0 text-right">
           <p className="text-xs text-mute">{timeAgo(item.last_activity_at)}</p>
@@ -186,6 +249,81 @@ function CommentBubble({ comment }: { comment: GitHubComment }) {
         <Md>{comment.body}</Md>
       </div>
     </div>
+  );
+}
+
+function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
+  const navigate = useNavigate();
+  if (!tasks.length) return null;
+
+  const visible = tasks.slice(0, 3);
+  const extra = tasks.length - visible.length;
+
+  return (
+    <div className="mt-3 border-t border-ink/10 pt-3">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-mute">
+          Related tasks
+          <span className="ml-1.5 font-normal tracking-normal text-mute">{tasks.length}</span>
+        </p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {visible.map(task => (
+          <button
+            key={task.id}
+            type="button"
+            onClick={() => navigate(`/ui/tasks/?task=${task.id}`)}
+            className="flex min-w-0 items-center gap-2 rounded bg-ink/5 px-2 py-1.5 text-left text-[11px] text-ink-2 transition-colors hover:bg-ink/10 hover:text-ink"
+            title={task.title}
+          >
+            {task.status === 'completed' ? (
+              <CheckCircle2 size={13} className="flex-shrink-0 text-[#4F8A67]" aria-hidden="true" />
+            ) : task.is_boss_of_day ? (
+              <AlertTriangle size={13} className="flex-shrink-0 text-[#E8540D]" aria-hidden="true" />
+            ) : (
+              <Circle size={13} className="flex-shrink-0 text-[#B45309]" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate">{task.title}</span>
+            <span
+              className={`flex-shrink-0 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wider ${
+                task.status === 'completed'
+                  ? 'bg-[#4F8A67]/10 text-[#3D6F53]'
+                  : task.is_boss_of_day
+                    ? 'bg-[#E8540D]/10 text-[#C2400A]'
+                    : 'bg-[#B45309]/10 text-[#8A3D06]'
+              }`}
+            >
+              {task.is_boss_of_day ? 'boss' : task.status}
+            </span>
+          </button>
+        ))}
+        {extra > 0 && (
+          <span className="rounded bg-ink/5 px-2 py-1 text-[11px] text-mute">
+            +{extra} more
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TerminalStatusBadge({ selected }: { selected: SelectedItem }) {
+  const { type, data } = selected;
+  const activeTaskCount = (data.related_tasks ?? []).filter(task => task.status === 'active').length;
+  const label = data.attention_label ?? (
+    type === 'pr' && 'is_merged' in data && data.is_merged
+      ? 'Merged'
+      : data.state === 'closed'
+        ? 'Closed'
+        : null
+  );
+
+  if (!label) return null;
+
+  return (
+    <span className="inline-flex items-center rounded bg-[#B45309]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8A3D06]">
+      {activeTaskCount > 0 ? `${label} · ${activeTaskCount} open task${activeTaskCount === 1 ? '' : 's'}` : label}
+    </span>
   );
 }
 
@@ -240,7 +378,13 @@ function CommentsSection({ type, id }: { type: ItemType; id: number }) {
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
-function DetailPanel({ selected }: { selected: SelectedItem | null }) {
+function DetailPanel({
+  selected,
+  onBack,
+}: {
+  selected: SelectedItem | null;
+  onBack: () => void;
+}) {
   if (!selected) {
     return (
       <div className="flex-1 flex items-center justify-center text-mute">
@@ -256,16 +400,27 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
 
   const { type, data } = selected;
   const number = prNumber(selected);
+  const relatedTasks = data.related_tasks ?? [];
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 overflow-y-auto rounded-t-[24px] bg-white/60 md:rounded-none md:bg-transparent">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-ink/10 sticky top-0 bg-white z-10">
+      <div className="sticky top-0 z-10 border-b border-ink/10 bg-white px-4 py-4 md:px-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-3 inline-flex items-center gap-1.5 rounded px-1 py-1 text-sm font-medium text-[#5B6FA8] transition-colors hover:text-[#334C86] hover:underline md:hidden"
+          aria-label="Back to GitHub list"
+        >
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
+          GitHub
+        </button>
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
               <TypeBadge type={type} />
               <span className="text-xs text-mute tabular-nums">#{number}</span>
+              <TerminalStatusBadge selected={selected} />
               {data.context_name && (
                 <span className="text-xs text-mute bg-ink/5 px-1.5 py-0.5 rounded">
                   {data.context_name}
@@ -298,9 +453,11 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
             ))}
           </div>
         )}
+
+        <RelatedTasksHeader tasks={relatedTasks} />
       </div>
 
-      <div className="px-5 py-4 space-y-5">
+      <div className="space-y-5 px-4 py-4 md:px-5">
         {/* Needs response — shown prominently when there's a suggestion */}
         {data.has_suggestion && data.ai_suggestion && (
           <section>
@@ -325,24 +482,6 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
           <section>
             <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Description</p>
             <Md>{data.body}</Md>
-          </section>
-        )}
-
-        {/* Linked project + tasks */}
-        {data.project_title && (
-          <section>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-mute mb-2">Project</p>
-            <p className="text-xs font-medium text-ink-2 mb-2">{data.project_title}</p>
-            {data.active_tasks.length > 0 && (
-              <ul className="space-y-1.5">
-                {data.active_tasks.map(task => (
-                  <li key={task.id} className="flex items-start gap-2">
-                    <span className="mt-0.5 w-1 h-1 rounded-full bg-stone-300 flex-shrink-0" />
-                    <span className="text-xs text-ink-2">{task.title}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </section>
         )}
 
@@ -378,8 +517,8 @@ export function GitHub() {
   });
 
   const stats = data?.stats;
-  const prs = data?.prs ?? [];
-  const issues = data?.issues ?? [];
+  const prs = data?.prs ?? EMPTY_PRS;
+  const issues = data?.issues ?? EMPTY_ISSUES;
   const repoParam = searchParams.get('repo');
   const prParam = searchParams.get('pr');
   const issueParam = searchParams.get('issue');
@@ -452,16 +591,25 @@ export function GitHub() {
     navigate(`${location.pathname}?repo=${item.repo_name}&${type}=${number}`);
   }
 
+  function clearSelection() {
+    const next = new URLSearchParams(searchParams);
+    next.delete('repo');
+    next.delete('pr');
+    next.delete('issue');
+    next.delete('item');
+    setSearchParams(next, { replace: true });
+  }
+
   const subtitle = stats
     ? `${stats.open_prs} PR${stats.open_prs !== 1 ? 's' : ''} · ${stats.open_issues} issue${stats.open_issues !== 1 ? 's' : ''}`
     : undefined;
 
   return (
     <PageWrapper title="GitHub" subtitle={subtitle}>
-      <div className="flex gap-4 h-full -mx-4 md:-mx-6 -mt-4 md:-mt-5">
+      <div className="flex h-full min-w-0 gap-4 overflow-hidden -mx-4 md:-mx-6 -mt-4 md:-mt-5">
 
         {/* Left: list */}
-        <div className="flex flex-col w-80 flex-shrink-0 border-r border-ink/10 h-full overflow-hidden">
+        <div className={`${selected ? 'hidden md:flex' : 'flex'} h-full w-full flex-shrink-0 flex-col overflow-hidden border-r border-ink/10 md:w-80`}>
 
           {/* Stats + sync */}
           <div className="p-3 border-b border-ink/10 space-y-3">
@@ -565,8 +713,8 @@ export function GitHub() {
         </div>
 
         {/* Right: detail */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <DetailPanel selected={selected} />
+        <div className={`${selected ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden bg-white/35 md:bg-transparent`}>
+          <DetailPanel selected={selected} onBack={clearSelection} />
         </div>
       </div>
     </PageWrapper>

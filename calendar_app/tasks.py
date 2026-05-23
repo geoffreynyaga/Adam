@@ -23,23 +23,25 @@ def _split_meeting_blocks(notes_text: str) -> tuple[str, str]:
     newest. Returns (new_block, trimmed_history) where trimmed_history is the
     preceding blocks capped at HISTORY_CHAR_LIMIT characters.
     """
-    sections = re.split(r'(?=\n## \d{4}-\d{2}-\d{2})', notes_text)
-    meeting_sections = [s for s in sections if re.search(r'## \d{4}-\d{2}-\d{2}', s)]
+    sections = re.split(r"(?=\n## \d{4}-\d{2}-\d{2})", notes_text)
+    meeting_sections = [s for s in sections if re.search(r"## \d{4}-\d{2}-\d{2}", s)]
 
     if not meeting_sections:
-        return notes_text.strip(), ''
+        return notes_text.strip(), ""
 
     new_block = meeting_sections[0].strip()
     if len(meeting_sections) == 1:
-        return new_block, ''
+        return new_block, ""
 
-    history_raw = '\n\n'.join(s.strip() for s in meeting_sections[1:])
-    trimmed = history_raw[-HISTORY_CHAR_LIMIT:] if len(history_raw) > HISTORY_CHAR_LIMIT else history_raw
+    history_raw = "\n\n".join(s.strip() for s in meeting_sections[1:])
+    trimmed = (
+        history_raw[-HISTORY_CHAR_LIMIT:] if len(history_raw) > HISTORY_CHAR_LIMIT else history_raw
+    )
     # Don't start mid-sentence after the trim
     if len(history_raw) > HISTORY_CHAR_LIMIT:
-        first_newline = trimmed.find('\n')
+        first_newline = trimmed.find("\n")
         if first_newline > 0:
-            trimmed = trimmed[first_newline + 1:]
+            trimmed = trimmed[first_newline + 1 :]
 
     return new_block, trimmed
 
@@ -63,24 +65,24 @@ def _get_tracked_titles(meeting) -> list[str]:
     else:
         return []
 
-    return list(qs.values_list('title', flat=True)[:30])
+    return list(qs.values_list("title", flat=True)[:30])
 
 
 def _build_prompt(skill: str, new_block: str, history: str, tracked: list[str]) -> str:
     parts = [skill]
 
     if tracked:
-        bullet_list = '\n'.join(f'- {t}' for t in tracked)
+        bullet_list = "\n".join(f"- {t}" for t in tracked)
         parts.append(
-            f'Already tracked from previous occurrences -- do not re-suggest these:\n{bullet_list}'
+            f"Already tracked from previous occurrences -- do not re-suggest these:\n{bullet_list}"
         )
 
     if history:
-        parts.append(f'Recent history (context only, do not extract from here):\n{history}')
+        parts.append(f"Recent history (context only, do not extract from here):\n{history}")
 
     parts.append(f"This session's notes (extract action items from here):\n{new_block}")
 
-    return '\n\n'.join(parts)
+    return "\n\n".join(parts)
 
 
 @shared_task(bind=True, max_retries=2, default_retry_delay=30)
@@ -101,9 +103,9 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
     from core.notes import load_skill, read_note
 
     try:
-        meeting = Meeting.objects.select_related('user', 'job_context').get(pk=meeting_id)
+        meeting = Meeting.objects.select_related("user", "job_context").get(pk=meeting_id)
     except Meeting.DoesNotExist:
-        logger.warning('extract_meeting_suggestions: meeting pk=%s not found', meeting_id)
+        logger.warning("extract_meeting_suggestions: meeting pk=%s not found", meeting_id)
         return
 
     if not meeting.notes_file_path:
@@ -116,14 +118,14 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
     if not notes_text or not notes_text.strip():
         return
 
-    skill = load_skill('meeting_suggestion_extractor')
+    skill = load_skill("meeting_suggestion_extractor")
     if not skill:
-        logger.warning('extract_meeting_suggestions: skill file missing, skipping')
+        logger.warning("extract_meeting_suggestions: skill file missing, skipping")
         return
 
-    api_key = str(config('ANTHROPIC_API_KEY', default=''))
+    api_key = str(config("ANTHROPIC_API_KEY", default=""))
     if not api_key:
-        logger.error('extract_meeting_suggestions: ANTHROPIC_API_KEY not set')
+        logger.error("extract_meeting_suggestions: ANTHROPIC_API_KEY not set")
         return
 
     new_block, history = _split_meeting_blocks(notes_text)
@@ -134,27 +136,33 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
 
     try:
         response = client.messages.create(
-            model='claude-haiku-4-5-20251001',
+            model="claude-haiku-4-5-20251001",
             max_tokens=1024,
-            messages=[{'role': 'user', 'content': prompt}],
+            messages=[{"role": "user", "content": prompt}],
         )
     except anthropic.APIError as exc:
-        logger.error('extract_meeting_suggestions: API error for meeting pk=%s: %s', meeting_id, exc)
-        raise self.retry(exc=exc)
+        logger.error(
+            "extract_meeting_suggestions: API error for meeting pk=%s: %s", meeting_id, exc
+        )
+        raise self.retry(exc=exc) from exc
 
     first_block = response.content[0] if response.content else None
-    raw = first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ''
+    raw = first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ""
     if not raw:
         return
 
     try:
-        if raw.startswith('```'):
-            raw = raw.split('```')[1]
-            if raw.startswith('json'):
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
                 raw = raw[4:]
         items = json.loads(raw.strip())
     except (json.JSONDecodeError, IndexError):
-        logger.warning('extract_meeting_suggestions: could not parse JSON for meeting pk=%s: %r', meeting_id, raw[:200])
+        logger.warning(
+            "extract_meeting_suggestions: could not parse JSON for meeting pk=%s: %r",
+            meeting_id,
+            raw[:200],
+        )
         return
 
     if not isinstance(items, list):
@@ -164,7 +172,7 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
     for item in items:
         if not isinstance(item, dict):
             continue
-        title = str(item.get('title', '')).strip()
+        title = str(item.get("title", "")).strip()
         if not title:
             continue
         suggestions.append(
@@ -172,15 +180,15 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
                 user=meeting.user,
                 meeting=meeting,
                 title=title[:255],
-                description=str(item.get('description', '')).strip(),
-                source_excerpt=str(item.get('source_excerpt', '')).strip(),
+                description=str(item.get("description", "")).strip(),
+                source_excerpt=str(item.get("source_excerpt", "")).strip(),
             )
         )
 
     if suggestions:
         MeetingSuggestion.objects.bulk_create(suggestions)
         logger.info(
-            'extract_meeting_suggestions: created %d suggestions for meeting pk=%s',
+            "extract_meeting_suggestions: created %d suggestions for meeting pk=%s",
             len(suggestions),
             meeting_id,
         )
@@ -214,8 +222,8 @@ def _reformat_is_safe(original: str, reformatted: str) -> bool:
     if len(reformatted) < len(original) * 0.6:
         return False
     # Every ## date header must survive
-    orig_headers = re.findall(r'^## \d{4}-\d{2}-\d{2}', original, re.MULTILINE)
-    new_headers = re.findall(r'^## \d{4}-\d{2}-\d{2}', reformatted, re.MULTILINE)
+    orig_headers = re.findall(r"^## \d{4}-\d{2}-\d{2}", original, re.MULTILINE)
+    new_headers = re.findall(r"^## \d{4}-\d{2}-\d{2}", reformatted, re.MULTILINE)
     return len(new_headers) >= len(orig_headers)
 
 
@@ -245,32 +253,34 @@ def format_meeting_notes(self, meeting_id: int) -> None:
     if not original or not original.strip():
         return
 
-    api_key = str(config('ANTHROPIC_API_KEY', default=''))
+    api_key = str(config("ANTHROPIC_API_KEY", default=""))
     if not api_key:
-        logger.error('format_meeting_notes: ANTHROPIC_API_KEY not set')
+        logger.error("format_meeting_notes: ANTHROPIC_API_KEY not set")
         return
 
     client = anthropic.Anthropic(api_key=api_key)
 
     try:
         response = client.messages.create(
-            model='claude-haiku-4-5-20251001',
+            model="claude-haiku-4-5-20251001",
             max_tokens=4096,
-            messages=[{'role': 'user', 'content': _FORMAT_PROMPT + original}],
+            messages=[{"role": "user", "content": _FORMAT_PROMPT + original}],
         )
     except anthropic.APIError as exc:
-        logger.error('format_meeting_notes: API error for meeting pk=%s: %s', meeting_id, exc)
-        raise self.retry(exc=exc)
+        logger.error("format_meeting_notes: API error for meeting pk=%s: %s", meeting_id, exc)
+        raise self.retry(exc=exc) from exc
 
     first_block = response.content[0] if response.content else None
-    reformatted = first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ''
+    reformatted = (
+        first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ""
+    )
 
     if not _reformat_is_safe(original, reformatted):
         logger.warning(
-            'format_meeting_notes: safety check failed for meeting pk=%s, leaving file unchanged',
+            "format_meeting_notes: safety check failed for meeting pk=%s, leaving file unchanged",
             meeting_id,
         )
         return
 
-    write_note(meeting.notes_file_path, reformatted + '\n', overwrite=True)
-    logger.info('format_meeting_notes: reformatted notes for meeting pk=%s', meeting_id)
+    write_note(meeting.notes_file_path, reformatted + "\n", overwrite=True)
+    logger.info("format_meeting_notes: reformatted notes for meeting pk=%s", meeting_id)

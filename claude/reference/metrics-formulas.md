@@ -1264,4 +1264,3 @@ metrics_v3.md (Months 7+) - Optimized for long-term tracking
 | 45 | Reward Sensitivity Score | ADHD | Percentage | 50%+ | Weekly |
 
 ---
-

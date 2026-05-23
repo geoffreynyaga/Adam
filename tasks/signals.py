@@ -57,7 +57,7 @@ def create_project_notes(sender, instance, created, **kwargs):
     ctx = instance.context
     if not ctx or not ctx.notes_folder:
         logger.warning(
-            'signals.create_project_notes: project pk=%d has no context with notes_folder set -- skipping',
+            "signals.create_project_notes: project pk=%d has no context with notes_folder set -- skipping",
             instance.pk,
         )
         return
@@ -65,7 +65,7 @@ def create_project_notes(sender, instance, created, **kwargs):
     user = instance.created_by
     if not user:
         logger.warning(
-            'signals.create_project_notes: project pk=%d has no created_by -- skipping',
+            "signals.create_project_notes: project pk=%d has no created_by -- skipping",
             instance.pk,
         )
         return
@@ -75,17 +75,19 @@ def create_project_notes(sender, instance, created, **kwargs):
     try:
         md_path = project_md_path(user, instance)
     except ValueError as exc:
-        logger.warning('signals.create_project_notes: %s', exc)
+        logger.warning("signals.create_project_notes: %s", exc)
         return
 
-    created_date = instance.created_at.date().isoformat() if instance.created_at else date.today().isoformat()
+    created_date = (
+        instance.created_at.date().isoformat() if instance.created_at else date.today().isoformat()
+    )
     fmt = {
-        'title': instance.title,
-        'context_slug': ctx.slug,
-        'slug': instance.slug,
-        'created_date': created_date,
-        'start_date': instance.start_date.isoformat() if instance.start_date else '',
-        'end_date': instance.end_date.isoformat() if instance.end_date else '',
+        "title": instance.title,
+        "context_slug": ctx.slug,
+        "slug": instance.slug,
+        "created_date": created_date,
+        "start_date": instance.start_date.isoformat() if instance.start_date else "",
+        "end_date": instance.end_date.isoformat() if instance.end_date else "",
     }
 
     write_note(md_path, PROJECT_TEMPLATE.format(**fmt), overwrite=False)
@@ -94,8 +96,9 @@ def create_project_notes(sender, instance, created, **kwargs):
         Project.objects.filter(pk=instance.pk).update(notes_path=md_path)
 
     logger.info(
-        'signals.create_project_notes: created notes for project pk=%d at %s',
-        instance.pk, md_path,
+        "signals.create_project_notes: created notes for project pk=%d at %s",
+        instance.pk,
+        md_path,
     )
 
 
@@ -120,23 +123,30 @@ def _prepend_completed_task_to_project(task: Task) -> None:
         return
 
     completed_at = task.completed_at or date.today()
-    date_str = completed_at.date().isoformat() if hasattr(completed_at, 'date') else completed_at.isoformat()
+    date_str = (
+        completed_at.date().isoformat()
+        if hasattr(completed_at, "date")
+        else completed_at.isoformat()
+    )
 
-    summary = task.ai_description.strip() if task.ai_description else ''
+    summary = task.ai_description.strip() if task.ai_description else ""
     if not summary:
-        summary = task.completion_signal.strip() if task.completion_signal else ''
+        summary = task.completion_signal.strip() if task.completion_signal else ""
     if not summary:
-        summary = 'Completed.'
+        summary = "Completed."
 
-    block = f'## {date_str} {task.title}\n\n{summary}\n'
+    block = f"## {date_str} {task.title}\n\n{summary}\n"
 
     from core.notes import prepend_note
+
     try:
         prepend_note(project.notes_path, block)
     except Exception as exc:
         logger.warning(
-            'signals._prepend_completed_task_to_project: failed for task pk=%d project pk=%d: %s',
-            task.pk, project.pk, exc,
+            "signals._prepend_completed_task_to_project: failed for task pk=%d project pk=%d: %s",
+            task.pk,
+            project.pk,
+            exc,
         )
 
 
@@ -147,7 +157,6 @@ def on_task_nudge(sender, instance, created, **kwargs):
     - Task is created with a deadline within 48 hours.
     - Task is updated and title, priority, deadline, or is_boss_of_day changed.
     """
-    from datetime import timedelta
 
     from django.utils import timezone
 
@@ -158,29 +167,33 @@ def on_task_nudge(sender, instance, created, **kwargs):
         return
 
     now = timezone.now()
-    if hasattr(deadline, 'date'):
+    if hasattr(deadline, "date"):
         hours_until = (deadline - now).total_seconds() / 3600
     else:
-        hours_until = ((deadline - now.date()).days * 24)
+        hours_until = (deadline - now.date()).days * 24
 
     if created:
         if hours_until <= 48:
             try:
                 refresh_nudges.delay()
             except Exception as exc:
-                logger.warning('signals.on_task_nudge: failed to enqueue on create pk=%d: %s', instance.pk, exc)
+                logger.warning(
+                    "signals.on_task_nudge: failed to enqueue on create pk=%d: %s", instance.pk, exc
+                )
         return
 
-    watched = ('title', 'priority', 'deadline', 'is_boss_of_day')
+    watched = ("title", "priority", "deadline", "is_boss_of_day")
     changed = any(
-        getattr(instance, f'_original_{field}', None) != getattr(instance, field, None)
+        getattr(instance, f"_original_{field}", None) != getattr(instance, field, None)
         for field in watched
     )
     if changed:
         try:
             refresh_nudges.delay()
         except Exception as exc:
-            logger.warning('signals.on_task_nudge: failed to enqueue on update pk=%d: %s', instance.pk, exc)
+            logger.warning(
+                "signals.on_task_nudge: failed to enqueue on update pk=%d: %s", instance.pk, exc
+            )
 
 
 @receiver(post_save, sender=Task)
@@ -197,7 +210,7 @@ def on_task_completed(sender, instance, created, **kwargs):
     if created:
         return
 
-    original = getattr(instance, '_original_status', None)
+    original = getattr(instance, "_original_status", None)
     if instance.status != TaskStatus.COMPLETED or original == TaskStatus.COMPLETED:
         return
 
@@ -208,8 +221,14 @@ def on_task_completed(sender, instance, created, **kwargs):
 
     try:
         from intelligence.tasks import record_task_performance
+
         record_task_performance.delay(instance.pk)
-        logger.info('signals.on_task_completed: enqueued record_task_performance for task pk=%d', instance.pk)
+        logger.info(
+            "signals.on_task_completed: enqueued record_task_performance for task pk=%d",
+            instance.pk,
+        )
     except Exception as exc:
         # Never let a performance logging failure affect the task save.
-        logger.warning('signals.on_task_completed: failed to enqueue task pk=%d: %s', instance.pk, exc)
+        logger.warning(
+            "signals.on_task_completed: failed to enqueue task pk=%d: %s", instance.pk, exc
+        )

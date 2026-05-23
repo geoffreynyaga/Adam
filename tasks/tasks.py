@@ -12,7 +12,7 @@ from celery import shared_task
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='tasks.clear_boss_of_day')
+@shared_task(name="tasks.clear_boss_of_day")
 def clear_boss_of_day() -> dict:
     """
     Clear is_boss_of_day on every ACTIVE task at the user's local midnight.
@@ -28,16 +28,15 @@ def clear_boss_of_day() -> dict:
     from tasks.models import Task, TaskStatus
 
     cleared = (
-        Task.objects
-        .filter(is_boss_of_day=True)
+        Task.objects.filter(is_boss_of_day=True)
         .exclude(status=TaskStatus.COMPLETED)
         .update(is_boss_of_day=False)
     )
-    logger.info('tasks.clear_boss_of_day: cleared %d active task(s)', cleared)
-    return {'cleared': cleared}
+    logger.info("tasks.clear_boss_of_day: cleared %d active task(s)", cleared)
+    return {"cleared": cleared}
 
 
-@shared_task(name='tasks.refresh_nudges')
+@shared_task(name="tasks.refresh_nudges")
 def refresh_nudges() -> dict:
     """Refresh nudges for tasks that are overdue, due today, or due tomorrow."""
     from datetime import timedelta
@@ -52,7 +51,7 @@ def refresh_nudges() -> dict:
     tasks = Task.objects.filter(
         status=TaskStatus.ACTIVE,
         deadline__lte=tomorrow_end,
-    ).select_related('project', 'nudge')
+    ).select_related("project", "nudge")
 
     refreshed = 0
     for task in tasks:
@@ -60,5 +59,5 @@ def refresh_nudges() -> dict:
         if result is not None:
             refreshed += 1
 
-    logger.info('tasks.refresh_nudges: refreshed %d nudge(s)', refreshed)
-    return {'refreshed': refreshed}
+    logger.info("tasks.refresh_nudges: refreshed %d nudge(s)", refreshed)
+    return {"refreshed": refreshed}

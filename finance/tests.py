@@ -16,38 +16,41 @@ from finance.models import (
     TransactionStatus,
 )
 from finance.services import cycle as cycle_service
-from finance.services.capture_dedupe import extract_provider_reference, recent_transaction_candidates
+from finance.services.capture_dedupe import (
+    extract_provider_reference,
+    recent_transaction_candidates,
+)
 
 
 class FinanceCaptureHardDedupeTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
-            email='finance@example.com',
-            password='pass',
-            first_name='Finance',
+            email="finance@example.com",
+            password="pass",
+            first_name="Finance",
         )
         self.client = APIClient()
         self.client.force_authenticate(self.user)
-        self.context = JobContext.objects.create(name='Personal', slug='personal')
+        self.context = JobContext.objects.create(name="Personal", slug="personal")
         self.cycle = cycle_service.open_cycle(self.user)
         self.raw = (
-            'UEL8V59YG9 Confirmed. Ksh500.00 sent to FARMA TWENTY FOUR LIMITED '
-            'via BOA for account farma 24 on 21/5/26 at 10:24 AM'
+            "UEL8V59YG9 Confirmed. Ksh500.00 sent to FARMA TWENTY FOUR LIMITED "
+            "via BOA for account farma 24 on 21/5/26 at 10:24 AM"
         )
 
     def _create_transaction(self, **overrides):
         defaults = {
-            'cycle': self.cycle,
-            'context': self.context,
-            'direction': TransactionDirection.OUT,
-            'status': TransactionStatus.PAID,
-            'amount_kes': Decimal('500.00'),
-            'occurred_at': timezone.now().replace(second=0, microsecond=0),
-            'payment_method': PaymentMethod.MPESA,
-            'counterparty': 'FARMA TWENTY FOUR LIMITED',
-            'note': 'farma 24',
-            'location_class': LocationClass.UNKNOWN,
-            'source': 'capture',
+            "cycle": self.cycle,
+            "context": self.context,
+            "direction": TransactionDirection.OUT,
+            "status": TransactionStatus.PAID,
+            "amount_kes": Decimal("500.00"),
+            "occurred_at": timezone.now().replace(second=0, microsecond=0),
+            "payment_method": PaymentMethod.MPESA,
+            "counterparty": "FARMA TWENTY FOUR LIMITED",
+            "note": "farma 24",
+            "location_class": LocationClass.UNKNOWN,
+            "source": "capture",
         }
         defaults.update(overrides)
         return Transaction.objects.create(**defaults)
@@ -55,122 +58,126 @@ class FinanceCaptureHardDedupeTests(TestCase):
     def _confirm_payload(self, raw=None):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
         return {
-            'raw': raw or self.raw,
-            'is_prespent': False,
-            'confidence': 0.99,
-            'trigger_kinds': [],
-            'transaction': {
-                'direction': TransactionDirection.OUT,
-                'status': TransactionStatus.PAID,
-                'amount_kes': '500.00',
-                'occurred_at': occurred_at.isoformat(),
-                'payment_method': PaymentMethod.MPESA,
-                'counterparty': 'FARMA TWENTY FOUR LIMITED',
-                'note': 'farma 24',
-                'location_class': LocationClass.UNKNOWN,
-                'alcohol_involved': False,
-                'social_context': '',
-                'income_source': '',
-                'context': self.context.pk,
-                'envelope': None,
+            "raw": raw or self.raw,
+            "is_prespent": False,
+            "confidence": 0.99,
+            "trigger_kinds": [],
+            "transaction": {
+                "direction": TransactionDirection.OUT,
+                "status": TransactionStatus.PAID,
+                "amount_kes": "500.00",
+                "occurred_at": occurred_at.isoformat(),
+                "payment_method": PaymentMethod.MPESA,
+                "counterparty": "FARMA TWENTY FOUR LIMITED",
+                "note": "farma 24",
+                "location_class": LocationClass.UNKNOWN,
+                "alcohol_involved": False,
+                "social_context": "",
+                "income_source": "",
+                "context": self.context.pk,
+                "envelope": None,
             },
-            'mood': None,
+            "mood": None,
         }
 
     def test_extracts_mpesa_reference_from_confirmation_sms(self):
-        self.assertEqual(extract_provider_reference(self.raw), 'UEL8V59YG9')
+        self.assertEqual(extract_provider_reference(self.raw), "UEL8V59YG9")
 
     def test_confirm_capture_rejects_exact_raw_duplicate(self):
-        self._create_transaction(raw_capture_text=self.raw, provider_reference='UEL8V59YG9')
+        self._create_transaction(raw_capture_text=self.raw, provider_reference="UEL8V59YG9")
 
         response = self.client.post(
-            '/api/finance/transactions/capture/confirm/',
+            "/api/finance/transactions/capture/confirm/",
             self._confirm_payload(),
-            format='json',
+            format="json",
         )
 
         self.assertEqual(response.status_code, 409)
         self.assertEqual(Transaction.objects.count(), 1)
-        self.assertEqual(response.data['duplicate_check']['reason'], 'provider_reference')
+        self.assertEqual(response.data["duplicate_check"]["reason"], "provider_reference")
 
     def test_confirm_capture_saves_provider_reference_when_clear(self):
         response = self.client.post(
-            '/api/finance/transactions/capture/confirm/',
+            "/api/finance/transactions/capture/confirm/",
             self._confirm_payload(),
-            format='json',
+            format="json",
         )
 
         self.assertEqual(response.status_code, 201)
         tx = Transaction.objects.get()
-        self.assertEqual(tx.provider_reference, 'UEL8V59YG9')
+        self.assertEqual(tx.provider_reference, "UEL8V59YG9")
 
     def test_recent_candidates_prefer_same_amount(self):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
         other = self._create_transaction(
-            amount_kes=Decimal('900.00'),
+            amount_kes=Decimal("900.00"),
             occurred_at=occurred_at,
-            raw_capture_text='other spend',
+            raw_capture_text="other spend",
         )
         same = self._create_transaction(
-            amount_kes=Decimal('500.00'),
+            amount_kes=Decimal("500.00"),
             occurred_at=occurred_at - timedelta(minutes=10),
-            raw_capture_text='same amount spend',
-            provider_reference='ABC12345Z9',
+            raw_capture_text="same amount spend",
+            provider_reference="ABC12345Z9",
         )
 
         candidates = recent_transaction_candidates(
             user=self.user,
             parsed_transaction={
-                'amount_kes': '500.00',
-                'direction': TransactionDirection.OUT,
-                'occurred_at': occurred_at.isoformat(),
+                "amount_kes": "500.00",
+                "direction": TransactionDirection.OUT,
+                "occurred_at": occurred_at.isoformat(),
             },
         )
 
-        self.assertEqual(candidates[0]['id'], same.pk)
-        self.assertTrue(candidates[0]['amount_match'])
-        self.assertIn(other.pk, [candidate['id'] for candidate in candidates])
+        self.assertEqual(candidates[0]["id"], same.pk)
+        self.assertTrue(candidates[0]["amount_match"])
+        self.assertIn(other.pk, [candidate["id"] for candidate in candidates])
 
-    @patch('finance.api.capture_views._call_dedupe_decision')
-    @patch('finance.api.capture_views._call_claude')
+    @patch("finance.api.capture_views._call_dedupe_decision")
+    @patch("finance.api.capture_views._call_claude")
     def test_preview_surfaces_possible_duplicate_warning(self, mock_call_claude, mock_dedupe):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
         existing = self._create_transaction(
-            amount_kes=Decimal('500.00'),
+            amount_kes=Decimal("500.00"),
             occurred_at=occurred_at,
-            raw_capture_text='old related capture',
+            raw_capture_text="old related capture",
         )
         mock_call_claude.return_value = (
             {
-                'amount_kes': 500,
-                'direction': TransactionDirection.OUT,
-                'note': 'farma 24',
-                'context_slug': self.context.slug,
-                'confidence': 0.99,
-                'occurred_at': occurred_at.isoformat(),
-                'payment_method': PaymentMethod.MPESA,
-                'counterparty': 'FARMA TWENTY FOUR LIMITED',
+                "amount_kes": 500,
+                "direction": TransactionDirection.OUT,
+                "note": "farma 24",
+                "context_slug": self.context.slug,
+                "confidence": 0.99,
+                "occurred_at": occurred_at.isoformat(),
+                "payment_method": PaymentMethod.MPESA,
+                "counterparty": "FARMA TWENTY FOUR LIMITED",
             },
             None,
             None,
         )
         mock_dedupe.return_value = (
             {
-                'decision': 'possible_duplicate',
-                'candidate_id': existing.pk,
-                'confidence': 0.74,
-                'rationale': 'Same amount and merchant on the same day.',
+                "decision": "possible_duplicate",
+                "candidate_id": existing.pk,
+                "confidence": 0.74,
+                "rationale": "Same amount and merchant on the same day.",
             },
             None,
         )
 
-        response = self.client.post('/api/finance/transactions/capture/preview/', {
-            'raw': 'paid 500 to FARMA TWENTY FOUR LIMITED',
-            'job_context': self.context.slug,
-            'cycle_id': self.cycle.pk,
-        }, format='json')
+        response = self.client.post(
+            "/api/finance/transactions/capture/preview/",
+            {
+                "raw": "paid 500 to FARMA TWENTY FOUR LIMITED",
+                "job_context": self.context.slug,
+                "cycle_id": self.cycle.pk,
+            },
+            format="json",
+        )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data['duplicate_check']['state'], 'possible_duplicate')
-        self.assertEqual(response.data['duplicate_check']['candidate']['id'], existing.pk)
-        self.assertIn('Possible duplicate', response.data['warnings'][0])
+        self.assertEqual(response.data["duplicate_check"]["state"], "possible_duplicate")
+        self.assertEqual(response.data["duplicate_check"]["candidate"]["id"], existing.pk)
+        self.assertIn("Possible duplicate", response.data["warnings"][0])

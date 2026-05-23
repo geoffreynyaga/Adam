@@ -9,7 +9,7 @@ from mood.tasks import enrich_mood
 logger = logging.getLogger(__name__)
 
 
-@receiver(post_save, sender='mood.Mood')
+@receiver(post_save, sender="mood.Mood")
 def set_context_from_source(sender, instance, update_fields, **kwargs):
     """
     Auto-populate Mood.context from the linked source object whenever it is null.
@@ -23,7 +23,7 @@ def set_context_from_source(sender, instance, update_fields, **kwargs):
     Skips if context is already set, or if this save was itself triggered by
     this handler (update_fields=['context'] guard prevents infinite loop).
     """
-    if update_fields and 'context' in update_fields:
+    if update_fields and "context" in update_fields:
         return
 
     if instance.context_id is not None:
@@ -43,8 +43,10 @@ def set_context_from_source(sender, instance, update_fields, **kwargs):
 
     if context is not None:
         instance.context = context
-        instance.save(update_fields=['context'])
-        logger.debug('mood.signals: set context=%s on mood pk=%d from source', context.slug, instance.pk)
+        instance.save(update_fields=["context"])
+        logger.debug(
+            "mood.signals: set context=%s on mood pk=%d from source", context.slug, instance.pk
+        )
 
 
 @receiver(post_save, sender=Mood)
@@ -65,4 +67,4 @@ def enqueue_mood_enrichment(sender, instance, created, update_fields, **kwargs):
         return
 
     enrich_mood.delay(instance.pk)
-    logger.debug('mood.signals: queued enrich_mood for pk=%d', instance.pk)
+    logger.debug("mood.signals: queued enrich_mood for pk=%d", instance.pk)

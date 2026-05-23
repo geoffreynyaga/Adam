@@ -1,22 +1,29 @@
+from rest_framework import serializers
+
 from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent
 from core.models import JobContext
 from people.matching import match_attendees
 from people.models import Contact
-from rest_framework import serializers
 from tasks.models import Project
 
 
 class MeetingSyncItemSerializer(serializers.Serializer):
     device_event_id = serializers.CharField(max_length=255)
-    device_calendar_id = serializers.CharField(max_length=255, allow_blank=True, required=False, default='')
+    device_calendar_id = serializers.CharField(
+        max_length=255, allow_blank=True, required=False, default=""
+    )
     title = serializers.CharField(max_length=500)
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
-    location = serializers.CharField(max_length=500, allow_blank=True, required=False, default='')
-    organizer_email = serializers.EmailField(allow_blank=True, required=False, default='')
-    attendees_json = serializers.ListField(child=serializers.DictField(), required=False, default=list)
-    meeting_url = serializers.URLField(allow_blank=True, required=False, default='')
-    recurrence_series_id = serializers.CharField(max_length=64, allow_blank=True, required=False, default='')
+    location = serializers.CharField(max_length=500, allow_blank=True, required=False, default="")
+    organizer_email = serializers.EmailField(allow_blank=True, required=False, default="")
+    attendees_json = serializers.ListField(
+        child=serializers.DictField(), required=False, default=list
+    )
+    meeting_url = serializers.URLField(allow_blank=True, required=False, default="")
+    recurrence_series_id = serializers.CharField(
+        max_length=64, allow_blank=True, required=False, default=""
+    )
     is_cancelled = serializers.BooleanField(required=False, default=False)
 
 
@@ -31,19 +38,19 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
     suggested_is_recurring = serializers.SerializerMethodField()
 
     def get_confirmed_meeting_id(self, obj):
-        meeting = getattr(obj, 'confirmed_meeting', None)
+        meeting = getattr(obj, "confirmed_meeting", None)
         return meeting.id if meeting else None
 
     def get_notes_saved_at(self, obj):
-        meeting = getattr(obj, 'confirmed_meeting', None)
+        meeting = getattr(obj, "confirmed_meeting", None)
         return meeting.notes_saved_at if meeting else None
 
     def get_notes_file_path(self, obj):
-        meeting = getattr(obj, 'confirmed_meeting', None)
-        return meeting.notes_file_path if meeting else ''
+        meeting = getattr(obj, "confirmed_meeting", None)
+        return meeting.notes_file_path if meeting else ""
 
     def get_suggested_is_recurring(self, obj):
-        request = self.context.get('request')
+        request = self.context.get("request")
         if not request:
             return False
         return Meeting.objects.filter(
@@ -55,12 +62,12 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
     class Meta:
         model = StagedCalendarEvent
         fields = [
-            'id',
-            'device_event_id',
-            'confirmed_meeting_id',
-            'notes_saved_at',
-            'notes_file_path',
-            'suggested_is_recurring',
+            "id",
+            "device_event_id",
+            "confirmed_meeting_id",
+            "notes_saved_at",
+            "notes_file_path",
+            "suggested_is_recurring",
         ]
 
 
@@ -69,32 +76,32 @@ class StagedCalendarEventListSerializer(serializers.ModelSerializer):
     confirmed_meeting_id = serializers.SerializerMethodField()
 
     def get_is_confirmed(self, obj):
-        return hasattr(obj, 'confirmed_meeting') and obj.confirmed_meeting is not None
+        return hasattr(obj, "confirmed_meeting") and obj.confirmed_meeting is not None
 
     def get_confirmed_meeting_id(self, obj):
-        meeting = getattr(obj, 'confirmed_meeting', None)
+        meeting = getattr(obj, "confirmed_meeting", None)
         return meeting.id if meeting else None
 
     class Meta:
         model = StagedCalendarEvent
         fields = [
-            'id',
-            'device_event_id',
-            'device_calendar_id',
-            'title',
-            'starts_at',
-            'ends_at',
-            'starts_on_date',
-            'location',
-            'organizer_email',
-            'attendees_json',
-            'meeting_url',
-            'recurrence_series_id',
-            'is_cancelled',
-            'is_confirmed',
-            'confirmed_meeting_id',
-            'created_at',
-            'updated_at',
+            "id",
+            "device_event_id",
+            "device_calendar_id",
+            "title",
+            "starts_at",
+            "ends_at",
+            "starts_on_date",
+            "location",
+            "organizer_email",
+            "attendees_json",
+            "meeting_url",
+            "recurrence_series_id",
+            "is_cancelled",
+            "is_confirmed",
+            "confirmed_meeting_id",
+            "created_at",
+            "updated_at",
         ]
 
 
@@ -107,17 +114,18 @@ class StagedCalendarEventAttendeesSerializer(serializers.Serializer):
 
 class StagedEventAcceptSerializer(serializers.Serializer):
     """Request to accept a staged event, optionally copying settings from a past meeting."""
+
     copy_settings_from_meeting_id = serializers.IntegerField(
         required=False,
         allow_null=True,
-        help_text='Optional ID of a past meeting to copy job_context, project, linked_task from.',
+        help_text="Optional ID of a past meeting to copy job_context, project, linked_task from.",
     )
 
 
 class CalendarSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = CalendarSettings
-        fields = ['default_job_context']
+        fields = ["default_job_context"]
 
 
 class MeetingListSerializer(serializers.ModelSerializer):
@@ -128,44 +136,44 @@ class MeetingListSerializer(serializers.ModelSerializer):
         if not obj.job_context:
             return None
         return {
-            'id': obj.job_context.id,
-            'name': obj.job_context.name,
-            'slug': obj.job_context.slug,
-            'color_hex': obj.job_context.color_hex,
+            "id": obj.job_context.id,
+            "name": obj.job_context.name,
+            "slug": obj.job_context.slug,
+            "color_hex": obj.job_context.color_hex,
         }
 
     def get_project(self, obj):
         if not obj.project:
             return None
         return {
-            'id': obj.project.id,
-            'title': obj.project.title,
-            'slug': obj.project.slug,
+            "id": obj.project.id,
+            "title": obj.project.title,
+            "slug": obj.project.slug,
         }
 
     class Meta:
         model = Meeting
         fields = [
-            'id',
-            'device_event_id',
-            'device_calendar_id',
-            'title',
-            'starts_at',
-            'ends_at',
-            'starts_on_date',
-            'location',
-            'organizer_email',
-            'attendees_json',
-            'meeting_url',
-            'recurrence_series_id',
-            'job_context',
-            'project',
-            'linked_task_id',
-            'is_one_on_one',
-            'is_recurring',
-            'is_cancelled',
-            'notes_saved_at',
-            'notes_file_path',
+            "id",
+            "device_event_id",
+            "device_calendar_id",
+            "title",
+            "starts_at",
+            "ends_at",
+            "starts_on_date",
+            "location",
+            "organizer_email",
+            "attendees_json",
+            "meeting_url",
+            "recurrence_series_id",
+            "job_context",
+            "project",
+            "linked_task_id",
+            "is_one_on_one",
+            "is_recurring",
+            "is_cancelled",
+            "notes_saved_at",
+            "notes_file_path",
         ]
 
 
@@ -181,7 +189,7 @@ class MeetingDetailSerializer(MeetingListSerializer):
             return None
         if session is None:
             return None
-        return {'id': session.pk, 'status': session.status}
+        return {"id": session.pk, "status": session.status}
 
     def get_counterparties(self, obj):
         attendees = obj.attendees_json or []
@@ -201,63 +209,72 @@ class MeetingDetailSerializer(MeetingListSerializer):
 
         return [
             {
-                'id': str(m.contact.id),
-                'full_name': m.contact.full_name,
-                'handle': m.contact.handle,
-                'email': m.contact.email,
-                'aliases': m.contact.aliases or '',
-                'matched_email': m.matched_email,
-                'is_fuzzy': m.is_fuzzy,
+                "id": str(m.contact.id),
+                "full_name": m.contact.full_name,
+                "handle": m.contact.handle,
+                "email": m.contact.email,
+                "aliases": m.contact.aliases or "",
+                "matched_email": m.matched_email,
+                "is_fuzzy": m.is_fuzzy,
             }
             for m in matches
         ]
 
     class Meta(MeetingListSerializer.Meta):
-        fields = MeetingListSerializer.Meta.fields + ['counterparties', 'focus_session', 'source_event_id', 'created_at', 'updated_at']
+        fields = [
+            *MeetingListSerializer.Meta.fields,
+            "counterparties",
+            "focus_session",
+            "source_event_id",
+            "created_at",
+            "updated_at",
+        ]
 
 
 class MeetingNotesSerializer(serializers.Serializer):
     notes_markdown = serializers.CharField()
     job_context_slug = serializers.SlugRelatedField(
-        slug_field='slug',
+        slug_field="slug",
         queryset=JobContext.objects.all(),
-        source='job_context',
+        source="job_context",
     )
     project_id = serializers.PrimaryKeyRelatedField(
         queryset=Project.objects.all(),
-        source='project',
+        source="project",
         required=False,
         allow_null=True,
     )
     is_one_on_one = serializers.BooleanField(required=False, default=False)
     is_recurring = serializers.BooleanField(required=False, default=False)
-    notes_file_path = serializers.CharField(required=False, allow_blank=True, default='')
+    notes_file_path = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class MeetingAddNotesSerializer(serializers.Serializer):
     notes_markdown = serializers.CharField()
-    notes_file_path = serializers.CharField(required=False, allow_blank=True, default='')
+    notes_file_path = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class MeetingSuggestionSerializer(serializers.ModelSerializer):
-    meeting_title = serializers.CharField(source='meeting.title', read_only=True)
-    meeting_date = serializers.DateField(source='meeting.starts_on_date', read_only=True)
-    resulting_task_id = serializers.IntegerField(source='resulting_task.id', read_only=True, allow_null=True)
+    meeting_title = serializers.CharField(source="meeting.title", read_only=True)
+    meeting_date = serializers.DateField(source="meeting.starts_on_date", read_only=True)
+    resulting_task_id = serializers.IntegerField(
+        source="resulting_task.id", read_only=True, allow_null=True
+    )
 
     class Meta:
         model = MeetingSuggestion
         fields = [
-            'id',
-            'meeting',
-            'meeting_title',
-            'meeting_date',
-            'title',
-            'description',
-            'source_excerpt',
-            'status',
-            'approved_at',
-            'dismissed_at',
-            'resulting_task_id',
-            'created_at',
+            "id",
+            "meeting",
+            "meeting_title",
+            "meeting_date",
+            "title",
+            "description",
+            "source_excerpt",
+            "status",
+            "approved_at",
+            "dismissed_at",
+            "resulting_task_id",
+            "created_at",
         ]
         read_only_fields = fields

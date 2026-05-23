@@ -63,7 +63,7 @@ def create_contact_page(sender, instance, created, **kwargs):
 
     if not instance.handle:
         logger.warning(
-            'signals.create_contact_page: contact pk=%s has no handle -- skipping',
+            "signals.create_contact_page: contact pk=%s has no handle -- skipping",
             instance.pk,
         )
         return
@@ -71,7 +71,7 @@ def create_contact_page(sender, instance, created, **kwargs):
     user = instance.created_by
     if not user:
         logger.warning(
-            'signals.create_contact_page: contact pk=%s has no created_by -- skipping',
+            "signals.create_contact_page: contact pk=%s has no created_by -- skipping",
             instance.pk,
         )
         return
@@ -79,14 +79,16 @@ def create_contact_page(sender, instance, created, **kwargs):
     ctx = instance.context
     if not ctx or not ctx.notes_folder:
         logger.warning(
-            'signals.create_contact_page: contact pk=%s has no context with notes_folder set -- skipping',
+            "signals.create_contact_page: contact pk=%s has no context with notes_folder set -- skipping",
             instance.pk,
         )
         return
 
     from core.notes import contact_prefix, write_note
 
-    created_date = instance.created_at.date().isoformat() if instance.created_at else date.today().isoformat()
+    created_date = (
+        instance.created_at.date().isoformat() if instance.created_at else date.today().isoformat()
+    )
     prefix = contact_prefix(user, instance)
     content_fmt = PEOPLE_PAGE_TEMPLATE.format(
         full_name=instance.full_name,
@@ -99,10 +101,12 @@ def create_contact_page(sender, instance, created, **kwargs):
         created_date=created_date,
     )
 
-    write_note(f'{prefix}/index.md', content_fmt, overwrite=False)
-    write_note(f'{prefix}/meetings.md', meetings_fmt, overwrite=False)
+    write_note(f"{prefix}/index.md", content_fmt, overwrite=False)
+    write_note(f"{prefix}/meetings.md", meetings_fmt, overwrite=False)
 
     logger.info(
-        'signals.create_contact_page: created page for contact pk=%s ctx=%s at %s',
-        instance.pk, ctx.slug, prefix,
+        "signals.create_contact_page: created page for contact pk=%s ctx=%s at %s",
+        instance.pk,
+        ctx.slug,
+        prefix,
     )

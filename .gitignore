@@ -3,6 +3,11 @@ __pycache__/
 .vscode/
 venv/
 
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
 archive/
 
 raw.txt
@@ -31,6 +36,3 @@ staticfiles/css/.gitkeep
 
 
 ui/claude-design/
-
-
-

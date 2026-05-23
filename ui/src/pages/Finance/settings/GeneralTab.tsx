@@ -148,7 +148,7 @@ export function GeneralTab() {
           className="px-4 py-3 space-y-1 border rounded-lg border-ink/15 bg-white/40"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
-      
+
           {cycle && (
             <>
               <p className="mt-3 text-xs font-semibold tracking-widest uppercase text-mute">Current cycle</p>
@@ -205,7 +205,7 @@ export function GeneralTab() {
         )}
       </div>
 
-    
+
     </div>
   );
 }
