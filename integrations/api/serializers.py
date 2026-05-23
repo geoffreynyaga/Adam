@@ -3,7 +3,11 @@ from rest_framework import serializers
 
 from core.models import JobContext
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo
-from integrations.services.github_related import related_task_dicts
+from integrations.services.github_related import (
+    github_item_attention_label,
+    related_task_dicts,
+    requires_terminal_attention,
+)
 
 
 class GitHubConfigStatusSerializer(serializers.Serializer):
@@ -117,6 +121,8 @@ class GitHubPRSerializer(serializers.ModelSerializer):
     )
     active_tasks = serializers.SerializerMethodField()
     related_tasks = serializers.SerializerMethodField()
+    requires_attention = serializers.SerializerMethodField()
+    attention_label = serializers.SerializerMethodField()
     has_suggestion = serializers.SerializerMethodField()
 
     class Meta:
@@ -143,6 +149,8 @@ class GitHubPRSerializer(serializers.ModelSerializer):
             "project_id",
             "active_tasks",
             "related_tasks",
+            "requires_attention",
+            "attention_label",
             "has_suggestion",
         ]
 
@@ -161,6 +169,12 @@ class GitHubPRSerializer(serializers.ModelSerializer):
     def get_related_tasks(self, obj):
         return related_task_dicts(obj, item_type="pr")
 
+    def get_requires_attention(self, obj):
+        return requires_terminal_attention(obj, item_type="pr")
+
+    def get_attention_label(self, obj):
+        return github_item_attention_label(obj)
+
     def get_has_suggestion(self, obj):
         return bool(obj.ai_suggestion)
 
@@ -176,6 +190,8 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
     )
     active_tasks = serializers.SerializerMethodField()
     related_tasks = serializers.SerializerMethodField()
+    requires_attention = serializers.SerializerMethodField()
+    attention_label = serializers.SerializerMethodField()
     has_suggestion = serializers.SerializerMethodField()
 
     class Meta:
@@ -200,6 +216,8 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
             "project_id",
             "active_tasks",
             "related_tasks",
+            "requires_attention",
+            "attention_label",
             "has_suggestion",
         ]
 
@@ -217,6 +235,12 @@ class GitHubIssueSerializer(serializers.ModelSerializer):
 
     def get_related_tasks(self, obj):
         return related_task_dicts(obj, item_type="issue")
+
+    def get_requires_attention(self, obj):
+        return requires_terminal_attention(obj, item_type="issue")
+
+    def get_attention_label(self, obj):
+        return github_item_attention_label(obj)
 
     def get_has_suggestion(self, obj):
         return bool(obj.ai_suggestion)

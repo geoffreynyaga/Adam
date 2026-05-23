@@ -79,6 +79,8 @@ export interface GitHubPRItem {
   project_id: number | null;
   active_tasks: LinkedTask[];
   related_tasks: LinkedTask[];
+  requires_attention: boolean;
+  attention_label: string | null;
   has_suggestion: boolean;
 }
 
@@ -103,6 +105,8 @@ export interface GitHubIssueItem {
   project_id: number | null;
   active_tasks: LinkedTask[];
   related_tasks: LinkedTask[];
+  requires_attention: boolean;
+  attention_label: string | null;
   has_suggestion: boolean;
 }
 

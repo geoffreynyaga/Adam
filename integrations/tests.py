@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from integrations.services.github import _GHItem, _process_issue, _process_pr, _refresh_missing_prs
+from integrations.services.github import _GHItem, _process_issue, _process_pr, _refresh_open_prs
 from tasks.models import Project, Task, TaskSource, TaskStatus
 
 User = get_user_model()
@@ -75,6 +75,29 @@ def test_github_activity_returns_related_tasks_that_reference_items():
         linked_project=linked_project,
         last_activity_at=now,
     )
+    GitHubPR.objects.create(
+        repo=repo,
+        pr_number=4999,
+        title="Merged docs cleanup",
+        url="https://github.com/canonical/multipass/pull/4999",
+        state="closed",
+        matches_tracking=False,
+        is_merged=True,
+        author="octocat",
+        labels=["documentation"],
+        last_activity_at=now,
+    )
+    GitHubPR.objects.create(
+        repo=repo,
+        pr_number=5000,
+        title="No longer tracked but still open",
+        url="https://github.com/canonical/multipass/pull/5000",
+        state="open",
+        matches_tracking=False,
+        author="octocat",
+        labels=["documentation"],
+        last_activity_at=now,
+    )
     GitHubIssue.objects.create(
         repo=repo,
         issue_number=12,
@@ -109,6 +132,20 @@ def test_github_activity_returns_related_tasks_that_reference_items():
         created_by=user,
     )
     Task.objects.create(
+        title="Resolve merged PR #4999",
+        project=None,
+        source=TaskSource.MANUAL,
+        status=TaskStatus.ACTIVE,
+        created_by=user,
+    )
+    Task.objects.create(
+        title="Hidden open PR #5000 task",
+        project=None,
+        source=TaskSource.MANUAL,
+        status=TaskStatus.ACTIVE,
+        created_by=user,
+    )
+    Task.objects.create(
         title="Investigate crash report",
         ai_description="https://github.com/canonical/multipass/issues/12",
         project=None,
@@ -129,8 +166,13 @@ def test_github_activity_returns_related_tasks_that_reference_items():
     assert response.status_code == 200
     assert response.data["stats"]["open_prs"] == 1
     assert response.data["stats"]["open_issues"] == 1
-    assert response.data["stats"]["active_tasks"] == 2
-    assert [task["title"] for task in response.data["prs"][0]["related_tasks"]] == [
+    assert response.data["stats"]["active_tasks"] == 3
+
+    prs_by_number = {item["pr_number"]: item for item in response.data["prs"]}
+    assert set(prs_by_number) == {4888, 4999}
+    assert prs_by_number[4999]["requires_attention"] is True
+    assert prs_by_number[4999]["attention_label"] == "Merged"
+    assert [task["title"] for task in prs_by_number[4888]["related_tasks"]] == [
         "Review PR #4888",
         "Completed tracked task",
     ]
@@ -231,7 +273,7 @@ def test_first_seen_github_issue_records_snapshot_without_project_or_task():
 
 
 @pytest.mark.django_db
-def test_missing_open_pr_refresh_marks_merged_and_escalates_related_tasks():
+def test_open_pr_refresh_marks_merged_and_escalates_related_tasks_even_when_seen_in_search():
     user = make_user()
     repo = TrackedRepo.objects.create(user=user, repo_full_name="example/app")
     pr = GitHubPR.objects.create(
@@ -271,7 +313,7 @@ def test_missing_open_pr_refresh_marks_merged_and_escalates_related_tasks():
     gh_repo = SimpleNamespace(get_pull=lambda number: gh_pr)
     result = SimpleNamespace(terminal_items=0, escalated_tasks=0)
 
-    _refresh_missing_prs(repo, gh_repo, seen_open_numbers=set(), result=result)
+    _refresh_open_prs(repo, gh_repo, seen_open_numbers={7}, result=result)
 
     pr.refresh_from_db()
     active.refresh_from_db()

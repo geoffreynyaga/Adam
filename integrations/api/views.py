@@ -17,7 +17,7 @@ from integrations.api.serializers import (
 )
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
 from integrations.services.github import sync_all_repos
-from integrations.services.github_related import related_task_dicts
+from integrations.services.github_related import related_task_dicts, requires_terminal_attention
 from tasks.models import TaskStatus
 
 COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
@@ -270,38 +270,32 @@ class GitHubActivityView(APIView):
             .order_by("-last_activity_at")
         )
 
-        active_task_ids = set()
-        for pr in prs:
-            active_task_ids.update(
-                task["id"]
-                for task in related_task_dicts(pr, item_type="pr")
-                if task["status"] == TaskStatus.ACTIVE
-            )
-        for issue in issues:
-            active_task_ids.update(
-                task["id"]
-                for task in related_task_dicts(issue, item_type="issue")
-                if task["status"] == TaskStatus.ACTIVE
-            )
-
         visible_prs = [
             pr
             for pr in prs
             if (pr.state == "open" and pr.matches_tracking)
-            or any(
-                task["status"] == TaskStatus.ACTIVE
-                for task in related_task_dicts(pr, item_type="pr")
-            )
+            or requires_terminal_attention(pr, item_type="pr")
         ]
         visible_issues = [
             issue
             for issue in issues
             if (issue.state == "open" and issue.matches_tracking)
-            or any(
-                task["status"] == TaskStatus.ACTIVE
-                for task in related_task_dicts(issue, item_type="issue")
-            )
+            or requires_terminal_attention(issue, item_type="issue")
         ]
+
+        active_task_ids = set()
+        for pr in visible_prs:
+            active_task_ids.update(
+                task["id"]
+                for task in related_task_dicts(pr, item_type="pr")
+                if task["status"] == TaskStatus.ACTIVE
+            )
+        for issue in visible_issues:
+            active_task_ids.update(
+                task["id"]
+                for task in related_task_dicts(issue, item_type="issue")
+                if task["status"] == TaskStatus.ACTIVE
+            )
 
         stats = {
             "open_prs": sum(1 for pr in visible_prs if pr.state == "open"),

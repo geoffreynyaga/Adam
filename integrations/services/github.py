@@ -175,7 +175,7 @@ def _sync_repo(
         created, followup = _process_pr(item, repo, gh_repo)
         result.new_prs += int(created)
         result.followup_tasks += int(followup)
-    _refresh_missing_prs(repo, gh_repo, set(pr_items), result)
+    _refresh_open_prs(repo, gh_repo, set(pr_items), result)
 
     # ── Issues ─────────────────────────────────────────────────────────────
     issue_items: dict[int, _GHItem] = {}
@@ -194,7 +194,7 @@ def _sync_repo(
         created, followup = _process_issue(item, repo, gh_repo)
         result.new_issues += int(created)
         result.followup_tasks += int(followup)
-    _refresh_missing_issues(repo, gh_repo, set(issue_items), result)
+    _refresh_open_issues(repo, gh_repo, set(issue_items), result)
 
     gh.close()
 
@@ -242,14 +242,12 @@ def _escalate_terminal_related_tasks(obj, *, item_type: str) -> int:
     return escalated
 
 
-def _refresh_missing_prs(
+def _refresh_open_prs(
     repo: TrackedRepo, gh_repo: Any, seen_open_numbers: set[int], result: SyncResult
 ) -> None:
-    stale_prs = GitHubPR.objects.filter(repo=repo, state="open").exclude(
-        pr_number__in=seen_open_numbers
-    )
+    open_prs = GitHubPR.objects.filter(repo=repo, state="open")
 
-    for pr in stale_prs:
+    for pr in open_prs:
         try:
             gh_pr = gh_repo.get_pull(pr.pr_number)
         except GithubException as exc:
@@ -257,9 +255,12 @@ def _refresh_missing_prs(
             continue
 
         old_terminal = pr.state != "open" or pr.is_merged
+        is_merged = bool(getattr(gh_pr, "merged", False))
         pr.state = gh_pr.state
-        pr.matches_tracking = False
-        pr.is_merged = bool(getattr(gh_pr, "merged", False))
+        pr.matches_tracking = (
+            pr.pr_number in seen_open_numbers and gh_pr.state == "open" and not is_merged
+        )
+        pr.is_merged = is_merged
         pr.closed_at = getattr(gh_pr, "closed_at", None)
         pr.merged_at = getattr(gh_pr, "merged_at", None)
         pr.title = gh_pr.title or pr.title
@@ -290,14 +291,12 @@ def _refresh_missing_prs(
             result.escalated_tasks += _escalate_terminal_related_tasks(pr, item_type="pr")
 
 
-def _refresh_missing_issues(
+def _refresh_open_issues(
     repo: TrackedRepo, gh_repo: Any, seen_open_numbers: set[int], result: SyncResult
 ) -> None:
-    stale_issues = GitHubIssue.objects.filter(repo=repo, state="open").exclude(
-        issue_number__in=seen_open_numbers
-    )
+    open_issues = GitHubIssue.objects.filter(repo=repo, state="open")
 
-    for issue in stale_issues:
+    for issue in open_issues:
         try:
             gh_issue = gh_repo.get_issue(issue.issue_number)
         except GithubException as exc:
@@ -306,7 +305,9 @@ def _refresh_missing_issues(
 
         old_terminal = issue.state != "open"
         issue.state = gh_issue.state
-        issue.matches_tracking = False
+        issue.matches_tracking = (
+            issue.issue_number in seen_open_numbers and gh_issue.state == "open"
+        )
         issue.closed_at = getattr(gh_issue, "closed_at", None)
         issue.title = gh_issue.title or issue.title
         issue.body = (gh_issue.body or "")[:3000]

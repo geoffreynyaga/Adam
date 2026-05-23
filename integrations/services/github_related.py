@@ -50,6 +50,20 @@ def related_task_queryset(obj, *, item_type: str) -> QuerySet[Task]:
     )
 
 
+def github_item_terminal(obj) -> bool:
+    return obj.state != "open" or bool(getattr(obj, "is_merged", False))
+
+
+def github_item_attention_label(obj) -> str | None:
+    if bool(getattr(obj, "is_merged", False)):
+        return "Merged"
+    if obj.state == "closed":
+        return "Closed"
+    if obj.state != "open":
+        return obj.state.title()
+    return None
+
+
 def related_task_dicts(obj, *, item_type: str, limit: int | None = None) -> list[dict]:
     tasks = [
         {
@@ -67,3 +81,11 @@ def related_task_dicts(obj, *, item_type: str, limit: int | None = None) -> list
         key=lambda task: (task["status"] != TaskStatus.ACTIVE, task["priority"], task["title"])
     )
     return tasks[:limit] if limit else tasks
+
+
+def has_active_related_tasks(obj, *, item_type: str) -> bool:
+    return related_task_queryset(obj, item_type=item_type).filter(status=TaskStatus.ACTIVE).exists()
+
+
+def requires_terminal_attention(obj, *, item_type: str) -> bool:
+    return github_item_terminal(obj) and has_active_related_tasks(obj, item_type=item_type)

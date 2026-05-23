@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CheckCircle2, ChevronLeft, Circle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  Circle,
+  CircleX,
+  GitMerge,
+  GitPullRequestClosed,
+} from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+
 import {
   getGitHubActivity,
   getGitHubPRComments,
@@ -12,11 +21,13 @@ import {
   type GitHubPRItem,
   type GitHubIssueItem,
 } from '@/api/integrations.api';
+import { PageWrapper } from '@/components/layout/PageWrapper';
 import { Button } from '@/components/ui/Button';
 import { Markdown } from '@/components/ui/Markdown';
-import { PageWrapper } from '@/components/layout/PageWrapper';
 
 const COMMENTS_STALE_MS = 2 * 60 * 1000; // 2 min in-memory cache — free re-click speed
+const EMPTY_PRS: GitHubPRItem[] = [];
+const EMPTY_ISSUES: GitHubIssueItem[] = [];
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -110,6 +121,23 @@ function TypeBadge({ type }: { type: ItemType }) {
   );
 }
 
+function TerminalAttentionMark({ label, merged }: { label: string; merged: boolean }) {
+  const BaseIcon = merged ? GitMerge : GitPullRequestClosed;
+
+  return (
+    <span
+      className="relative inline-flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-[#B45309]/10 text-[#8A3D06]"
+      title={`${label} with open related tasks`}
+      aria-label={`${label} with open related tasks`}
+    >
+      <BaseIcon size={13} strokeWidth={2.3} aria-hidden="true" />
+      <span className="absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white">
+        <CircleX size={13} className="text-[#B42318]" strokeWidth={2.8} aria-hidden="true" />
+      </span>
+    </span>
+  );
+}
+
 // ─── Item row ─────────────────────────────────────────────────────────────────
 
 function ItemRow({
@@ -128,23 +156,38 @@ function ItemRow({
     : (item as GitHubIssueItem).issue_number;
   const relatedTasks = item.related_tasks ?? [];
   const activeRelatedCount = relatedTasks.filter(task => task.status === 'active').length;
-  const terminalLabel =
+  const terminalLabel = item.attention_label ?? (
     type === 'pr' && (item as GitHubPRItem).is_merged
       ? 'Merged'
       : item.state === 'closed'
         ? 'Closed'
-        : null;
+        : null
+  );
+  const needsAttention = item.requires_attention;
 
   return (
     <button
       onClick={onClick}
-      className={`w-full text-left px-4 py-3 border-b border-stone-50 transition-colors ${
-        selected ? 'bg-orange-50' : 'hover:bg-white/40'
+      className={`relative w-full border-b border-stone-50 px-4 py-3 text-left transition-colors ${
+        selected
+          ? 'bg-orange-50'
+          : needsAttention
+            ? 'bg-[#B42318]/[0.04] hover:bg-[#B42318]/[0.07]'
+            : 'hover:bg-white/40'
       }`}
     >
+      {needsAttention && (
+        <span className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[#B42318]" aria-hidden="true" />
+      )}
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
+            {needsAttention && (
+              <TerminalAttentionMark
+                label={terminalLabel ?? 'Closed'}
+                merged={type === 'pr' && (item as GitHubPRItem).is_merged}
+              />
+            )}
             <TypeBadge type={type} />
             <span className="text-xs text-mute tabular-nums">#{number}</span>
             {terminalLabel && (
@@ -267,12 +310,13 @@ function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
 function TerminalStatusBadge({ selected }: { selected: SelectedItem }) {
   const { type, data } = selected;
   const activeTaskCount = (data.related_tasks ?? []).filter(task => task.status === 'active').length;
-  const label =
+  const label = data.attention_label ?? (
     type === 'pr' && 'is_merged' in data && data.is_merged
       ? 'Merged'
       : data.state === 'closed'
         ? 'Closed'
-        : null;
+        : null
+  );
 
   if (!label) return null;
 
@@ -473,8 +517,8 @@ export function GitHub() {
   });
 
   const stats = data?.stats;
-  const prs = data?.prs ?? [];
-  const issues = data?.issues ?? [];
+  const prs = data?.prs ?? EMPTY_PRS;
+  const issues = data?.issues ?? EMPTY_ISSUES;
   const repoParam = searchParams.get('repo');
   const prParam = searchParams.get('pr');
   const issueParam = searchParams.get('issue');
