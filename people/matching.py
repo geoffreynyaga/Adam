@@ -125,9 +125,7 @@ def _fuzzy_passes(pairs: int, exact_pairs: int) -> bool:
     """
     if pairs >= 2:
         return True
-    if pairs == 1 and exact_pairs == 1:
-        return True
-    return False
+    return bool(pairs == 1 and exact_pairs == 1)
 
 
 def match_attendee(

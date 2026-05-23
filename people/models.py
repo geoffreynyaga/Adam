@@ -79,7 +79,7 @@ class Contact(models.Model):
         help_text="Which job context this contact primarily belongs to.",
     )
 
-    # 0–100 score derived from interaction history via _compute_strength().
+    # 0-100 score derived from interaction history via _compute_strength().
     # Recomputed automatically on every Interaction.save(). Do not set manually.
     relationship_strength = models.PositiveSmallIntegerField(default=0)
 
@@ -126,11 +126,11 @@ class Contact(models.Model):
 
 def _compute_strength(contact_pk) -> int:
     """
-    Derive a 0–100 relationship-strength score from the full interaction history.
+    Derive a 0-100 relationship-strength score from the full interaction history.
 
     Formula
     -------
-    score = clamp(Σ weight_i × decay_i, 0, 100)
+    score = clamp(sum(weight_i * decay_i), 0, 100)
 
     For each interaction i:
         weight_i  — sentiment contribution:
@@ -140,7 +140,7 @@ def _compute_strength(contact_pk) -> int:
                       no_reply  →  -2   (outreach with no response; mild drag)
 
         decay_i   — exponential recency decay:
-                      decay_i = e^(−days_since_i / HALF_LIFE)
+                      decay_i = e^(-days_since_i / HALF_LIFE)
                       HALF_LIFE = 30 days  →  an interaction loses half its weight
                       every 30 days, reaching ~10 % at 100 days.
 

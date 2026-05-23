@@ -96,7 +96,7 @@ def _build_index(user_root: str) -> list[dict]:
         try:
             with default_storage.open(storage_path) as f:
                 content = f.read().decode("utf-8")
-        except Exception:  # nosec B112 - silently skip unreadable/missing notes; index continues
+        except Exception:  # nosec B112  # noqa: S112 - silently skip unreadable/missing notes; index continues
             continue
 
         fm, body = _parse(content)

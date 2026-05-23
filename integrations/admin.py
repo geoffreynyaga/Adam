@@ -52,10 +52,10 @@ class UserGitHubConfigAdmin(admin.ModelAdmin):
     @admin.display(description="Token")
     def token_status(self, obj):
         if obj.has_token:
-            return mark_safe(
+            return mark_safe(  # noqa: S308 - static HTML, no user input
                 '<span style="color:#16a34a;font-weight:600;">&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679;&#9679; set</span>'
             )
-        return mark_safe('<span style="color:#dc2626;">not set</span>')
+        return mark_safe('<span style="color:#dc2626;">not set</span>')  # noqa: S308 - static HTML
 
 
 @admin.register(TrackedRepo)

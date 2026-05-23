@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, Circle } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   getGitHubActivity,
@@ -126,6 +126,14 @@ function ItemRow({
   const number = type === 'pr'
     ? (item as GitHubPRItem).pr_number
     : (item as GitHubIssueItem).issue_number;
+  const relatedTasks = item.related_tasks ?? [];
+  const activeRelatedCount = relatedTasks.filter(task => task.status === 'active').length;
+  const terminalLabel =
+    type === 'pr' && (item as GitHubPRItem).is_merged
+      ? 'Merged'
+      : item.state === 'closed'
+        ? 'Closed'
+        : null;
 
   return (
     <button
@@ -139,12 +147,22 @@ function ItemRow({
           <div className="flex items-center gap-2 mb-1">
             <TypeBadge type={type} />
             <span className="text-xs text-mute tabular-nums">#{number}</span>
+            {terminalLabel && (
+              <span className="rounded bg-[#B45309]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8A3D06]">
+                {terminalLabel}
+              </span>
+            )}
             {item.has_suggestion && (
               <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] flex-shrink-0" title="New activity needs response" />
             )}
           </div>
           <p className="text-sm text-ink font-medium leading-snug line-clamp-2">{item.title}</p>
           <p className="text-xs text-mute mt-1 truncate">{item.repo_name}</p>
+          {terminalLabel && activeRelatedCount > 0 && (
+            <p className="mt-1 text-[11px] font-medium text-[#8A3D06]">
+              {activeRelatedCount} task{activeRelatedCount === 1 ? '' : 's'} still open
+            </p>
+          )}
         </div>
         <div className="flex-shrink-0 text-right">
           <p className="text-xs text-mute">{timeAgo(item.last_activity_at)}</p>
@@ -192,6 +210,7 @@ function CommentBubble({ comment }: { comment: GitHubComment }) {
 }
 
 function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
+  const navigate = useNavigate();
   if (!tasks.length) return null;
 
   const visible = tasks.slice(0, 3);
@@ -205,15 +224,35 @@ function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
           <span className="ml-1.5 font-normal tracking-normal text-mute">{tasks.length}</span>
         </p>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-col gap-1.5">
         {visible.map(task => (
-          <span
+          <button
             key={task.id}
-            className="max-w-full truncate rounded bg-ink/5 px-2 py-1 text-[11px] text-ink-2"
+            type="button"
+            onClick={() => navigate(`/ui/tasks/?task=${task.id}`)}
+            className="flex min-w-0 items-center gap-2 rounded bg-ink/5 px-2 py-1.5 text-left text-[11px] text-ink-2 transition-colors hover:bg-ink/10 hover:text-ink"
             title={task.title}
           >
-            {task.title}
-          </span>
+            {task.status === 'completed' ? (
+              <CheckCircle2 size={13} className="flex-shrink-0 text-[#4F8A67]" aria-hidden="true" />
+            ) : task.is_boss_of_day ? (
+              <AlertTriangle size={13} className="flex-shrink-0 text-[#E8540D]" aria-hidden="true" />
+            ) : (
+              <Circle size={13} className="flex-shrink-0 text-[#B45309]" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate">{task.title}</span>
+            <span
+              className={`flex-shrink-0 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-wider ${
+                task.status === 'completed'
+                  ? 'bg-[#4F8A67]/10 text-[#3D6F53]'
+                  : task.is_boss_of_day
+                    ? 'bg-[#E8540D]/10 text-[#C2400A]'
+                    : 'bg-[#B45309]/10 text-[#8A3D06]'
+              }`}
+            >
+              {task.is_boss_of_day ? 'boss' : task.status}
+            </span>
+          </button>
         ))}
         {extra > 0 && (
           <span className="rounded bg-ink/5 px-2 py-1 text-[11px] text-mute">
@@ -222,6 +261,25 @@ function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
         )}
       </div>
     </div>
+  );
+}
+
+function TerminalStatusBadge({ selected }: { selected: SelectedItem }) {
+  const { type, data } = selected;
+  const activeTaskCount = (data.related_tasks ?? []).filter(task => task.status === 'active').length;
+  const label =
+    type === 'pr' && 'is_merged' in data && data.is_merged
+      ? 'Merged'
+      : data.state === 'closed'
+        ? 'Closed'
+        : null;
+
+  if (!label) return null;
+
+  return (
+    <span className="inline-flex items-center rounded bg-[#B45309]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#8A3D06]">
+      {activeTaskCount > 0 ? `${label} · ${activeTaskCount} open task${activeTaskCount === 1 ? '' : 's'}` : label}
+    </span>
   );
 }
 
@@ -318,6 +376,7 @@ function DetailPanel({
             <div className="flex items-center gap-2 mb-1.5">
               <TypeBadge type={type} />
               <span className="text-xs text-mute tabular-nums">#{number}</span>
+              <TerminalStatusBadge selected={selected} />
               {data.context_name && (
                 <span className="text-xs text-mute bg-ink/5 px-1.5 py-0.5 rounded">
                   {data.context_name}

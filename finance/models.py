@@ -281,7 +281,7 @@ class Envelope(models.Model):
                 try:
                     pin_cfg = self.cycle.user.financepinconfig
                     self.context_id = pin_cfg.default_context_id
-                except Exception:  # nosec B110 - intentional: leave context null when config missing
+                except Exception:  # nosec B110  # noqa: S110 - intentional: leave context null when config missing
                     pass
         super().save(*args, **kwargs)
 
@@ -957,7 +957,6 @@ __all__ = [
     "RegulationSubstitute",
     "RiskState",
     "RunwaySnapshot",
-    "SessionMode",
     "SocialContextOption",
     "StatementImport",
     "StatementSource",

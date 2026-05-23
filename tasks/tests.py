@@ -36,7 +36,7 @@ class TaskListHiddenFieldsTest(APITestCase):
         self.url = reverse("task-list")
 
     def test_default_list_excludes_future_snoozed(self):
-        visible = make_task(self.user, title="Visible task")
+        make_task(self.user, title="Visible task")
         make_task(
             self.user,
             title="Snoozed task",

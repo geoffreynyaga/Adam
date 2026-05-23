@@ -263,7 +263,7 @@ def _build_finance_context(user, job_context: str, cycle) -> str:
     context_lines.append(
         "Available trigger kinds (only use when directly evidenced by the capture note):"
     )
-    for trigger_kind, guidance in TriggerKind.choices:
+    for trigger_kind, _guidance in TriggerKind.choices:
         context_lines.append(f"- {trigger_kind}: {TRIGGER_GUIDANCE[trigger_kind]}")
     context_lines.append(
         "For system-level triggers like dual_pressure or telescoping_envelope, omit them unless the note itself explicitly says so."

@@ -51,6 +51,8 @@ export interface LinkedTask {
   title: string;
   status: string;
   priority: number;
+  deadline: string | null;
+  is_boss_of_day: boolean;
   project_title: string | null;
 }
 
@@ -60,6 +62,9 @@ export interface GitHubPRItem {
   title: string;
   url: string;
   state: string;
+  is_merged: boolean;
+  closed_at: string | null;
+  merged_at: string | null;
   author: string;
   labels: string[];
   body: string;
@@ -82,6 +87,7 @@ export interface GitHubIssueItem {
   title: string;
   url: string;
   state: string;
+  closed_at: string | null;
   author: string;
   labels: string[];
   body: string;
@@ -120,6 +126,8 @@ export interface GitHubSyncResult {
   new_prs: number;
   new_issues: number;
   followup_tasks: number;
+  terminal_items: number;
+  escalated_tasks: number;
   errors: string[];
 }
 

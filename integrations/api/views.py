@@ -16,8 +16,8 @@ from integrations.api.serializers import (
     TrackedRepoSerializer,
 )
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from integrations.services.github_related import related_task_dicts
 from integrations.services.github import sync_all_repos
+from integrations.services.github_related import related_task_dicts
 from tasks.models import TaskStatus
 
 COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
@@ -237,6 +237,8 @@ class GitHubSyncView(APIView):
                 "new_prs": result.new_prs,
                 "new_issues": result.new_issues,
                 "followup_tasks": result.followup_tasks,
+                "terminal_items": result.terminal_items,
+                "escalated_tasks": result.escalated_tasks,
                 "errors": result.errors,
             }
         )
@@ -286,7 +288,10 @@ class GitHubActivityView(APIView):
             pr
             for pr in prs
             if pr.state == "open"
-            or any(task["status"] == TaskStatus.ACTIVE for task in related_task_dicts(pr, item_type="pr"))
+            or any(
+                task["status"] == TaskStatus.ACTIVE
+                for task in related_task_dicts(pr, item_type="pr")
+            )
         ]
         visible_issues = [
             issue

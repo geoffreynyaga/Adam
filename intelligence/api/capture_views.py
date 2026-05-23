@@ -491,9 +491,12 @@ class ProcessCaptureView(APIView):
         # ── 4. Extract tool_use blocks ─────────────────────────────────────
         tool_calls = []
         for block in message.content:
-            if block.type == "tool_use" and block.name == "create_task":
-                if isinstance(block.input, dict):
-                    tool_calls.append(block.input)
+            if (
+                block.type == "tool_use"
+                and block.name == "create_task"
+                and isinstance(block.input, dict)
+            ):
+                tool_calls.append(block.input)
 
         logger.info("capture.process: Claude returned %d tool_use block(s)", len(tool_calls))
 

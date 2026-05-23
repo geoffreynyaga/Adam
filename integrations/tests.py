@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from integrations.services.github import _GHItem, _process_issue, _process_pr
+from integrations.services.github import _GHItem, _process_issue, _process_pr, _refresh_missing_prs
 from tasks.models import Project, Task, TaskSource, TaskStatus
 
 User = get_user_model()
@@ -146,6 +146,8 @@ def test_github_sync_endpoint_runs_sync_immediately():
         new_prs=2,
         new_issues=1,
         followup_tasks=3,
+        terminal_items=1,
+        escalated_tasks=2,
         errors=["Skipped one repo"],
     )
 
@@ -158,6 +160,8 @@ def test_github_sync_endpoint_runs_sync_immediately():
         "new_prs": 2,
         "new_issues": 1,
         "followup_tasks": 3,
+        "terminal_items": 1,
+        "escalated_tasks": 2,
         "errors": ["Skipped one repo"],
     }
     sync_all.assert_called_once_with(user=user)
@@ -224,3 +228,62 @@ def test_first_seen_github_issue_records_snapshot_without_project_or_task():
     assert issue.last_comment_id == 654
     assert Project.objects.count() == 0
     assert Task.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_missing_open_pr_refresh_marks_merged_and_escalates_related_tasks():
+    user = make_user()
+    repo = TrackedRepo.objects.create(user=user, repo_full_name="example/app")
+    pr = GitHubPR.objects.create(
+        repo=repo,
+        pr_number=7,
+        title="Original open PR",
+        url="https://github.com/example/app/pull/7",
+        state="open",
+        author="octocat",
+        labels=["feature"],
+        last_activity_at=timezone.now(),
+    )
+    active = Task.objects.create(
+        title="Review PR #7 before release",
+        status=TaskStatus.ACTIVE,
+        priority=3,
+        created_by=user,
+    )
+    done = Task.objects.create(
+        title="Completed PR #7 task",
+        status=TaskStatus.COMPLETED,
+        priority=4,
+        created_by=user,
+    )
+    closed_at = timezone.now()
+    gh_pr = SimpleNamespace(
+        state="closed",
+        merged=True,
+        closed_at=closed_at,
+        merged_at=closed_at,
+        title="Merged PR from GitHub",
+        body="Merged body",
+        html_url=pr.url,
+        user=SimpleNamespace(login="octocat"),
+        labels=[SimpleNamespace(name="feature")],
+    )
+    gh_repo = SimpleNamespace(get_pull=lambda number: gh_pr)
+    result = SimpleNamespace(terminal_items=0, escalated_tasks=0)
+
+    _refresh_missing_prs(repo, gh_repo, seen_open_numbers=set(), result=result)
+
+    pr.refresh_from_db()
+    active.refresh_from_db()
+    done.refresh_from_db()
+
+    assert pr.state == "closed"
+    assert pr.is_merged is True
+    assert pr.merged_at == closed_at
+    assert result.terminal_items == 1
+    assert result.escalated_tasks == 1
+    assert active.priority == 1
+    assert active.deadline is not None
+    assert active.is_boss_of_day is True
+    assert "GitHub state changed" in active.ai_description
+    assert done.priority == 4

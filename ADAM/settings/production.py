@@ -55,7 +55,7 @@ LOGGING = {
 }
 
 # AWS settings
-from ADAM.aws.conf import *  # noqa: E402, F403  - AWS config must be loaded after LOGGING setup
+from ADAM.aws.conf import *  # noqa: E402  - AWS config must be loaded after LOGGING setup
 
 IS_PROD = True
 AWS_QUERYSTRING_AUTH = False

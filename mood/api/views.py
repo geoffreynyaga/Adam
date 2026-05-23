@@ -94,7 +94,9 @@ class MoodAggregatesView(APIView):
         label_counts: Counter = Counter()
         for mood in qs.only("labels"):
             label_counts.update(mood.labels)
-        top_labels = [{"label": l, "count": c} for l, c in label_counts.most_common(5)]
+        top_labels = [
+            {"label": label, "count": count} for label, count in label_counts.most_common(5)
+        ]
 
         return Response(
             {

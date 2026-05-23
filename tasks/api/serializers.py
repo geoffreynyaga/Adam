@@ -95,8 +95,8 @@ class ProjectDetailSerializer(ProjectSerializer):
         return TaskListSerializer(top_level, many=True).data
 
     class Meta(ProjectSerializer.Meta):
-        fields = ProjectSerializer.Meta.fields + ["tasks"]
-        read_only_fields = ProjectSerializer.Meta.read_only_fields + ["tasks"]
+        fields = [*ProjectSerializer.Meta.fields, "tasks"]
+        read_only_fields = [*ProjectSerializer.Meta.read_only_fields, "tasks"]
 
 
 class TaskListSerializer(serializers.ModelSerializer):

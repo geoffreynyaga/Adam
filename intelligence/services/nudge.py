@@ -117,11 +117,11 @@ def generate_nudge_for_task(task, force: bool = False) -> TaskNudge | None:
     urgency_state = get_urgency_state(task)
     input_hash = compute_input_hash(task, urgency_state)
 
+    import contextlib
+
     existing: TaskNudge | None = None
-    try:
+    with contextlib.suppress(TaskNudge.DoesNotExist):
         existing = task.nudge
-    except TaskNudge.DoesNotExist:
-        pass
 
     if (
         not force

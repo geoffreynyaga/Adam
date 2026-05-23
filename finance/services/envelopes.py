@@ -56,10 +56,7 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
     daily_burn = rolling_3d / 3
     rem = remaining(envelope)
 
-    if rem <= 0:
-        projected_days = 0.0
-    else:
-        projected_days = float(rem / daily_burn)
+    projected_days = 0.0 if rem <= 0 else float(rem / daily_burn)
 
     if projected_days < days_remaining:
         return TelescopingNotice(

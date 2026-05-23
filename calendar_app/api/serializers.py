@@ -221,7 +221,8 @@ class MeetingDetailSerializer(MeetingListSerializer):
         ]
 
     class Meta(MeetingListSerializer.Meta):
-        fields = MeetingListSerializer.Meta.fields + [
+        fields = [
+            *MeetingListSerializer.Meta.fields,
             "counterparties",
             "focus_session",
             "source_event_id",
