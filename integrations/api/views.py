@@ -48,7 +48,7 @@ class GitHubConfigView(APIView):
             data = {
                 "configured": False,
                 "github_username": None,
-                "has_token": False,
+                "has_token": False,  # nosec B105 - status flag, not a password
                 "tracked_repos_count": 0,
             }
         return Response(GitHubConfigStatusSerializer(data).data)

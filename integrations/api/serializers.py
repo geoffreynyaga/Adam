@@ -43,12 +43,12 @@ class GitHubConfigWriteSerializer(serializers.Serializer):
             authed_user = gh.get_user()
             if authed_user.login.lower() != username.lower():
                 raise serializers.ValidationError(
-                    {"token": "Token does not match the username provided. Check both fields."}
+                    {"token": "Token does not match the username provided. Check both fields."}  # nosec B105 - "token" is form field key, not a password
                 )
             gh.close()
         except GithubException as exc:
             if exc.status == 401:
-                raise serializers.ValidationError({"token": "Token is invalid or expired."})
+                raise serializers.ValidationError({"token": "Token is invalid or expired."})  # nosec B105 - "token" is form field key
             raise serializers.ValidationError(
                 {"token": f"GitHub API error: {exc.data.get('message', str(exc))}"}
             )

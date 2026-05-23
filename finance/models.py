@@ -281,8 +281,8 @@ class Envelope(models.Model):
                 try:
                     pin_cfg = self.cycle.user.financepinconfig
                     self.context_id = pin_cfg.default_context_id
-                except Exception:
-                    pass  # No config set — leave context null rather than crash.
+                except Exception:  # nosec B110 - intentional: leave context null when config missing
+                    pass
         super().save(*args, **kwargs)
 
 

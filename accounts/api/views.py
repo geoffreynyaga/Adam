@@ -62,7 +62,7 @@ class MobileLogoutAPIView(APIView):
     def post(self, request):
         Token.objects.filter(user=request.user).delete()
         if request.user.expo_push_token:
-            request.user.expo_push_token = ""
+            request.user.expo_push_token = ""  # nosec B105 - clearing token field, not a password literal
             request.user.save(update_fields=["expo_push_token"])
         return Response(status=204)
 
