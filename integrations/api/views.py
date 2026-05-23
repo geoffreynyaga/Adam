@@ -8,8 +8,6 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
-
 from integrations.api.serializers import (
     GitHubConfigStatusSerializer,
     GitHubConfigWriteSerializer,
@@ -21,6 +19,8 @@ from integrations.api.serializers import (
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
 from integrations.services.github import sync_all_repos
 from tasks.models import TaskStatus
+
+COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
 
 logger = logging.getLogger(__name__)
 

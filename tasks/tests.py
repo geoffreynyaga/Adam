@@ -2,12 +2,18 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.django import TestCase as HypothesisTestCase
+from mixer.backend.django import mixer
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from tasks.models import Task
+from tasks.models import Task, TaskStatus
 
 User = get_user_model()
 
@@ -532,15 +538,6 @@ class TaskDepthGuardTest(APITestCase):
 #      (detected via _original_status snapshot in __init__).
 #   3. The active->completed transition keeps the silent auto-clear in save()
 #      so completing an active boss-task just clears the flag, no error.
-
-from django.core.exceptions import ValidationError
-from django.test import TestCase
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
-from hypothesis.extra.django import TestCase as HypothesisTestCase
-from mixer.backend.django import mixer
-
-from tasks.models import TaskStatus
 
 
 class BossOfDaySubtaskValidationTest(TestCase):
