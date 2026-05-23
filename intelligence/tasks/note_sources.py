@@ -29,4 +29,4 @@ def classify_note_sources(self):
         call_command("classify_note_sources")
     except Exception as exc:
         logger.error("classify_note_sources task failed: %s", exc, exc_info=True)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc

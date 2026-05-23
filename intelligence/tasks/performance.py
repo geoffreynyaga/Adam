@@ -164,7 +164,7 @@ def record_task_performance(self, task_pk: int):
         raw_json = getattr(response.content[0], "text", "").strip()
     except Exception as exc:
         logger.error("record_task_performance: Claude call failed for task pk=%d: %s", task_pk, exc)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
     if raw_json.startswith("```"):
         raw_json = raw_json.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
@@ -388,7 +388,7 @@ def generate_weekly_performance_analysis(self):
                 logger.error(
                     "weekly_perf: Claude failed for user=%d ctx=%s: %s", user.pk, ctx.slug, exc
                 )
-                raise self.retry(exc=exc)
+                raise self.retry(exc=exc) from exc
 
             mood_week_summary = ""
             analysis_lines = analysis_text.splitlines()

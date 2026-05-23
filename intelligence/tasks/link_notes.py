@@ -29,4 +29,4 @@ def link_notes(self):
         call_command("link_notes", batch_size=100)
     except Exception as exc:
         logger.error("link_notes task failed: %s", exc, exc_info=True)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc

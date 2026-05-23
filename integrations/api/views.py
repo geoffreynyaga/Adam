@@ -14,9 +14,9 @@ from integrations.api.serializers import (
     GitHubIssueSerializer,
     GitHubPRSerializer,
     TrackedRepoSerializer,
-    related_tasks_for_github_item,
 )
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
+from integrations.services.github_related import related_task_dicts
 from integrations.services.github import sync_all_repos
 from tasks.models import TaskStatus
 
@@ -272,19 +272,35 @@ class GitHubActivityView(APIView):
         for pr in prs:
             active_task_ids.update(
                 task["id"]
-                for task in related_tasks_for_github_item(pr, item_type="pr")
+                for task in related_task_dicts(pr, item_type="pr")
                 if task["status"] == TaskStatus.ACTIVE
             )
         for issue in issues:
             active_task_ids.update(
                 task["id"]
-                for task in related_tasks_for_github_item(issue, item_type="issue")
+                for task in related_task_dicts(issue, item_type="issue")
                 if task["status"] == TaskStatus.ACTIVE
             )
 
+        visible_prs = [
+            pr
+            for pr in prs
+            if pr.state == "open"
+            or any(task["status"] == TaskStatus.ACTIVE for task in related_task_dicts(pr, item_type="pr"))
+        ]
+        visible_issues = [
+            issue
+            for issue in issues
+            if issue.state == "open"
+            or any(
+                task["status"] == TaskStatus.ACTIVE
+                for task in related_task_dicts(issue, item_type="issue")
+            )
+        ]
+
         stats = {
-            "open_prs": len(prs),
-            "open_issues": len(issues),
+            "open_prs": sum(1 for pr in visible_prs if pr.state == "open"),
+            "open_issues": sum(1 for issue in visible_issues if issue.state == "open"),
             "repos_tracked": repos.count(),
             "active_tasks": len(active_task_ids),
         }
@@ -292,7 +308,7 @@ class GitHubActivityView(APIView):
         return Response(
             {
                 "stats": stats,
-                "prs": GitHubPRSerializer(prs, many=True).data,
-                "issues": GitHubIssueSerializer(issues, many=True).data,
+                "prs": GitHubPRSerializer(visible_prs, many=True).data,
+                "issues": GitHubIssueSerializer(visible_issues, many=True).data,
             }
         )

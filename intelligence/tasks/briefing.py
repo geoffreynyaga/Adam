@@ -289,7 +289,7 @@ def generate_daily_briefing(self):
             snapshot = _build_context_snapshot(user)
         except Exception as exc:
             logger.error("briefing: snapshot failed for user=%d: %s", user.pk, exc, exc_info=True)
-            raise self.retry(exc=exc, countdown=300)
+            raise self.retry(exc=exc, countdown=300) from exc
 
         user_message = (
             f"Today is {snapshot['today']}.\n\n"
@@ -352,7 +352,7 @@ def generate_daily_briefing(self):
             logger.error(
                 "briefing: Claude call failed for user=%d: %s", user.pk, exc, exc_info=True
             )
-            raise self.retry(exc=exc, countdown=300)
+            raise self.retry(exc=exc, countdown=300) from exc
 
         status = "normal"
         mood_summary = ""

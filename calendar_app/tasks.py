@@ -144,7 +144,7 @@ def extract_meeting_suggestions(self, meeting_id: int) -> None:
         logger.error(
             "extract_meeting_suggestions: API error for meeting pk=%s: %s", meeting_id, exc
         )
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
     first_block = response.content[0] if response.content else None
     raw = first_block.text.strip() if isinstance(first_block, anthropic.types.TextBlock) else ""
@@ -268,7 +268,7 @@ def format_meeting_notes(self, meeting_id: int) -> None:
         )
     except anthropic.APIError as exc:
         logger.error("format_meeting_notes: API error for meeting pk=%s: %s", meeting_id, exc)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
     first_block = response.content[0] if response.content else None
     reformatted = (

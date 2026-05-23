@@ -199,6 +199,9 @@ class GitHubPR(models.Model):
     )
     url = models.URLField()
     state = models.CharField(max_length=20, default="open")
+    is_merged = models.BooleanField(default=False)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    merged_at = models.DateTimeField(null=True, blank=True)
     author = models.CharField(max_length=100)
     labels = models.JSONField(default=list)
 
@@ -264,6 +267,7 @@ class GitHubIssue(models.Model):
     )
     url = models.URLField()
     state = models.CharField(max_length=20, default="open")
+    closed_at = models.DateTimeField(null=True, blank=True)
     author = models.CharField(max_length=100)
     labels = models.JSONField(default=list)
 

@@ -282,7 +282,7 @@ class MeetingAttendeesView(APIView):
                 pk=pk, user=request.user
             )
         except Meeting.DoesNotExist:
-            raise Http404
+            raise Http404 from None
 
         serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -314,7 +314,7 @@ class MeetingNotesView(APIView):
                 "user", "job_context", "project", "linked_task", "linked_task__project"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
-            raise Http404
+            raise Http404 from None
 
         serializer = MeetingAddNotesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -465,7 +465,7 @@ def _get_staged_event_or_404(request: Request, pk: int) -> StagedCalendarEvent:
     try:
         return StagedCalendarEvent.objects.get(pk=pk, user=request.user)
     except StagedCalendarEvent.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
 
 def _resolve_notes_path(
@@ -749,7 +749,7 @@ class MeetingAcceptView(APIView):
                 "user", "job_context", "project", "linked_task"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
-            raise Http404
+            raise Http404 from None
 
         now = timezone.now()
         duration_seconds = int((meeting.ends_at - meeting.starts_at).total_seconds())
@@ -830,7 +830,7 @@ class MeetingUnattendedView(APIView):
                 "user", "job_context", "project", "linked_task"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
-            raise Http404
+            raise Http404 from None
 
         try:
             session = FocusSession.objects.get(meeting=meeting)
@@ -946,7 +946,7 @@ def _get_suggestion_or_404(request: Request, pk: int) -> MeetingSuggestion:
             pk=pk, user=request.user
         )
     except MeetingSuggestion.DoesNotExist:
-        raise Http404
+        raise Http404 from None
 
 
 def _match_attendees(user, meeting: Meeting, job_context) -> list:

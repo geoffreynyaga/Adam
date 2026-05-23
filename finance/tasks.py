@@ -315,7 +315,7 @@ def run_daily_analysis(self, user_id: int, context_id: int, date_iso: str):
             exc_info=True,
         )
         _record_failure(user, context, FinanceAnalysisKind.DAILY, target_date, target_date, exc)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
 
 @shared_task(name="finance.dispatch_daily_analyses")
@@ -390,7 +390,7 @@ def run_weekly_analysis(
             exc_info=True,
         )
         _record_failure(user, context, FinanceAnalysisKind.WEEKLY, week_start, week_end, exc)
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
 
 @shared_task(name="finance.dispatch_weekly_analyses")
@@ -471,7 +471,7 @@ def run_monthly_analysis(self, user_id: int, context_id: int, cycle_id: int):
             cycle.cycle_end_date,
             exc,
         )
-        raise self.retry(exc=exc)
+        raise self.retry(exc=exc) from exc
 
 
 @shared_task(name="finance.dispatch_monthly_analyses")

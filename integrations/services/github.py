@@ -15,16 +15,19 @@ All DB writes go directly through the ORM — no HTTP round-trips to Django.
 
 import logging
 from dataclasses import dataclass
+from datetime import datetime, time
 from typing import Any
 
 import anthropic
 from decouple import config
 from django.core.cache import cache
+from django.utils import timezone
 from django.utils.timezone import now
 from github import Auth, Github, GithubException
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from tasks.models import Task, TaskSource
+from integrations.services.github_related import TERMINAL_TASK_NOTE, related_task_queryset
+from tasks.models import Task, TaskSource, TaskStatus
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,8 @@ class SyncResult:
         self.new_prs = 0
         self.new_issues = 0
         self.followup_tasks = 0
+        self.terminal_items = 0
+        self.escalated_tasks = 0
         self.errors: list[str] = []
 
     def __str__(self) -> str:
@@ -75,6 +80,8 @@ class SyncResult:
             f"{self.new_prs} new PR(s)",
             f"{self.new_issues} new issue(s)",
             f"{self.followup_tasks} follow-up task(s)",
+            f"{self.terminal_items} closed/merged item(s)",
+            f"{self.escalated_tasks} escalated task(s)",
         ]
         if self.errors:
             parts.append(f"{len(self.errors)} error(s)")
@@ -168,6 +175,7 @@ def _sync_repo(
         created, followup = _process_pr(item, repo, gh_repo)
         result.new_prs += int(created)
         result.followup_tasks += int(followup)
+    _refresh_missing_prs(repo, gh_repo, set(pr_items), result)
 
     # ── Issues ─────────────────────────────────────────────────────────────
     issue_items: dict[int, _GHItem] = {}
@@ -186,8 +194,139 @@ def _sync_repo(
         created, followup = _process_issue(item, repo, gh_repo)
         result.new_issues += int(created)
         result.followup_tasks += int(followup)
+    _refresh_missing_issues(repo, gh_repo, set(issue_items), result)
 
     gh.close()
+
+
+def _end_of_today():
+    return timezone.make_aware(datetime.combine(timezone.localdate(), time.max))
+
+
+def _append_terminal_note(task: Task, *, item_label: str) -> str:
+    note = f"**GitHub state changed:** {item_label} is closed or merged. {TERMINAL_TASK_NOTE}"
+    if note in (task.ai_description or ""):
+        return task.ai_description
+    body = task.ai_description or ""
+    return f"{body.rstrip()}\n\n---\n\n{note}" if body.strip() else note
+
+
+def _escalate_terminal_related_tasks(obj, *, item_type: str) -> int:
+    tasks = list(
+        related_task_queryset(obj, item_type=item_type)
+        .filter(status=TaskStatus.ACTIVE)
+        .order_by("priority", "-created_at")
+    )
+    if not tasks:
+        return 0
+
+    item_label = f"PR #{obj.pr_number}" if item_type == "pr" else f"issue #{obj.issue_number}"
+    due = _end_of_today()
+    escalated = 0
+
+    for idx, task in enumerate(tasks):
+        task.priority = 1
+        task.deadline = due
+        task.ai_description = _append_terminal_note(task, item_label=item_label)
+        task.is_boss_of_day = idx == 0
+        task.save(
+            update_fields=[
+                "priority",
+                "deadline",
+                "ai_description",
+                "is_boss_of_day",
+            ]
+        )
+        escalated += 1
+
+    return escalated
+
+
+def _refresh_missing_prs(
+    repo: TrackedRepo, gh_repo: Any, seen_open_numbers: set[int], result: SyncResult
+) -> None:
+    stale_prs = GitHubPR.objects.filter(repo=repo, state="open").exclude(
+        pr_number__in=seen_open_numbers
+    )
+
+    for pr in stale_prs:
+        try:
+            gh_pr = gh_repo.get_pull(pr.pr_number)
+        except GithubException as exc:
+            logger.warning("Could not refresh PR %s#%s: %s", repo, pr.pr_number, exc)
+            continue
+
+        old_terminal = pr.state != "open" or pr.is_merged
+        pr.state = gh_pr.state
+        pr.is_merged = bool(getattr(gh_pr, "merged", False))
+        pr.closed_at = getattr(gh_pr, "closed_at", None)
+        pr.merged_at = getattr(gh_pr, "merged_at", None)
+        pr.title = gh_pr.title or pr.title
+        pr.body = (gh_pr.body or "")[:3000]
+        pr.url = gh_pr.html_url or pr.url
+        pr.author = gh_pr.user.login if gh_pr.user else pr.author
+        pr.labels = [lbl.name for lbl in gh_pr.labels]
+        pr.last_activity_at = now()
+        pr.save(
+            update_fields=[
+                "state",
+                "is_merged",
+                "closed_at",
+                "merged_at",
+                "title",
+                "body",
+                "url",
+                "author",
+                "labels",
+                "last_activity_at",
+            ]
+        )
+
+        is_terminal = pr.state != "open" or pr.is_merged
+        if is_terminal and not old_terminal:
+            result.terminal_items += 1
+            result.escalated_tasks += _escalate_terminal_related_tasks(pr, item_type="pr")
+
+
+def _refresh_missing_issues(
+    repo: TrackedRepo, gh_repo: Any, seen_open_numbers: set[int], result: SyncResult
+) -> None:
+    stale_issues = GitHubIssue.objects.filter(repo=repo, state="open").exclude(
+        issue_number__in=seen_open_numbers
+    )
+
+    for issue in stale_issues:
+        try:
+            gh_issue = gh_repo.get_issue(issue.issue_number)
+        except GithubException as exc:
+            logger.warning("Could not refresh issue %s#%s: %s", repo, issue.issue_number, exc)
+            continue
+
+        old_terminal = issue.state != "open"
+        issue.state = gh_issue.state
+        issue.closed_at = getattr(gh_issue, "closed_at", None)
+        issue.title = gh_issue.title or issue.title
+        issue.body = (gh_issue.body or "")[:3000]
+        issue.url = gh_issue.html_url or issue.url
+        issue.author = gh_issue.user.login if gh_issue.user else issue.author
+        issue.labels = [lbl.name for lbl in gh_issue.labels]
+        issue.last_activity_at = now()
+        issue.save(
+            update_fields=[
+                "state",
+                "closed_at",
+                "title",
+                "body",
+                "url",
+                "author",
+                "labels",
+                "last_activity_at",
+            ]
+        )
+
+        if issue.state != "open" and not old_terminal:
+            result.terminal_items += 1
+            result.escalated_tasks += _escalate_terminal_related_tasks(issue, item_type="issue")
 
 
 # ─── Comment helpers ──────────────────────────────────────────────────────────
@@ -302,6 +441,29 @@ def _process_pr(
         logger.info("Recorded GitHub PR %s#%s without auto-creating a project", repo, item.number)
         return True, False
 
+    existing.title = item.title
+    existing.body = item.body
+    existing.url = item.html_url
+    existing.state = item.state
+    existing.is_merged = False
+    existing.closed_at = None
+    existing.merged_at = None
+    existing.author = item.author
+    existing.labels = item.labels
+    existing.save(
+        update_fields=[
+            "title",
+            "body",
+            "url",
+            "state",
+            "is_merged",
+            "closed_at",
+            "merged_at",
+            "author",
+            "labels",
+        ]
+    )
+
     # Already tracked — check for new comments
     if item.comment_count > 0:
         new_comments = _get_new_comments(gh_repo, item.number, existing.last_comment_id)
@@ -373,6 +535,25 @@ def _process_issue(
             "Recorded GitHub issue %s#%s without auto-creating a project", repo, item.number
         )
         return True, False
+
+    existing.title = item.title
+    existing.body = item.body
+    existing.url = item.html_url
+    existing.state = item.state
+    existing.closed_at = None
+    existing.author = item.author
+    existing.labels = item.labels
+    existing.save(
+        update_fields=[
+            "title",
+            "body",
+            "url",
+            "state",
+            "closed_at",
+            "author",
+            "labels",
+        ]
+    )
 
     if item.comment_count > 0:
         new_comments = _get_new_comments(gh_repo, item.number, existing.last_comment_id)

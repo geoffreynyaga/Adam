@@ -9,4 +9,4 @@ def poll_github(self):
     try:
         sync_all_repos()
     except Exception as exc:
-        raise self.retry(exc=exc, countdown=60)
+        raise self.retry(exc=exc, countdown=60) from exc
