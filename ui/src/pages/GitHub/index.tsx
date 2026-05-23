@@ -240,7 +240,13 @@ function CommentsSection({ type, id }: { type: ItemType; id: number }) {
 
 // ─── Detail panel ─────────────────────────────────────────────────────────────
 
-function DetailPanel({ selected }: { selected: SelectedItem | null }) {
+function DetailPanel({
+  selected,
+  onBack,
+}: {
+  selected: SelectedItem | null;
+  onBack: () => void;
+}) {
   if (!selected) {
     return (
       <div className="flex-1 flex items-center justify-center text-mute">
@@ -260,7 +266,15 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
   return (
     <div className="flex-1 overflow-y-auto">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-ink/10 sticky top-0 bg-white z-10">
+      <div className="sticky top-0 z-10 border-b border-ink/10 bg-white px-4 py-4 md:px-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="mb-3 inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-ink-2 hover:bg-ink/5 md:hidden"
+        >
+          <span aria-hidden="true">&lt;</span>
+          GitHub
+        </button>
         <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1.5">
@@ -300,7 +314,7 @@ function DetailPanel({ selected }: { selected: SelectedItem | null }) {
         )}
       </div>
 
-      <div className="px-5 py-4 space-y-5">
+      <div className="space-y-5 px-4 py-4 md:px-5">
         {/* Needs response — shown prominently when there's a suggestion */}
         {data.has_suggestion && data.ai_suggestion && (
           <section>
@@ -452,16 +466,25 @@ export function GitHub() {
     navigate(`${location.pathname}?repo=${item.repo_name}&${type}=${number}`);
   }
 
+  function clearSelection() {
+    const next = new URLSearchParams(searchParams);
+    next.delete('repo');
+    next.delete('pr');
+    next.delete('issue');
+    next.delete('item');
+    setSearchParams(next, { replace: true });
+  }
+
   const subtitle = stats
     ? `${stats.open_prs} PR${stats.open_prs !== 1 ? 's' : ''} · ${stats.open_issues} issue${stats.open_issues !== 1 ? 's' : ''}`
     : undefined;
 
   return (
     <PageWrapper title="GitHub" subtitle={subtitle}>
-      <div className="flex gap-4 h-full -mx-4 md:-mx-6 -mt-4 md:-mt-5">
+      <div className="flex h-full min-w-0 gap-4 overflow-hidden -mx-4 md:-mx-6 -mt-4 md:-mt-5">
 
         {/* Left: list */}
-        <div className="flex flex-col w-80 flex-shrink-0 border-r border-ink/10 h-full overflow-hidden">
+        <div className={`${selected ? 'hidden md:flex' : 'flex'} h-full w-full flex-shrink-0 flex-col overflow-hidden border-r border-ink/10 md:w-80`}>
 
           {/* Stats + sync */}
           <div className="p-3 border-b border-ink/10 space-y-3">
@@ -565,8 +588,8 @@ export function GitHub() {
         </div>
 
         {/* Right: detail */}
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <DetailPanel selected={selected} />
+        <div className={`${selected ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden bg-white/35 md:bg-transparent`}>
+          <DetailPanel selected={selected} onBack={clearSelection} />
         </div>
       </div>
     </PageWrapper>

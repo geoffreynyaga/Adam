@@ -38,9 +38,9 @@ def open_cycle(user: User, start_date: date | None = None) -> FinanceCycle:
         user=user,
         cycle_start_date=start_date,
         defaults={
-            'cycle_end_date': end_date,
-            'expected_income_kes': Decimal('400000'),
-            'status': CycleStatus.OPEN,
+            "cycle_end_date": end_date,
+            "expected_income_kes": Decimal("400000"),
+            "status": CycleStatus.OPEN,
         },
     )
 
@@ -60,7 +60,7 @@ def _seed_envelopes(cycle: FinanceCycle) -> None:
     """
     previous = (
         FinanceCycle.objects.filter(user=cycle.user, cycle_start_date__lt=cycle.cycle_start_date)
-        .order_by('-cycle_start_date')
+        .order_by("-cycle_start_date")
         .first()
     )
 
@@ -99,12 +99,12 @@ def seed_envelope_for_commitment(cycle: FinanceCycle, commitment: FinancialCommi
         cycle=cycle,
         commitment=commitment,
         defaults={
-            'name': commitment.name,
-            'category': commitment.envelope_category,
-            'allocated_kes': commitment.monthly_amount_kes,
-            'is_fixed': commitment.is_fixed,
-            'rollover_behaviour': commitment.rollover_behaviour,
-            'priority': commitment.priority,
+            "name": commitment.name,
+            "category": commitment.envelope_category,
+            "allocated_kes": commitment.monthly_amount_kes,
+            "is_fixed": commitment.is_fixed,
+            "rollover_behaviour": commitment.rollover_behaviour,
+            "priority": commitment.priority,
         },
     )
     return envelope
@@ -119,6 +119,6 @@ def current_cycle(user: User) -> FinanceCycle | None:
             cycle_start_date__lte=today,
             cycle_end_date__gte=today,
         )
-        .order_by('-cycle_start_date')
+        .order_by("-cycle_start_date")
         .first()
     )

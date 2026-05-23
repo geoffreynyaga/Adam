@@ -1,13 +1,12 @@
-import pytest
 from datetime import timedelta
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 import calendar_app.api.views as calendar_views
 import calendar_app.tasks as calendar_tasks
-
 from calendar_app.models import CalendarSettings, Meeting
 from core.models import JobContext
 from focus.models import FocusSession
@@ -16,17 +15,17 @@ from focus.tasks import complete_meeting_sessions
 User = get_user_model()
 
 
-def make_user(email='test@example.com', password='pass'):
+def make_user(email="test@example.com", password="pass"):
     return User.objects.create_user(email=email, password=password)
 
 
-def make_meeting(user, starts_delta_minutes=-60, duration_minutes=30, title='Sprint sync'):
+def make_meeting(user, starts_delta_minutes=-60, duration_minutes=30, title="Sprint sync"):
     now = timezone.now()
     starts_at = now + timedelta(minutes=starts_delta_minutes)
     ends_at = starts_at + timedelta(minutes=duration_minutes)
     return Meeting.objects.create(
         user=user,
-        device_event_id=f'evt-{title[:8]}-{starts_at.isoformat()}',
+        device_event_id=f"evt-{title[:8]}-{starts_at.isoformat()}",
         title=title,
         starts_at=starts_at,
         ends_at=ends_at,
@@ -45,15 +44,18 @@ def _stub_meeting_note_side_effects(monkeypatch):
 
     monkeypatch.setattr(
         calendar_views,
-        'prepend_note',
+        "prepend_note",
         lambda path, content: writes.append((path, content)),
     )
-    monkeypatch.setattr(calendar_tasks.extract_meeting_suggestions, 'delay', lambda *args, **kwargs: None)
-    monkeypatch.setattr(calendar_tasks.format_meeting_notes, 'delay', lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        calendar_tasks.extract_meeting_suggestions, "delay", lambda *args, **kwargs: None
+    )
+    monkeypatch.setattr(calendar_tasks.format_meeting_notes, "delay", lambda *args, **kwargs: None)
     return writes
 
 
 # ─── MeetingAcceptView ────────────────────────────────────────────────────────
+
 
 @pytest.mark.django_db
 def test_accept_past_meeting_creates_completed_session():
@@ -61,11 +63,11 @@ def test_accept_past_meeting_creates_completed_session():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
 
-    resp = client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    resp = client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     assert resp.status_code == 200
-    assert 'focus_session_id' in resp.data
-    assert resp.data['meeting_ended'] is True
+    assert "focus_session_id" in resp.data
+    assert resp.data["meeting_ended"] is True
 
     session = FocusSession.objects.get(meeting=meeting)
     assert session.status == FocusSession.Status.COMPLETED
@@ -81,10 +83,10 @@ def test_accept_future_meeting_creates_running_session():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=60, duration_minutes=60)
 
-    resp = client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    resp = client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     assert resp.status_code == 200
-    assert resp.data['meeting_ended'] is False
+    assert resp.data["meeting_ended"] is False
 
     session = FocusSession.objects.get(meeting=meeting)
     assert session.status == FocusSession.Status.RUNNING
@@ -97,8 +99,8 @@ def test_dedupe_re_accept_does_not_create_second_session():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-30, duration_minutes=30)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     assert FocusSession.objects.filter(meeting=meeting).count() == 1
 
@@ -109,12 +111,12 @@ def test_re_accept_updates_planned_minutes_after_meeting_edit():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     meeting.ends_at = meeting.starts_at + timedelta(minutes=45)
     meeting.save()
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     session = FocusSession.objects.get(meeting=meeting)
     assert session.planned_minutes == 45
@@ -127,10 +129,10 @@ def test_re_accept_does_not_overwrite_cancelled_session():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
     FocusSession.objects.filter(meeting=meeting).update(status=FocusSession.Status.CANCELLED)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     session = FocusSession.objects.get(meeting=meeting)
     assert session.status == FocusSession.Status.CANCELLED
@@ -139,11 +141,11 @@ def test_re_accept_does_not_overwrite_cancelled_session():
 @pytest.mark.django_db
 def test_accept_other_users_meeting_returns_404():
     user = make_user()
-    other = make_user('other@example.com')
+    other = make_user("other@example.com")
     client = make_client(user)
     meeting = make_meeting(other)
 
-    resp = client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
+    resp = client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
 
     assert resp.status_code == 404
 
@@ -153,14 +155,14 @@ def test_add_notes_uses_default_calendar_context_when_meeting_has_none(monkeypat
     user = make_user()
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
-    context = JobContext.objects.create(name='Job A', created_by=user)
+    context = JobContext.objects.create(name="Job A", created_by=user)
     CalendarSettings.objects.create(user=user, default_job_context=context)
     writes = _stub_meeting_note_side_effects(monkeypatch)
 
     resp = client.post(
-        f'/api/calendar/meetings/{meeting.pk}/notes/',
-        {'notes_markdown': 'Weekly summary'},
-        format='json',
+        f"/api/calendar/meetings/{meeting.pk}/notes/",
+        {"notes_markdown": "Weekly summary"},
+        format="json",
     )
 
     assert resp.status_code == 200
@@ -179,21 +181,22 @@ def test_add_notes_accepts_manual_notes_file_path_override(monkeypatch):
     writes = _stub_meeting_note_side_effects(monkeypatch)
 
     resp = client.post(
-        f'/api/calendar/meetings/{meeting.pk}/notes/',
+        f"/api/calendar/meetings/{meeting.pk}/notes/",
         {
-            'notes_markdown': 'Weekly summary',
-            'notes_file_path': 'job-a/meetings.md',
+            "notes_markdown": "Weekly summary",
+            "notes_file_path": "job-a/meetings.md",
         },
-        format='json',
+        format="json",
     )
 
     assert resp.status_code == 200
     meeting.refresh_from_db()
-    assert meeting.notes_file_path == 'job-a/meetings.md'
-    assert writes == [('job-a/meetings.md', writes[0][1])]
+    assert meeting.notes_file_path == "job-a/meetings.md"
+    assert writes == [("job-a/meetings.md", writes[0][1])]
 
 
 # ─── MeetingUnattendedView ────────────────────────────────────────────────────
+
 
 @pytest.mark.django_db
 def test_unattended_flips_session_to_cancelled():
@@ -201,8 +204,8 @@ def test_unattended_flips_session_to_cancelled():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
-    resp = client.patch(f'/api/calendar/meetings/{meeting.pk}/unattended/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
+    resp = client.patch(f"/api/calendar/meetings/{meeting.pk}/unattended/")
 
     assert resp.status_code == 200
     session = FocusSession.objects.get(meeting=meeting)
@@ -216,7 +219,7 @@ def test_unattended_without_session_returns_404():
     client = make_client(user)
     meeting = make_meeting(user)
 
-    resp = client.patch(f'/api/calendar/meetings/{meeting.pk}/unattended/')
+    resp = client.patch(f"/api/calendar/meetings/{meeting.pk}/unattended/")
 
     assert resp.status_code == 404
 
@@ -227,9 +230,9 @@ def test_unattended_is_idempotent():
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
 
-    client.post(f'/api/calendar/meetings/{meeting.pk}/accept/')
-    client.patch(f'/api/calendar/meetings/{meeting.pk}/unattended/')
-    resp = client.patch(f'/api/calendar/meetings/{meeting.pk}/unattended/')
+    client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
+    client.patch(f"/api/calendar/meetings/{meeting.pk}/unattended/")
+    resp = client.patch(f"/api/calendar/meetings/{meeting.pk}/unattended/")
 
     assert resp.status_code == 200
     session = FocusSession.objects.get(meeting=meeting)
@@ -238,8 +241,11 @@ def test_unattended_is_idempotent():
 
 # ─── complete_meeting_sessions beat task ──────────────────────────────────────
 
+
 def _make_running_meeting_session(user, starts_delta_minutes=-90, duration_minutes=30):
-    meeting = make_meeting(user, starts_delta_minutes=starts_delta_minutes, duration_minutes=duration_minutes)
+    meeting = make_meeting(
+        user, starts_delta_minutes=starts_delta_minutes, duration_minutes=duration_minutes
+    )
     session = FocusSession.objects.create(
         user=user,
         meeting=meeting,
@@ -256,11 +262,13 @@ def _make_running_meeting_session(user, starts_delta_minutes=-90, duration_minut
 @pytest.mark.django_db
 def test_beat_task_completes_running_past_sessions():
     user = make_user()
-    session, meeting = _make_running_meeting_session(user, starts_delta_minutes=-90, duration_minutes=30)
+    session, meeting = _make_running_meeting_session(
+        user, starts_delta_minutes=-90, duration_minutes=30
+    )
 
     result = complete_meeting_sessions()
 
-    assert result['completed'] == 1
+    assert result["completed"] == 1
     session.refresh_from_db()
     assert session.status == FocusSession.Status.COMPLETED
     assert session.elapsed_seconds == 30 * 60
@@ -274,7 +282,7 @@ def test_beat_task_does_not_touch_future_sessions():
 
     result = complete_meeting_sessions()
 
-    assert result['completed'] == 0
+    assert result["completed"] == 0
     session.refresh_from_db()
     assert session.status == FocusSession.Status.RUNNING
 
@@ -288,7 +296,7 @@ def test_beat_task_skips_already_completed_sessions():
 
     result = complete_meeting_sessions()
 
-    assert result['completed'] == 0
+    assert result["completed"] == 0
 
 
 @pytest.mark.django_db
@@ -300,7 +308,7 @@ def test_beat_task_skips_cancelled_sessions():
 
     result = complete_meeting_sessions()
 
-    assert result['completed'] == 0
+    assert result["completed"] == 0
 
 
 @pytest.mark.django_db

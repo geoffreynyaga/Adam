@@ -29,7 +29,7 @@ MAX_TOTAL_INJECTED_CHARS = 12000
 def _slice(content: str, max_chars: int = FILE_SLICE_CHARS) -> str:
     if len(content) <= max_chars:
         return content
-    return content[:max_chars] + '\n... [truncated]'
+    return content[:max_chars] + "\n... [truncated]"
 
 
 def _list_md_files(storage_prefix: str) -> list[str]:
@@ -43,10 +43,10 @@ def _list_md_files(storage_prefix: str) -> list[str]:
     except (FileNotFoundError, NotADirectoryError, OSError):
         return []
     md_files = sorted(
-        [f for f in files if f.endswith('.md')],
+        [f for f in files if f.endswith(".md")],
         reverse=True,
     )
-    return [f'{storage_prefix}/{f}' for f in md_files]
+    return [f"{storage_prefix}/{f}" for f in md_files]
 
 
 def load_project_context(user, project) -> str:
@@ -64,47 +64,47 @@ def load_project_context(user, project) -> str:
     try:
         prefix = project_prefix(user, project)
     except ValueError as exc:
-        logger.debug('context_loader.load_project_context: %s', exc)
-        return ''
+        logger.debug("context_loader.load_project_context: %s", exc)
+        return ""
 
     parts = []
     budget = MAX_PROJECT_CONTEXT_CHARS
 
     # Always load index.md first
-    index_path = f'{prefix}/index.md'
+    index_path = f"{prefix}/index.md"
     if default_storage.exists(index_path):
         try:
             with default_storage.open(index_path) as f:
-                raw = f.read().decode('utf-8')
+                raw = f.read().decode("utf-8")
             chunk = _slice(raw)
-            parts.append(f'### {index_path}\n{chunk}')
+            parts.append(f"### {index_path}\n{chunk}")
             budget -= len(chunk)
         except Exception as exc:
-            logger.warning('context_loader: failed to read %s: %s', index_path, exc)
+            logger.warning("context_loader: failed to read %s: %s", index_path, exc)
 
     # Then remaining .md files in the folder, newest-first
     all_files = _list_md_files(prefix)
     for fpath in all_files:
         if budget <= 0:
             break
-        if PurePosixPath(fpath).name == 'index.md':
+        if PurePosixPath(fpath).name == "index.md":
             continue
         try:
             with default_storage.open(fpath) as f:
-                raw = f.read().decode('utf-8')
+                raw = f.read().decode("utf-8")
             chunk = _slice(raw, min(FILE_SLICE_CHARS, budget))
-            parts.append(f'### {fpath}\n{chunk}')
+            parts.append(f"### {fpath}\n{chunk}")
             budget -= len(chunk)
         except Exception as exc:
-            logger.warning('context_loader: failed to read %s: %s', fpath, exc)
+            logger.warning("context_loader: failed to read %s: %s", fpath, exc)
 
     if not parts:
-        return ''
+        return ""
 
-    return f'## Project context: {project.title}\n\n' + '\n\n'.join(parts)
+    return f"## Project context: {project.title}\n\n" + "\n\n".join(parts)
 
 
-def load_context_files(user, context, subfolder: str = '') -> str:
+def load_context_files(user, context, subfolder: str = "") -> str:
     """
     Load up to MAX_CONTEXT_FILES_CHARS of .md files from a job context folder.
 
@@ -118,14 +118,14 @@ def load_context_files(user, context, subfolder: str = '') -> str:
     try:
         prefix = context_prefix(user, context)
     except ValueError as exc:
-        logger.debug('context_loader.load_context_files: %s', exc)
-        return ''
+        logger.debug("context_loader.load_context_files: %s", exc)
+        return ""
 
-    target = f'{prefix}/{subfolder}' if subfolder else prefix
+    target = f"{prefix}/{subfolder}" if subfolder else prefix
 
     all_files = _list_md_files(target)
     if not all_files:
-        return ''
+        return ""
 
     parts = []
     budget = MAX_CONTEXT_FILES_CHARS
@@ -135,22 +135,24 @@ def load_context_files(user, context, subfolder: str = '') -> str:
             break
         try:
             with default_storage.open(fpath) as f:
-                raw = f.read().decode('utf-8')
+                raw = f.read().decode("utf-8")
             chunk = _slice(raw, min(FILE_SLICE_CHARS, budget))
             label = PurePosixPath(fpath).name
-            parts.append(f'### {label}\n{chunk}')
+            parts.append(f"### {label}\n{chunk}")
             budget -= len(chunk)
         except Exception as exc:
-            logger.warning('context_loader: failed to read %s: %s', fpath, exc)
+            logger.warning("context_loader: failed to read %s: %s", fpath, exc)
 
     if not parts:
-        return ''
+        return ""
 
     label = subfolder or context.slug
-    return f'## Context files: {label}\n\n' + '\n\n'.join(parts)
+    return f"## Context files: {label}\n\n" + "\n\n".join(parts)
 
 
-def build_enriched_system_context(user, job_context_slug: str, project_slug: str | None = None) -> str:
+def build_enriched_system_context(
+    user, job_context_slug: str, project_slug: str | None = None
+) -> str:
     """
     Build the stable (cacheable) portion of the system prompt for the capture pipeline.
 
@@ -164,14 +166,16 @@ def build_enriched_system_context(user, job_context_slug: str, project_slug: str
     from core.notes import load_skill
     from tasks.models import Project
 
-    skill = load_skill('capture') or '# Capture Skill\nParse capture notes into structured task tool calls.'
+    skill = (
+        load_skill("capture")
+        or "# Capture Skill\nParse capture notes into structured task tool calls."
+    )
     parts = [skill]
     total_injected = 0
 
     if project_slug:
         project = (
-            Project.objects
-            .select_related('context')
+            Project.objects.select_related("context")
             .filter(slug=project_slug, created_by=user)
             .first()
         )
@@ -190,4 +194,4 @@ def build_enriched_system_context(user, job_context_slug: str, project_slug: str
                 parts.append(block[:remaining])
                 total_injected += len(block)
 
-    return '\n\n---\n\n'.join(parts)
+    return "\n\n---\n\n".join(parts)

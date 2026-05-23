@@ -4,12 +4,12 @@ from django.dispatch import receiver
 from .models import (
     CashDrop,
     CooldownState,
+    LocationClass,
     PaymentMethod,
     PreSpentLedger,
     Transaction,
     TransactionDirection,
     TransactionStatus,
-    LocationClass,
     TriggerKind,
 )
 
@@ -21,13 +21,15 @@ def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
         return
 
     from datetime import date as _date
+
     from django.core.cache import cache
+
     from .tasks import redispatch_daily_for_date
 
     transaction_date = instance.occurred_at.date()
     if transaction_date != _date.today():
-        lock_key = f'finance:daily_rerun:{instance.cycle.user_id}:{transaction_date.isoformat()}'
-        if cache.add(lock_key, '1', timeout=660):
+        lock_key = f"finance:daily_rerun:{instance.cycle.user_id}:{transaction_date.isoformat()}"
+        if cache.add(lock_key, "1", timeout=660):
             redispatch_daily_for_date.apply_async(
                 args=[instance.cycle.user_id, transaction_date.isoformat()],
                 countdown=600,
@@ -43,11 +45,11 @@ def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
             user=instance.cycle.user,
             kind=TriggerKind.SPATIAL_ALCOHOL_OUT,
             evidence={
-                'transaction_id': instance.pk,
-                'amount_kes': str(instance.amount_kes),
-                'occurred_at': str(instance.occurred_at),
-                'counterparty': instance.counterparty,
-                'social_context': instance.social_context,
+                "transaction_id": instance.pk,
+                "amount_kes": str(instance.amount_kes),
+                "occurred_at": str(instance.occurred_at),
+                "counterparty": instance.counterparty,
+                "social_context": instance.social_context,
             },
         )
 
@@ -57,18 +59,20 @@ def on_transaction_saved(sender, instance: Transaction, created, **kwargs):
         and instance.direction == TransactionDirection.OUT
     ):
         from .models import FinanceTriggerEvent
+
         FinanceTriggerEvent.objects.create(
             user=instance.cycle.user,
             kind=TriggerKind.CASH_ADVANCE_TAX,
             evidence={
-                'transaction_id': instance.pk,
-                'cash_advance_kes': str(instance.amount_kes),
-                'fee_estimate_kes': str(round(float(instance.amount_kes) * 0.16, 2)),
+                "transaction_id": instance.pk,
+                "cash_advance_kes": str(instance.amount_kes),
+                "fee_estimate_kes": str(round(float(instance.amount_kes) * 0.16, 2)),
             },
         )
 
     if instance.debt_id and instance.direction == TransactionDirection.OUT:
         from .services.debt import apply_repayment
+
         apply_repayment(instance.debt, instance.amount_kes)
 
 
@@ -79,7 +83,7 @@ def on_prespent_saved(sender, instance, created, **kwargs):
 
     from datetime import timedelta
 
-    if instance.alcohol_involved and instance.context_tag == 'drunk_promise':
+    if instance.alcohol_involved and instance.context_tag == "drunk_promise":
         review_date = instance.promised_at.date() + timedelta(days=7)
     else:
         review_date = instance.promised_at.date() + timedelta(days=1)
@@ -92,27 +96,26 @@ def on_prespent_saved(sender, instance, created, **kwargs):
 
 @receiver(post_save, sender=CashDrop)
 def on_cash_drop_dropped(sender, instance, **kwargs):
-    if instance.status != 'dropped' or instance.linked_transaction_id:
+    if instance.status != "dropped" or instance.linked_transaction_id:
         return
 
     if not instance.dropped_on:
         return
 
-    from django.utils import timezone
     from datetime import datetime
+
+    from django.utils import timezone
 
     tx = Transaction.objects.create(
         cycle=instance.cycle,
         direction=TransactionDirection.OUT,
         status=TransactionStatus.PAID,
         amount_kes=instance.amount_kes,
-        occurred_at=timezone.make_aware(
-            datetime.combine(instance.dropped_on, datetime.min.time())
-        ),
+        occurred_at=timezone.make_aware(datetime.combine(instance.dropped_on, datetime.min.time())),
         payment_method=PaymentMethod.CASH,
         counterparty=str(instance.recipient),
-        note=f'Household cash drop week {instance.week_index}',
-        source='manual',
+        note=f"Household cash drop week {instance.week_index}",
+        source="manual",
         is_reviewed=True,
     )
     CashDrop.objects.filter(pk=instance.pk).update(linked_transaction=tx)

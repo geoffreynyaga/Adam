@@ -2,12 +2,12 @@ import base64
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
-import pytest
 from rest_framework.test import APIClient
 
 from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
@@ -17,8 +17,8 @@ from tasks.models import Project, Task, TaskSource, TaskStatus
 User = get_user_model()
 
 
-def make_user(email='octocat@example.com'):
-    return User.objects.create_user(email=email, password='pass', first_name='Octo')
+def make_user(email="octocat@example.com"):
+    return User.objects.create_user(email=email, password="pass", first_name="Octo")
 
 
 def make_client(user=None):
@@ -29,91 +29,91 @@ def make_client(user=None):
 
 
 class UserGitHubConfigTokenTests(SimpleTestCase):
-    @override_settings(SECRET_KEY='short-prod-key')
+    @override_settings(SECRET_KEY="short-prod-key")
     def test_set_and_get_token_with_short_secret_key(self):
-        cfg = UserGitHubConfig(github_username='octocat')
+        cfg = UserGitHubConfig(github_username="octocat")
 
-        cfg.set_token('ghp_example_token')
+        cfg.set_token("ghp_example_token")
 
         self.assertTrue(cfg._token_encrypted)
-        self.assertEqual(cfg.get_token(), 'ghp_example_token')
+        self.assertEqual(cfg.get_token(), "ghp_example_token")
 
-    @override_settings(SECRET_KEY='abcdefghijklmnopqrstuvwxyz1234567890')
+    @override_settings(SECRET_KEY="abcdefghijklmnopqrstuvwxyz1234567890")
     def test_get_token_supports_legacy_secret_key_derivation(self):
-        legacy_key = base64.urlsafe_b64encode(b'abcdefghijklmnopqrstuvwxyz123456')
+        legacy_key = base64.urlsafe_b64encode(b"abcdefghijklmnopqrstuvwxyz123456")
         legacy_fernet = Fernet(legacy_key)
 
-        cfg = UserGitHubConfig(github_username='octocat')
-        cfg._token_encrypted = legacy_fernet.encrypt(b'ghp_legacy_token').decode('utf-8')
+        cfg = UserGitHubConfig(github_username="octocat")
+        cfg._token_encrypted = legacy_fernet.encrypt(b"ghp_legacy_token").decode("utf-8")
 
-        self.assertEqual(cfg.get_token(), 'ghp_legacy_token')
+        self.assertEqual(cfg.get_token(), "ghp_legacy_token")
 
 
 def test_poll_github_schedule_runs_every_two_hours_from_9am_to_7pm_eat():
-    schedule = settings.CELERY_BEAT_SCHEDULE['poll-github']['schedule']
+    schedule = settings.CELERY_BEAT_SCHEDULE["poll-github"]["schedule"]
 
     assert schedule._orig_minute == 0
-    assert schedule._orig_hour == '6,8,10,12,14,16'
+    assert schedule._orig_hour == "6,8,10,12,14,16"
 
 
 @pytest.mark.django_db
 def test_github_activity_counts_active_tasks_linked_to_visible_repo_projects():
     user = make_user()
-    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
-    linked_project = Project.objects.create(title='Tracked GitHub work', created_by=user)
-    other_project = Project.objects.create(title='Other GitHub work', created_by=user)
+    repo = TrackedRepo.objects.create(user=user, repo_full_name="canonical/multipass")
+    linked_project = Project.objects.create(title="Tracked GitHub work", created_by=user)
+    other_project = Project.objects.create(title="Other GitHub work", created_by=user)
     now = timezone.now()
 
     GitHubPR.objects.create(
         repo=repo,
         pr_number=4888,
-        title='Update docs',
-        url='https://github.com/canonical/multipass/pull/4888',
-        state='open',
-        author='octocat',
-        labels=['documentation'],
+        title="Update docs",
+        url="https://github.com/canonical/multipass/pull/4888",
+        state="open",
+        author="octocat",
+        labels=["documentation"],
         linked_project=linked_project,
         last_activity_at=now,
     )
     GitHubIssue.objects.create(
         repo=repo,
         issue_number=12,
-        title='Fix docs issue',
-        url='https://github.com/canonical/multipass/issues/12',
-        state='open',
-        author='octocat',
-        labels=['documentation'],
+        title="Fix docs issue",
+        url="https://github.com/canonical/multipass/issues/12",
+        state="open",
+        author="octocat",
+        labels=["documentation"],
         linked_project=linked_project,
         last_activity_at=now,
     )
     Task.objects.create(
-        title='Respond to review',
+        title="Respond to review",
         project=linked_project,
         source=TaskSource.GITHUB,
         status=TaskStatus.ACTIVE,
         created_by=user,
     )
     Task.objects.create(
-        title='Completed tracked task',
+        title="Completed tracked task",
         project=linked_project,
         source=TaskSource.GITHUB,
         status=TaskStatus.COMPLETED,
         created_by=user,
     )
     Task.objects.create(
-        title='Unrelated GitHub task',
+        title="Unrelated GitHub task",
         project=other_project,
         source=TaskSource.GITHUB,
         status=TaskStatus.ACTIVE,
         created_by=user,
     )
 
-    response = make_client(user).get('/api/integrations/github/activity/')
+    response = make_client(user).get("/api/integrations/github/activity/")
 
     assert response.status_code == 200
-    assert response.data['stats']['open_prs'] == 1
-    assert response.data['stats']['open_issues'] == 1
-    assert response.data['stats']['active_tasks'] == 1
+    assert response.data["stats"]["open_prs"] == 1
+    assert response.data["stats"]["open_issues"] == 1
+    assert response.data["stats"]["active_tasks"] == 1
 
 
 @pytest.mark.django_db
@@ -123,26 +123,26 @@ def test_github_sync_endpoint_runs_sync_immediately():
         new_prs=2,
         new_issues=1,
         followup_tasks=3,
-        errors=['Skipped one repo'],
+        errors=["Skipped one repo"],
     )
 
-    with patch('integrations.api.views.sync_all_repos', return_value=result) as sync_all:
-        response = make_client(user).post('/api/integrations/github/sync/')
+    with patch("integrations.api.views.sync_all_repos", return_value=result) as sync_all:
+        response = make_client(user).post("/api/integrations/github/sync/")
 
     assert response.status_code == 200
     assert response.data == {
-        'status': 'synced',
-        'new_prs': 2,
-        'new_issues': 1,
-        'followup_tasks': 3,
-        'errors': ['Skipped one repo'],
+        "status": "synced",
+        "new_prs": 2,
+        "new_issues": 1,
+        "followup_tasks": 3,
+        "errors": ["Skipped one repo"],
     }
     sync_all.assert_called_once_with(user=user)
 
 
 @pytest.mark.django_db
 def test_github_sync_endpoint_requires_authentication():
-    response = make_client().post('/api/integrations/github/sync/')
+    response = make_client().post("/api/integrations/github/sync/")
 
     assert response.status_code == 401
 
@@ -150,20 +150,20 @@ def test_github_sync_endpoint_requires_authentication():
 @pytest.mark.django_db
 def test_first_seen_github_pr_records_snapshot_without_project_or_task():
     user = make_user()
-    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
+    repo = TrackedRepo.objects.create(user=user, repo_full_name="canonical/multipass")
     item = _GHItem(
         number=4888,
-        title='Update snap docs',
-        html_url='https://github.com/canonical/multipass/pull/4888',
-        state='open',
-        author='octocat',
-        labels=['documentation'],
-        body='Docs update',
+        title="Update snap docs",
+        html_url="https://github.com/canonical/multipass/pull/4888",
+        state="open",
+        author="octocat",
+        labels=["documentation"],
+        body="Docs update",
         comment_count=0,
         created_at=timezone.now(),
     )
 
-    with patch('integrations.services.github._get_current_max_comment_id', return_value=987):
+    with patch("integrations.services.github._get_current_max_comment_id", return_value=987):
         created, followup = _process_pr(item, repo, gh_repo=SimpleNamespace())
 
     assert created is True
@@ -178,20 +178,20 @@ def test_first_seen_github_pr_records_snapshot_without_project_or_task():
 @pytest.mark.django_db
 def test_first_seen_github_issue_records_snapshot_without_project_or_task():
     user = make_user()
-    repo = TrackedRepo.objects.create(user=user, repo_full_name='canonical/multipass')
+    repo = TrackedRepo.objects.create(user=user, repo_full_name="canonical/multipass")
     item = _GHItem(
         number=42,
-        title='Fix launcher crash',
-        html_url='https://github.com/canonical/multipass/issues/42',
-        state='open',
-        author='octocat',
-        labels=['bug'],
-        body='Crash details',
+        title="Fix launcher crash",
+        html_url="https://github.com/canonical/multipass/issues/42",
+        state="open",
+        author="octocat",
+        labels=["bug"],
+        body="Crash details",
         comment_count=0,
         created_at=timezone.now(),
     )
 
-    with patch('integrations.services.github._get_current_max_comment_id', return_value=654):
+    with patch("integrations.services.github._get_current_max_comment_id", return_value=654):
         created, followup = _process_issue(item, repo, gh_repo=SimpleNamespace())
 
     assert created is True

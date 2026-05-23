@@ -13,14 +13,14 @@ class DailyBriefing(models.Model):
     """
 
     class Status(models.TextChoices):
-        NORMAL = 'normal', 'Normal'
-        HEAVY = 'heavy', 'Heavy'
-        CRITICAL = 'critical', 'Critical'
+        NORMAL = "normal", "Normal"
+        HEAVY = "heavy", "Heavy"
+        CRITICAL = "critical", "Critical"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='daily_briefings',
+        related_name="daily_briefings",
     )
     report_date = models.DateField()
     status = models.CharField(
@@ -29,26 +29,26 @@ class DailyBriefing(models.Model):
         default=Status.NORMAL,
     )
     summary = models.TextField(
-        help_text='Short paragraph shown in the War Room header.',
+        help_text="Short paragraph shown in the War Room header.",
     )
     mood_summary = models.TextField(
         blank=True,
-        help_text='1-2 sentence mood/energy observation extracted from the MOOD_SUMMARY line. Shown on the metrics card.',
+        help_text="1-2 sentence mood/energy observation extracted from the MOOD_SUMMARY line. Shown on the metrics card.",
     )
     full_response = models.TextField(
-        help_text='Full Claude response for archiving.',
+        help_text="Full Claude response for archiving.",
     )
     data_snapshot = models.JSONField(
-        help_text='Serialised input data fed to Claude.',
+        help_text="Serialised input data fed to Claude.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-report_date']
-        unique_together = [('user', 'report_date')]
+        ordering = ["-report_date"]
+        unique_together = [("user", "report_date")]
 
     def __str__(self) -> str:
-        return f'DailyBriefing user={self.user_id} date={self.report_date}'
+        return f"DailyBriefing user={self.user_id} date={self.report_date}"
 
 
 class AIInteraction(models.Model):
@@ -60,37 +60,37 @@ class AIInteraction(models.Model):
     """
 
     class Outcome(models.TextChoices):
-        CONFIRMED = 'confirmed', 'Confirmed as-is'
-        EDITED_THEN_CONFIRMED = 'edited_then_confirmed', 'Edited then confirmed'
-        DISCARDED = 'discarded', 'Discarded'
-        ERROR = 'error', 'AI Error'
+        CONFIRMED = "confirmed", "Confirmed as-is"
+        EDITED_THEN_CONFIRMED = "edited_then_confirmed", "Edited then confirmed"
+        DISCARDED = "discarded", "Discarded"
+        ERROR = "error", "AI Error"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='ai_interactions',
+        related_name="ai_interactions",
     )
-    raw_input = models.TextField(help_text='The original capture text the user typed.')
+    raw_input = models.TextField(help_text="The original capture text the user typed.")
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name='ai_interactions',
-        help_text='Job context selected by user at capture time.',
+        related_name="ai_interactions",
+        help_text="Job context selected by user at capture time.",
     )
     claude_output = models.JSONField(
-        help_text='The tool_use block(s) Claude returned, as parsed JSON.',
+        help_text="The tool_use block(s) Claude returned, as parsed JSON.",
     )
     confirmed_payload = models.JSONField(
         null=True,
         blank=True,
-        help_text='The final payload after user review/edits. Null if discarded.',
+        help_text="The final payload after user review/edits. Null if discarded.",
     )
     user_edits = models.JSONField(
         null=True,
         blank=True,
-        help_text='Diff between claude_output and confirmed_payload.',
+        help_text="Diff between claude_output and confirmed_payload.",
     )
     outcome = models.CharField(
         max_length=32,
@@ -100,15 +100,15 @@ class AIInteraction(models.Model):
     error_detail = models.JSONField(
         null=True,
         blank=True,
-        help_text='For outcome=error: exception type, message, and request payload for debugging.',
+        help_text="For outcome=error: exception type, message, and request payload for debugging.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-created_at']
+        ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f'AIInteraction #{self.pk} — {self.outcome} ({self.created_at:%Y-%m-%d})'
+        return f"AIInteraction #{self.pk} — {self.outcome} ({self.created_at:%Y-%m-%d})"
 
 
 class DailyLog(models.Model):
@@ -126,28 +126,28 @@ class DailyLog(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='daily_logs',
+        related_name="daily_logs",
     )
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.PROTECT,
-        related_name='daily_logs',
+        related_name="daily_logs",
     )
     log_date = models.DateField()
     file_path = models.CharField(
         max_length=500,
-        help_text='Storage-relative path to the .md file, e.g. notes/user@x.com/<job_context>/daily_logs/2026-04-16.md',
+        help_text="Storage-relative path to the .md file, e.g. notes/user@x.com/<job_context>/daily_logs/2026-04-16.md",
     )
     tasks_created = models.PositiveIntegerField(default=0)
     tasks_completed = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = [('user', 'context', 'log_date')]
-        ordering = ['-log_date']
+        unique_together = [("user", "context", "log_date")]
+        ordering = ["-log_date"]
 
     def __str__(self) -> str:
-        return f'DailyLog {self.log_date} {self.context_id} user={self.user_id}'
+        return f"DailyLog {self.log_date} {self.context_id} user={self.user_id}"
 
 
 class PerformanceDimension(models.Model):
@@ -164,30 +164,31 @@ class PerformanceDimension(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='performance_dimensions',
+        related_name="performance_dimensions",
     )
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.CASCADE,
-        related_name='performance_dimensions',
+        related_name="performance_dimensions",
     )
     name = models.CharField(max_length=100)
     slug = models.SlugField(max_length=100, blank=True)
     description = models.TextField(
         blank=True,
-        help_text='What this dimension measures. Used in the LLM prompt for classification.',
+        help_text="What this dimension measures. Used in the LLM prompt for classification.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        unique_together = [('user', 'context', 'slug')]
-        ordering = ['context', 'name']
+        unique_together = [("user", "context", "slug")]
+        ordering = ["context", "name"]
 
     def save(self, *args, **kwargs):
         if not self.slug:
             from django.utils.text import slugify
+
             self.slug = slugify(self.name)
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
-        return f'{self.name} ({self.context})'
+        return f"{self.name} ({self.context})"

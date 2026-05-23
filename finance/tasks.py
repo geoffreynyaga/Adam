@@ -16,7 +16,7 @@ media/notes/<email>/<notes_folder>/Finances/.
 
 import json
 import logging
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import anthropic
 from celery import shared_task
@@ -118,72 +118,81 @@ Rules:
 
 # ─── Shared Claude call helper ──────────────────────────────────────────────
 
-def _call_claude(system_prompt: str, user_message: str, model: str, max_tokens: int, thinking_budget: int | None) -> dict:
+
+def _call_claude(
+    system_prompt: str, user_message: str, model: str, max_tokens: int, thinking_budget: int | None
+) -> dict:
     """Returns {'text': full_text, 'cost_usd': Decimal-as-str, 'model': model}."""
-    if config('IS_CLAUDE_TESTING', default=False, cast=bool):
+    if config("IS_CLAUDE_TESTING", default=False, cast=bool):
         return {
-            'text': f'STATUS: normal\nMock response for testing.\n\n## What moved\n- Nothing real — test mode.\n',
-            'cost_usd': '0.0000',
-            'model': model,
+            "text": "STATUS: normal\nMock response for testing.\n\n## What moved\n- Nothing real — test mode.\n",
+            "cost_usd": "0.0000",
+            "model": model,
         }
 
-    client = anthropic.Anthropic(api_key=str(config('ANTHROPIC_API_KEY')))
+    client = anthropic.Anthropic(api_key=str(config("ANTHROPIC_API_KEY")))
     kwargs = {
-        'model': model,
-        'max_tokens': max_tokens,
-        'system': system_prompt,
-        'messages': [{'role': 'user', 'content': user_message}],
+        "model": model,
+        "max_tokens": max_tokens,
+        "system": system_prompt,
+        "messages": [{"role": "user", "content": user_message}],
     }
     if thinking_budget:
-        kwargs['thinking'] = {'type': 'enabled', 'budget_tokens': thinking_budget}
+        kwargs["thinking"] = {"type": "enabled", "budget_tokens": thinking_budget}
 
     response = client.messages.create(**kwargs)
 
-    full_text = ''
+    full_text = ""
     for block in response.content:
-        if getattr(block, 'type', None) == 'text':
+        if getattr(block, "type", None) == "text":
             full_text += block.text
 
     usage = response.usage
     input_cost_per_mtok = {
-        'claude-sonnet-4-6': 3.0,
-        'claude-opus-4-7': 15.0,
+        "claude-sonnet-4-6": 3.0,
+        "claude-opus-4-7": 15.0,
     }.get(model, 3.0)
     output_cost_per_mtok = {
-        'claude-sonnet-4-6': 15.0,
-        'claude-opus-4-7': 75.0,
+        "claude-sonnet-4-6": 15.0,
+        "claude-opus-4-7": 75.0,
     }.get(model, 15.0)
-    input_tokens = getattr(usage, 'input_tokens', 0) + getattr(usage, 'cache_creation_input_tokens', 0)
-    output_tokens = getattr(usage, 'output_tokens', 0)
-    cost_usd = (input_tokens / 1_000_000) * input_cost_per_mtok + (output_tokens / 1_000_000) * output_cost_per_mtok
+    input_tokens = getattr(usage, "input_tokens", 0) + getattr(
+        usage, "cache_creation_input_tokens", 0
+    )
+    output_tokens = getattr(usage, "output_tokens", 0)
+    cost_usd = (input_tokens / 1_000_000) * input_cost_per_mtok + (
+        output_tokens / 1_000_000
+    ) * output_cost_per_mtok
 
     return {
-        'text': full_text.strip(),
-        'cost_usd': f'{cost_usd:.4f}',
-        'model': model,
+        "text": full_text.strip(),
+        "cost_usd": f"{cost_usd:.4f}",
+        "model": model,
     }
 
 
 def _parse_status_line(text: str) -> tuple[str, str]:
     """Return (status, body_without_status_line). Defaults to 'normal'."""
     lines = text.splitlines()
-    if lines and lines[0].upper().startswith('STATUS:'):
-        raw = lines[0].split(':', 1)[1].strip().lower()
-        status = raw if raw in ('normal', 'heavy', 'critical') else 'normal'
-        return status, '\n'.join(lines[1:]).lstrip()
-    return 'normal', text
+    if lines and lines[0].upper().startswith("STATUS:"):
+        raw = lines[0].split(":", 1)[1].strip().lower()
+        status = raw if raw in ("normal", "heavy", "critical") else "normal"
+        return status, "\n".join(lines[1:]).lstrip()
+    return "normal", text
 
 
 def _summary_headline(body_md: str) -> str:
     """First non-empty line of the body, stripped of markdown markers."""
     for line in body_md.splitlines():
-        stripped = line.strip().lstrip('#').strip()
+        stripped = line.strip().lstrip("#").strip()
         if stripped:
             return stripped[:240]
-    return ''
+    return ""
 
 
-def _write_markdown_mirror(user, context, kind: str, period_start: date, body_md: str, status: str) -> str:
+def _write_markdown_mirror(
+    user, context, kind: str, period_start: date, body_md: str, status: str
+) -> str:
     """Write body_md under notes/<email>/<notes_folder>/Finances/. Returns the saved relative path."""
     try:
         prefix = context_prefix(user, context)
@@ -192,25 +201,26 @@ def _write_markdown_mirror(user, context, kind: str, period_start: date, body_md
             'finance analysis: context "%s" has no notes_folder — skipping markdown mirror',
             context.slug,
         )
-        return ''
+        return ""
 
-    filename = f'{period_start.isoformat()}-{kind}.md'
-    relative_path = f'{prefix}/Finances/{filename}'
+    filename = f"{period_start.isoformat()}-{kind}.md"
+    relative_path = f"{prefix}/Finances/{filename}"
 
     header = (
-        f'---\n'
-        f'kind: {kind}\n'
-        f'context: {context.slug}\n'
-        f'period_start: {period_start.isoformat()}\n'
-        f'status: {status}\n'
-        f'generated_at: {timezone.now().isoformat()}\n'
-        f'---\n\n'
+        f"---\n"
+        f"kind: {kind}\n"
+        f"context: {context.slug}\n"
+        f"period_start: {period_start.isoformat()}\n"
+        f"status: {status}\n"
+        f"generated_at: {timezone.now().isoformat()}\n"
+        f"---\n\n"
     )
     write_note(relative_path, header + body_md, overwrite=True)
     return relative_path
 
 
 # ─── Per-context run helpers ────────────────────────────────────────────────
+
 
 def _run_analysis(
     user,
@@ -231,7 +241,7 @@ def _run_analysis(
         context=context,
         period_start=period_start,
         defaults={
-            'period_end': period_end,
+            "period_end": period_end,
         },
     )
     if not created and analysis.status != FinanceAnalysisStatus.RUNNING:
@@ -240,16 +250,16 @@ def _run_analysis(
     analysis.period_end = period_end
     analysis.status = FinanceAnalysisStatus.RUNNING
     analysis.completed_at = None
-    analysis.save(update_fields=['period_end', 'status', 'retry_count', 'completed_at'])
+    analysis.save(update_fields=["period_end", "status", "retry_count", "completed_at"])
 
     user_message = (
-        f'Here is the {kind} snapshot as JSON:\n\n```json\n'
-        f'{json.dumps(snapshot, indent=2, default=str)}\n'
-        f'```\n\nProduce the markdown report now.'
+        f"Here is the {kind} snapshot as JSON:\n\n```json\n"
+        f"{json.dumps(snapshot, indent=2, default=str)}\n"
+        f"```\n\nProduce the markdown report now."
     )
 
     result = _call_claude(system_prompt, user_message, model, max_tokens, thinking_budget)
-    status_tag, body_md = _parse_status_line(result['text'])
+    status_tag, body_md = _parse_status_line(result["text"])
 
     file_path = _write_markdown_mirror(user, context, kind, period_start, body_md, status_tag)
 
@@ -257,8 +267,8 @@ def _run_analysis(
     analysis.body_md = body_md
     analysis.summary = _summary_headline(body_md)
     analysis.file_path = file_path
-    analysis.model_used = result['model']
-    analysis.cost_usd = result['cost_usd']
+    analysis.model_used = result["model"]
+    analysis.cost_usd = result["cost_usd"]
     analysis.data_snapshot = snapshot
     analysis.error_detail = {}
     analysis.completed_at = timezone.now()
@@ -269,8 +279,9 @@ def _run_analysis(
 
 # ─── Daily ──────────────────────────────────────────────────────────────────
 
+
 @shared_task(
-    name='finance.run_daily_analysis',
+    name="finance.run_daily_analysis",
     bind=True,
     max_retries=3,
     default_retry_delay=60,
@@ -290,17 +301,24 @@ def run_daily_analysis(self, user_id: int, context_id: int, date_iso: str):
             period_end=target_date,
             system_prompt=DAILY_SYSTEM_PROMPT,
             snapshot=snapshot,
-            model='claude-sonnet-4-6',
+            model="claude-sonnet-4-6",
             max_tokens=800,
             thinking_budget=None,
         )
     except Exception as exc:
-        logger.error('finance daily analysis failed user=%d context=%s date=%s: %s', user_id, context.slug, date_iso, exc, exc_info=True)
+        logger.error(
+            "finance daily analysis failed user=%d context=%s date=%s: %s",
+            user_id,
+            context.slug,
+            date_iso,
+            exc,
+            exc_info=True,
+        )
         _record_failure(user, context, FinanceAnalysisKind.DAILY, target_date, target_date, exc)
         raise self.retry(exc=exc)
 
 
-@shared_task(name='finance.dispatch_daily_analyses')
+@shared_task(name="finance.dispatch_daily_analyses")
 def dispatch_daily_analyses():
     """Beat entry: for today's activity, enqueue one daily run per active context."""
     today = date.today()
@@ -308,10 +326,10 @@ def dispatch_daily_analyses():
         contexts = contexts_with_activity_on(user, today)
         for ctx in contexts:
             run_daily_analysis.delay(user.pk, ctx.pk, today.isoformat())
-        logger.info('finance: dispatched %d daily analyses for user=%d', len(contexts), user.pk)
+        logger.info("finance: dispatched %d daily analyses for user=%d", len(contexts), user.pk)
 
 
-@shared_task(name='finance.redispatch_daily_for_date')
+@shared_task(name="finance.redispatch_daily_for_date")
 def redispatch_daily_for_date(user_id: int, date_iso: str):
     """Re-run the daily analysis for a past date after a backfilled transaction was saved.
 
@@ -324,20 +342,25 @@ def redispatch_daily_for_date(user_id: int, date_iso: str):
     for ctx in contexts:
         run_daily_analysis.delay(user.pk, ctx.pk, affected_date.isoformat())
     logger.info(
-        'finance: re-dispatched %d daily analyses for user=%d date=%s',
-        len(contexts), user_id, date_iso,
+        "finance: re-dispatched %d daily analyses for user=%d date=%s",
+        len(contexts),
+        user_id,
+        date_iso,
     )
 
 
 # ─── Weekly ─────────────────────────────────────────────────────────────────
 
+
 @shared_task(
-    name='finance.run_weekly_analysis',
+    name="finance.run_weekly_analysis",
     bind=True,
     max_retries=3,
     default_retry_delay=120,
 )
-def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str, week_end_iso: str | None = None):
+def run_weekly_analysis(
+    self, user_id: int, context_id: int, week_start_iso: str, week_end_iso: str | None = None
+):
     user = User.objects.get(pk=user_id)
     context = JobContext.objects.get(pk=context_id)
     week_start = date.fromisoformat(week_start_iso)
@@ -353,17 +376,24 @@ def run_weekly_analysis(self, user_id: int, context_id: int, week_start_iso: str
             period_end=week_end,
             system_prompt=WEEKLY_SYSTEM_PROMPT,
             snapshot=snapshot,
-            model='claude-sonnet-4-6',
+            model="claude-sonnet-4-6",
             max_tokens=1600,
             thinking_budget=None,
         )
     except Exception as exc:
-        logger.error('finance weekly analysis failed user=%d context=%s week=%s: %s', user_id, context.slug, week_start_iso, exc, exc_info=True)
+        logger.error(
+            "finance weekly analysis failed user=%d context=%s week=%s: %s",
+            user_id,
+            context.slug,
+            week_start_iso,
+            exc,
+            exc_info=True,
+        )
         _record_failure(user, context, FinanceAnalysisKind.WEEKLY, week_start, week_end, exc)
         raise self.retry(exc=exc)
 
 
-@shared_task(name='finance.dispatch_weekly_analyses')
+@shared_task(name="finance.dispatch_weekly_analyses")
 def dispatch_weekly_analyses():
     """Beat entry: Sunday 23:50 EAT. Week window is Mon..Sun, clamped to cycle start.
 
@@ -375,25 +405,32 @@ def dispatch_weekly_analyses():
     calendar_week_start = today - timedelta(days=6)  # Monday
 
     for user in User.objects.filter(is_active=True):
-        cycle = FinanceCycle.objects.filter(
-            user=user,
-            status=CycleStatus.OPEN,
-            cycle_start_date__lte=today,
-            cycle_end_date__gte=today,
-        ).order_by('-cycle_start_date').first()
+        cycle = (
+            FinanceCycle.objects.filter(
+                user=user,
+                status=CycleStatus.OPEN,
+                cycle_start_date__lte=today,
+                cycle_end_date__gte=today,
+            )
+            .order_by("-cycle_start_date")
+            .first()
+        )
 
-        week_start = max(calendar_week_start, cycle.cycle_start_date) if cycle else calendar_week_start
+        week_start = (
+            max(calendar_week_start, cycle.cycle_start_date) if cycle else calendar_week_start
+        )
 
         contexts = contexts_with_activity_between(user, week_start, today)
         for ctx in contexts:
             run_weekly_analysis.delay(user.pk, ctx.pk, week_start.isoformat())
-        logger.info('finance: dispatched %d weekly analyses for user=%d', len(contexts), user.pk)
+        logger.info("finance: dispatched %d weekly analyses for user=%d", len(contexts), user.pk)
 
 
 # ─── Monthly ────────────────────────────────────────────────────────────────
 
+
 @shared_task(
-    name='finance.run_monthly_analysis',
+    name="finance.run_monthly_analysis",
     bind=True,
     max_retries=3,
     default_retry_delay=300,
@@ -413,17 +450,31 @@ def run_monthly_analysis(self, user_id: int, context_id: int, cycle_id: int):
             period_end=cycle.cycle_end_date,
             system_prompt=MONTHLY_SYSTEM_PROMPT,
             snapshot=snapshot,
-            model='claude-sonnet-4-6',
+            model="claude-sonnet-4-6",
             max_tokens=2200,
             thinking_budget=None,
         )
     except Exception as exc:
-        logger.error('finance monthly analysis failed user=%d context=%s cycle=%d: %s', user_id, context.slug, cycle_id, exc, exc_info=True)
-        _record_failure(user, context, FinanceAnalysisKind.MONTHLY, cycle.cycle_start_date, cycle.cycle_end_date, exc)
+        logger.error(
+            "finance monthly analysis failed user=%d context=%s cycle=%d: %s",
+            user_id,
+            context.slug,
+            cycle_id,
+            exc,
+            exc_info=True,
+        )
+        _record_failure(
+            user,
+            context,
+            FinanceAnalysisKind.MONTHLY,
+            cycle.cycle_start_date,
+            cycle.cycle_end_date,
+            exc,
+        )
         raise self.retry(exc=exc)
 
 
-@shared_task(name='finance.dispatch_monthly_analyses')
+@shared_task(name="finance.dispatch_monthly_analyses")
 def dispatch_monthly_analyses():
     """Beat entry: runs nightly at 22:00 EAT. Self-gates to only fire on cycle close date (24th)."""
     today = date.today()
@@ -431,13 +482,21 @@ def dispatch_monthly_analyses():
         cycle = FinanceCycle.objects.filter(user=user, cycle_end_date=today).first()
         if not cycle:
             continue
-        contexts = contexts_with_activity_between(user, cycle.cycle_start_date, cycle.cycle_end_date)
+        contexts = contexts_with_activity_between(
+            user, cycle.cycle_start_date, cycle.cycle_end_date
+        )
         for ctx in contexts:
             run_monthly_analysis.delay(user.pk, ctx.pk, cycle.pk)
-        logger.info('finance: dispatched %d monthly analyses for user=%d cycle=%d', len(contexts), user.pk, cycle.pk)
+        logger.info(
+            "finance: dispatched %d monthly analyses for user=%d cycle=%d",
+            len(contexts),
+            user.pk,
+            cycle.pk,
+        )
 
 
 # ─── Failure recording ──────────────────────────────────────────────────────
+
 
 def _record_failure(user, context, kind: str, period_start: date, period_end: date, exc: Exception):
     """Upsert the FinanceAnalysis row with failed status so the UI can show retry."""
@@ -447,19 +506,20 @@ def _record_failure(user, context, kind: str, period_start: date, period_end: da
         context=context,
         period_start=period_start,
         defaults={
-            'period_end': period_end,
-            'status': FinanceAnalysisStatus.FAILED,
-            'error_detail': {
-                'exception': exc.__class__.__name__,
-                'message': str(exc)[:2000],
-                'at': timezone.now().isoformat(),
+            "period_end": period_end,
+            "status": FinanceAnalysisStatus.FAILED,
+            "error_detail": {
+                "exception": exc.__class__.__name__,
+                "message": str(exc)[:2000],
+                "at": timezone.now().isoformat(),
             },
-            'completed_at': timezone.now(),
+            "completed_at": timezone.now(),
         },
     )
 
 
 # ─── Cycle rollover ─────────────────────────────────────────────────────────
+
 
 def _trigger_cycle_close_tasks(cycle: FinanceCycle) -> None:
     """Enqueue all analysis tasks that must run when a cycle closes."""
@@ -467,7 +527,7 @@ def _trigger_cycle_close_tasks(cycle: FinanceCycle) -> None:
     dispatch_weekly_analyses_for_cycle.delay(cycle.pk)
 
 
-@shared_task(name='finance.rollover_cycle')
+@shared_task(name="finance.rollover_cycle")
 def rollover_cycle():
     """Beat entry: 00:05 EAT on the 25th. Closes any cycles that ended yesterday and opens the next one."""
     from finance.services.cycle import open_cycle
@@ -476,35 +536,39 @@ def rollover_cycle():
     expiring = FinanceCycle.objects.filter(
         status=CycleStatus.OPEN,
         cycle_end_date=yesterday,
-    ).select_related('user')
+    ).select_related("user")
 
     for cycle in expiring:
         cycle.status = CycleStatus.CLOSED
         cycle.closed_at = timezone.now()
-        cycle.save(update_fields=['status', 'closed_at'])
+        cycle.save(update_fields=["status", "closed_at"])
         _trigger_cycle_close_tasks(cycle)
         new_cycle = open_cycle(cycle.user)
-        logger.info('finance: rolled over cycle %d -> %d for user=%d', cycle.pk, new_cycle.pk, cycle.user_id)
+        logger.info(
+            "finance: rolled over cycle %d -> %d for user=%d", cycle.pk, new_cycle.pk, cycle.user_id
+        )
 
 
-@shared_task(name='finance.dispatch_monthly_analyses_for_cycle')
+@shared_task(name="finance.dispatch_monthly_analyses_for_cycle")
 def dispatch_monthly_analyses_for_cycle(cycle_id: int):
     """Trigger monthly analysis for a specific closed cycle (manual or auto close)."""
-    cycle = FinanceCycle.objects.select_related('user').get(pk=cycle_id)
-    contexts = contexts_with_activity_between(cycle.user, cycle.cycle_start_date, cycle.cycle_end_date)
+    cycle = FinanceCycle.objects.select_related("user").get(pk=cycle_id)
+    contexts = contexts_with_activity_between(
+        cycle.user, cycle.cycle_start_date, cycle.cycle_end_date
+    )
     for ctx in contexts:
         run_monthly_analysis.delay(cycle.user_id, ctx.pk, cycle.pk)
-    logger.info('finance: dispatched %d monthly analyses for cycle=%d', len(contexts), cycle_id)
+    logger.info("finance: dispatched %d monthly analyses for cycle=%d", len(contexts), cycle_id)
 
 
-@shared_task(name='finance.dispatch_weekly_analyses_for_cycle')
+@shared_task(name="finance.dispatch_weekly_analyses_for_cycle")
 def dispatch_weekly_analyses_for_cycle(cycle_id: int):
     """Run weekly analysis for the last partial week of the closing cycle.
 
     Window: from the most recent Monday within the cycle (or cycle_start if
     the cycle was less than a week old) to cycle_end_date.
     """
-    cycle = FinanceCycle.objects.select_related('user').get(pk=cycle_id)
+    cycle = FinanceCycle.objects.select_related("user").get(pk=cycle_id)
     cycle_end = cycle.cycle_end_date
 
     days_since_monday = cycle_end.weekday()  # 0=Mon, 6=Sun
@@ -513,13 +577,18 @@ def dispatch_weekly_analyses_for_cycle(cycle_id: int):
 
     contexts = contexts_with_activity_between(cycle.user, week_start, cycle_end)
     for ctx in contexts:
-        run_weekly_analysis.delay(cycle.user_id, ctx.pk, week_start.isoformat(), cycle_end.isoformat())
-    logger.info('finance: dispatched %d end-of-cycle weekly analyses for cycle=%d', len(contexts), cycle_id)
+        run_weekly_analysis.delay(
+            cycle.user_id, ctx.pk, week_start.isoformat(), cycle_end.isoformat()
+        )
+    logger.info(
+        "finance: dispatched %d end-of-cycle weekly analyses for cycle=%d", len(contexts), cycle_id
+    )
 
 
 # ─── Manual retry (called from the retry API view) ──────────────────────────
 
-@shared_task(name='finance.retry_analysis')
+
+@shared_task(name="finance.retry_analysis")
 def retry_analysis(analysis_id: int):
     """
     User-triggered retry from the Finance page accordion.
@@ -527,16 +596,22 @@ def retry_analysis(analysis_id: int):
     Re-enqueues the right subtask by looking at the analysis kind. No-op if
     the analysis is already OK so double-clicks are safe.
     """
-    analysis = FinanceAnalysis.objects.select_related('user', 'context').filter(pk=analysis_id).first()
+    analysis = (
+        FinanceAnalysis.objects.select_related("user", "context").filter(pk=analysis_id).first()
+    )
     if not analysis:
         return
     if analysis.status == FinanceAnalysisStatus.OK:
         return
 
     if analysis.kind == FinanceAnalysisKind.DAILY:
-        run_daily_analysis.delay(analysis.user_id, analysis.context_id, analysis.period_start.isoformat())
+        run_daily_analysis.delay(
+            analysis.user_id, analysis.context_id, analysis.period_start.isoformat()
+        )
     elif analysis.kind == FinanceAnalysisKind.WEEKLY:
-        run_weekly_analysis.delay(analysis.user_id, analysis.context_id, analysis.period_start.isoformat())
+        run_weekly_analysis.delay(
+            analysis.user_id, analysis.context_id, analysis.period_start.isoformat()
+        )
     elif analysis.kind == FinanceAnalysisKind.MONTHLY:
         cycle = FinanceCycle.objects.filter(
             user_id=analysis.user_id,

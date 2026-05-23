@@ -26,54 +26,54 @@ class FocusSession(models.Model):
     """
 
     class Kind(models.TextChoices):
-        TASK = 'task', 'Task'
-        MEETING = 'meeting', 'Meeting'
-        FREE = 'free', 'Free focus'
+        TASK = "task", "Task"
+        MEETING = "meeting", "Meeting"
+        FREE = "free", "Free focus"
 
     class Status(models.TextChoices):
-        RUNNING = 'running', 'Running'
-        PAUSED = 'paused', 'Paused'
-        COMPLETED = 'completed', 'Completed'
-        ENDED_EARLY = 'ended_early', 'Ended early'
-        CANCELLED = 'cancelled', 'Cancelled'
+        RUNNING = "running", "Running"
+        PAUSED = "paused", "Paused"
+        COMPLETED = "completed", "Completed"
+        ENDED_EARLY = "ended_early", "Ended early"
+        CANCELLED = "cancelled", "Cancelled"
 
     class Source(models.TextChoices):
-        MANUAL = 'manual', 'Manual'
-        MEETING_ACCEPT = 'meeting_accept', 'Meeting accept'
-        MEETING_FINISH = 'meeting_finish', 'Meeting finish'
-        AGENT_SUGGESTED = 'agent_suggested', 'Agent suggested'
+        MANUAL = "manual", "Manual"
+        MEETING_ACCEPT = "meeting_accept", "Meeting accept"
+        MEETING_FINISH = "meeting_finish", "Meeting finish"
+        AGENT_SUGGESTED = "agent_suggested", "Agent suggested"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='focus_sessions',
+        related_name="focus_sessions",
     )
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name='focus_sessions',
+        related_name="focus_sessions",
     )
     kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.TASK)
     task = models.ForeignKey(
-        'tasks.Task',
+        "tasks.Task",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='focus_sessions',
+        related_name="focus_sessions",
     )
     # OneToOneField because one accepted meeting maps to exactly one FocusSession.
     # This enforces the dedupe constraint at the DB level cleanly.
     meeting = models.OneToOneField(
-        'calendar_app.Meeting',
+        "calendar_app.Meeting",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='focus_session',
+        related_name="focus_session",
     )
     planned_minutes = models.PositiveIntegerField(
-        help_text='Minutes committed at session start. Snapshot of the budget at that moment.',
+        help_text="Minutes committed at session start. Snapshot of the budget at that moment.",
     )
     started_at = models.DateTimeField()
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -84,11 +84,11 @@ class FocusSession(models.Model):
     )
     elapsed_seconds = models.PositiveIntegerField(
         default=0,
-        help_text='Accumulated focus time excluding paused windows.',
+        help_text="Accumulated focus time excluding paused windows.",
     )
     notes = models.TextField(
         blank=True,
-        help_text='User notes captured mid-session or at end.',
+        help_text="User notes captured mid-session or at end.",
     )
     source = models.CharField(
         max_length=20,
@@ -99,11 +99,11 @@ class FocusSession(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-started_at']
+        ordering = ["-started_at"]
 
     def __str__(self):
-        label = self.task.title if self.task else (self.meeting_id and 'meeting') or 'free'
-        return f'FocusSession({label} status={self.status} planned={self.planned_minutes}m)'
+        label = self.task.title if self.task else (self.meeting_id and "meeting") or "free"
+        return f"FocusSession({label} status={self.status} planned={self.planned_minutes}m)"
 
 
 class Distraction(models.Model):
@@ -120,20 +120,20 @@ class Distraction(models.Model):
     session = models.ForeignKey(
         FocusSession,
         on_delete=models.CASCADE,
-        related_name='distractions',
+        related_name="distractions",
     )
     type = models.CharField(
         max_length=30,
         choices=DISTRACTION_TYPE_CHOICES,
     )
     at_seconds = models.PositiveIntegerField(
-        help_text='Offset in seconds from session.started_at. Used for timing pattern analysis.',
+        help_text="Offset in seconds from session.started_at. Used for timing pattern analysis.",
     )
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['at_seconds']
+        ordering = ["at_seconds"]
 
     def __str__(self):
-        return f'Distraction({self.type} at {self.at_seconds}s in session={self.session_id})'
+        return f"Distraction({self.type} at {self.at_seconds}s in session={self.session_id})"

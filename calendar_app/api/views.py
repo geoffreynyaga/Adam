@@ -1,4 +1,5 @@
-from datetime import date as date_cls, timedelta
+from datetime import date as date_cls
+from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -10,8 +11,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from calendar_app.models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendarEvent, SuggestionStatus
-from core.notes import loose_meeting_path, one_on_one_path, prepend_note, project_prefix, recurring_meeting_path
+from calendar_app.models import (
+    CalendarSettings,
+    Meeting,
+    MeetingSuggestion,
+    StagedCalendarEvent,
+    SuggestionStatus,
+)
+from core.notes import (
+    loose_meeting_path,
+    one_on_one_path,
+    prepend_note,
+    project_prefix,
+    recurring_meeting_path,
+)
 from people.models import Contact
 
 from .serializers import (
@@ -33,8 +46,8 @@ class StagedCalendarEventSyncView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Bulk upsert device meetings',
+        tags=["Calendar"],
+        summary="Bulk upsert device meetings",
         request=MeetingSyncRequestSerializer,
         responses={200: StagedCalendarEventSyncSerializer(many=True)},
     )
@@ -44,33 +57,35 @@ class StagedCalendarEventSyncView(APIView):
 
         synced = []
         with transaction.atomic():
-            for item in serializer.validated_data['meetings']:
+            for item in serializer.validated_data["meetings"]:
                 staged_event, _created = StagedCalendarEvent.objects.update_or_create(
                     user=request.user,
-                    device_event_id=item['device_event_id'],
+                    device_event_id=item["device_event_id"],
                     defaults={
-                        'device_calendar_id': item.get('device_calendar_id', ''),
-                        'title': item['title'],
-                        'starts_at': item['starts_at'],
-                        'ends_at': item['ends_at'],
-                        'starts_on_date': item['starts_at'].date(),
-                        'location': item.get('location', ''),
-                        'organizer_email': item.get('organizer_email', ''),
-                        'attendees_json': item.get('attendees_json', []),
-                        'meeting_url': item.get('meeting_url', ''),
-                        'recurrence_series_id': item.get('recurrence_series_id', ''),
-                        'is_cancelled': item.get('is_cancelled', False),
+                        "device_calendar_id": item.get("device_calendar_id", ""),
+                        "title": item["title"],
+                        "starts_at": item["starts_at"],
+                        "ends_at": item["ends_at"],
+                        "starts_on_date": item["starts_at"].date(),
+                        "location": item.get("location", ""),
+                        "organizer_email": item.get("organizer_email", ""),
+                        "attendees_json": item.get("attendees_json", []),
+                        "meeting_url": item.get("meeting_url", ""),
+                        "recurrence_series_id": item.get("recurrence_series_id", ""),
+                        "is_cancelled": item.get("is_cancelled", False),
                     },
                 )
                 synced.append(staged_event)
 
         synced_ids = [event.id for event in synced]
-        synced_qs = StagedCalendarEvent.objects.filter(pk__in=synced_ids).select_related('confirmed_meeting')
+        synced_qs = StagedCalendarEvent.objects.filter(pk__in=synced_ids).select_related(
+            "confirmed_meeting"
+        )
         return Response(
             StagedCalendarEventSyncSerializer(
                 synced_qs,
                 many=True,
-                context={'request': request},
+                context={"request": request},
             ).data
         )
 
@@ -79,21 +94,25 @@ class StagedCalendarEventListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='List staged (device-synced) calendar events',
+        tags=["Calendar"],
+        summary="List staged (device-synced) calendar events",
         parameters=[
-            OpenApiParameter('start', str, description='ISO date/datetime inclusive lower bound'),
-            OpenApiParameter('end', str, description='ISO date/datetime exclusive upper bound'),
-            OpenApiParameter('include_cancelled', bool, description='Include cancelled events (default false)'),
+            OpenApiParameter("start", str, description="ISO date/datetime inclusive lower bound"),
+            OpenApiParameter("end", str, description="ISO date/datetime exclusive upper bound"),
+            OpenApiParameter(
+                "include_cancelled", bool, description="Include cancelled events (default false)"
+            ),
         ],
         responses={200: StagedCalendarEventListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = StagedCalendarEvent.objects.filter(user=request.user).select_related('confirmed_meeting')
+        qs = StagedCalendarEvent.objects.filter(user=request.user).select_related(
+            "confirmed_meeting"
+        )
 
-        start = request.query_params.get('start')
-        end = request.query_params.get('end')
-        include_cancelled = request.query_params.get('include_cancelled', 'false').lower() == 'true'
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        include_cancelled = request.query_params.get("include_cancelled", "false").lower() == "true"
 
         if start:
             qs = qs.filter(starts_at__gte=start)
@@ -109,8 +128,8 @@ class StagedCalendarEventAttendeesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Update attendees on a staged calendar event',
+        tags=["Calendar"],
+        summary="Update attendees on a staged calendar event",
         request=StagedCalendarEventAttendeesSerializer,
         responses={200: StagedCalendarEventListSerializer},
     )
@@ -119,39 +138,52 @@ class StagedCalendarEventAttendeesView(APIView):
         serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        staged_event.attendees_json = serializer.validated_data['attendees_json']
-        staged_event.save(update_fields=['attendees_json', 'updated_at'])
+        staged_event.attendees_json = serializer.validated_data["attendees_json"]
+        staged_event.save(update_fields=["attendees_json", "updated_at"])
 
         staged_event.refresh_from_db()
-        qs = StagedCalendarEvent.objects.filter(pk=staged_event.pk).select_related('confirmed_meeting')
+        qs = StagedCalendarEvent.objects.filter(pk=staged_event.pk).select_related(
+            "confirmed_meeting"
+        )
         return Response(StagedCalendarEventListSerializer(qs.first()).data)
 
 
 class CalendarSettingsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=['Calendar'], summary='Get calendar settings', responses={200: CalendarSettingsSerializer})
+    @extend_schema(
+        tags=["Calendar"],
+        summary="Get calendar settings",
+        responses={200: CalendarSettingsSerializer},
+    )
     def get(self, request: Request) -> Response:
-        cfg, _ = CalendarSettings.objects.select_related('default_job_context').get_or_create(user=request.user)
+        cfg, _ = CalendarSettings.objects.select_related("default_job_context").get_or_create(
+            user=request.user
+        )
         return Response(self._serialize(cfg))
 
-    @extend_schema(tags=['Calendar'], summary='Update calendar settings', request=CalendarSettingsSerializer, responses={200: CalendarSettingsSerializer})
+    @extend_schema(
+        tags=["Calendar"],
+        summary="Update calendar settings",
+        request=CalendarSettingsSerializer,
+        responses={200: CalendarSettingsSerializer},
+    )
     def patch(self, request: Request) -> Response:
         cfg, _ = CalendarSettings.objects.get_or_create(user=request.user)
         ser = CalendarSettingsSerializer(cfg, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
         ser.save()
         cfg.refresh_from_db()
-        cfg = CalendarSettings.objects.select_related('default_job_context').get(pk=cfg.pk)
+        cfg = CalendarSettings.objects.select_related("default_job_context").get(pk=cfg.pk)
         return Response(self._serialize(cfg))
 
     @staticmethod
     def _serialize(cfg: CalendarSettings) -> dict:
         ctx = cfg.default_job_context
         return {
-            'default_job_context_id': ctx.id if ctx else None,
-            'default_job_context_slug': ctx.slug if ctx else None,
-            'default_job_context_name': ctx.name if ctx else None,
+            "default_job_context_id": ctx.id if ctx else None,
+            "default_job_context_slug": ctx.slug if ctx else None,
+            "default_job_context_name": ctx.name if ctx else None,
         }
 
 
@@ -159,22 +191,26 @@ class MeetingListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='List synced meetings',
+        tags=["Calendar"],
+        summary="List synced meetings",
         parameters=[
-            OpenApiParameter('start', str, description='ISO date/datetime inclusive lower bound'),
-            OpenApiParameter('end', str, description='ISO date/datetime exclusive upper bound'),
-            OpenApiParameter('include_cancelled', bool, description='Include cancelled meetings (default false)'),
+            OpenApiParameter("start", str, description="ISO date/datetime inclusive lower bound"),
+            OpenApiParameter("end", str, description="ISO date/datetime exclusive upper bound"),
+            OpenApiParameter(
+                "include_cancelled", bool, description="Include cancelled meetings (default false)"
+            ),
         ],
         responses={200: MeetingListSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = Meeting.objects.filter(user=request.user).select_related('job_context', 'project', 'linked_task')
+        qs = Meeting.objects.filter(user=request.user).select_related(
+            "job_context", "project", "linked_task"
+        )
 
-        start = request.query_params.get('start')
-        end = request.query_params.get('end')
-        include_cancelled = request.query_params.get('include_cancelled', 'false').lower() == 'true'
-        search = request.query_params.get('search', '').strip()
+        start = request.query_params.get("start")
+        end = request.query_params.get("end")
+        include_cancelled = request.query_params.get("include_cancelled", "false").lower() == "true"
+        search = request.query_params.get("search", "").strip()
 
         if start:
             qs = qs.filter(starts_at__gte=start)
@@ -185,17 +221,17 @@ class MeetingListView(APIView):
         if search:
             qs = qs.filter(title__icontains=search)
 
-        return Response(MeetingListSerializer(qs.order_by('-starts_at')[:20], many=True).data)
+        return Response(MeetingListSerializer(qs.order_by("-starts_at")[:20], many=True).data)
 
 
-@extend_schema(tags=['Calendar'])
+@extend_schema(tags=["Calendar"])
 class MeetingDetailView(generics.RetrieveAPIView):
     serializer_class = MeetingDetailSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         return Meeting.objects.filter(user=self.request.user).select_related(
-            'job_context', 'project', 'linked_task', 'focus_session'
+            "job_context", "project", "linked_task", "focus_session"
         )
 
 
@@ -203,26 +239,28 @@ class MeetingRecurrenceSuggestionsView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Get past meetings with the same title for recurrence suggestion',
+        tags=["Calendar"],
+        summary="Get past meetings with the same title for recurrence suggestion",
         parameters=[
-            OpenApiParameter('title', str, description='Meeting title to search for'),
+            OpenApiParameter("title", str, description="Meeting title to search for"),
         ],
         responses={200: MeetingDetailSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        title = request.query_params.get('title', '').strip()
+        title = request.query_params.get("title", "").strip()
         if not title:
             return Response([], status=status.HTTP_400_BAD_REQUEST)
 
         # Find past meetings with matching title (case-insensitive)
-        qs = Meeting.objects.filter(
-            user=request.user,
-            title__iexact=title,
-            is_cancelled=False,
-        ).select_related(
-            'job_context', 'project', 'linked_task'
-        ).order_by('-starts_at')[:5]
+        qs = (
+            Meeting.objects.filter(
+                user=request.user,
+                title__iexact=title,
+                is_cancelled=False,
+            )
+            .select_related("job_context", "project", "linked_task")
+            .order_by("-starts_at")[:5]
+        )
 
         return Response(MeetingDetailSerializer(qs, many=True).data)
 
@@ -231,8 +269,8 @@ class MeetingAttendeesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Replace attendees on a confirmed meeting',
+        tags=["Calendar"],
+        summary="Replace attendees on a confirmed meeting",
         request=StagedCalendarEventAttendeesSerializer,
         responses={200: MeetingDetailSerializer},
     )
@@ -240,20 +278,22 @@ class MeetingAttendeesView(APIView):
         from django.http import Http404
 
         try:
-            meeting = Meeting.objects.select_related(
-                'user', 'job_context', 'project'
-            ).get(pk=pk, user=request.user)
+            meeting = Meeting.objects.select_related("user", "job_context", "project").get(
+                pk=pk, user=request.user
+            )
         except Meeting.DoesNotExist:
             raise Http404
 
         serializer = StagedCalendarEventAttendeesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        meeting.attendees_json = serializer.validated_data['attendees_json']
-        meeting.save(update_fields=['attendees_json', 'updated_at'])
+        meeting.attendees_json = serializer.validated_data["attendees_json"]
+        meeting.save(update_fields=["attendees_json", "updated_at"])
 
         meeting.refresh_from_db()
-        meeting = Meeting.objects.select_related('user', 'job_context', 'project').get(pk=meeting.pk)
+        meeting = Meeting.objects.select_related("user", "job_context", "project").get(
+            pk=meeting.pk
+        )
         return Response(MeetingDetailSerializer(meeting).data)
 
 
@@ -261,8 +301,8 @@ class MeetingNotesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Prepend notes to a confirmed meeting',
+        tags=["Calendar"],
+        summary="Prepend notes to a confirmed meeting",
         request=MeetingAddNotesSerializer,
         responses={200: MeetingDetailSerializer},
     )
@@ -271,19 +311,19 @@ class MeetingNotesView(APIView):
 
         try:
             meeting = Meeting.objects.select_related(
-                'user', 'job_context', 'project', 'linked_task', 'linked_task__project'
+                "user", "job_context", "project", "linked_task", "linked_task__project"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
             raise Http404
 
         serializer = MeetingAddNotesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        notes_markdown = serializer.validated_data['notes_markdown'].strip()
-        path_override = serializer.validated_data.get('notes_file_path', '').strip()
+        notes_markdown = serializer.validated_data["notes_markdown"].strip()
+        path_override = serializer.validated_data.get("notes_file_path", "").strip()
 
         if not notes_markdown:
             return Response(
-                {'detail': 'notes_markdown cannot be empty.'},
+                {"detail": "notes_markdown cannot be empty."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -298,10 +338,10 @@ class MeetingNotesView(APIView):
                 try:
                     resolved_path = _resolve_confirmed_path(meeting)
                 except ValueError as exc:
-                    return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+                    return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
             else:
                 return Response(
-                    {'detail': 'Meeting has no notes path and no context to derive one from.'},
+                    {"detail": "Meeting has no notes path and no context to derive one from."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -310,12 +350,13 @@ class MeetingNotesView(APIView):
 
         meeting.notes_file_path = resolved_path
         meeting.notes_saved_at = timezone.now()
-        update_fields = ['notes_file_path', 'notes_saved_at', 'updated_at']
+        update_fields = ["notes_file_path", "notes_saved_at", "updated_at"]
         if meeting.job_context_id:
-            update_fields.append('job_context')
+            update_fields.append("job_context")
         meeting.save(update_fields=update_fields)
 
         from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
+
         extract_meeting_suggestions.delay(meeting.pk)
         format_meeting_notes.delay(meeting.pk)
 
@@ -326,8 +367,8 @@ class StagedCalendarEventNotesView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Save pasted meeting notes to the resolved notes file',
+        tags=["Calendar"],
+        summary="Save pasted meeting notes to the resolved notes file",
         request=MeetingNotesSerializer,
         responses={200: MeetingDetailSerializer},
     )
@@ -336,15 +377,17 @@ class StagedCalendarEventNotesView(APIView):
         serializer = MeetingNotesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        job_context = serializer.validated_data['job_context']
-        project = serializer.validated_data.get('project')
-        is_one_on_one = serializer.validated_data.get('is_one_on_one', False)
-        is_recurring = serializer.validated_data.get('is_recurring', False)
-        notes_markdown = serializer.validated_data['notes_markdown'].strip()
-        path_override = serializer.validated_data.get('notes_file_path', '').strip()
+        job_context = serializer.validated_data["job_context"]
+        project = serializer.validated_data.get("project")
+        is_one_on_one = serializer.validated_data.get("is_one_on_one", False)
+        is_recurring = serializer.validated_data.get("is_recurring", False)
+        notes_markdown = serializer.validated_data["notes_markdown"].strip()
+        path_override = serializer.validated_data.get("notes_file_path", "").strip()
 
         if not notes_markdown:
-            return Response({'detail': 'notes_markdown cannot be empty.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "notes_markdown cannot be empty."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         if path_override:
             resolved_path = path_override
@@ -359,27 +402,27 @@ class StagedCalendarEventNotesView(APIView):
                     is_recurring=is_recurring,
                 )
             except ValueError as exc:
-                return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         meeting, _created = Meeting.objects.update_or_create(
             source_event=staged_event,
             defaults={
-                'user': request.user,
-                'device_event_id': staged_event.device_event_id,
-                'device_calendar_id': staged_event.device_calendar_id,
-                'title': staged_event.title,
-                'starts_at': staged_event.starts_at,
-                'ends_at': staged_event.ends_at,
-                'starts_on_date': staged_event.starts_on_date,
-                'location': staged_event.location,
-                'organizer_email': staged_event.organizer_email,
-                'attendees_json': staged_event.attendees_json,
-                'meeting_url': staged_event.meeting_url,
-                'recurrence_series_id': staged_event.recurrence_series_id,
-                'job_context': job_context,
-                'project': project,
-                'is_one_on_one': is_one_on_one,
-                'is_recurring': is_recurring,
-                'is_cancelled': staged_event.is_cancelled,
+                "user": request.user,
+                "device_event_id": staged_event.device_event_id,
+                "device_calendar_id": staged_event.device_calendar_id,
+                "title": staged_event.title,
+                "starts_at": staged_event.starts_at,
+                "ends_at": staged_event.ends_at,
+                "starts_on_date": staged_event.starts_on_date,
+                "location": staged_event.location,
+                "organizer_email": staged_event.organizer_email,
+                "attendees_json": staged_event.attendees_json,
+                "meeting_url": staged_event.meeting_url,
+                "recurrence_series_id": staged_event.recurrence_series_id,
+                "job_context": job_context,
+                "project": project,
+                "is_one_on_one": is_one_on_one,
+                "is_recurring": is_recurring,
+                "is_cancelled": staged_event.is_cancelled,
             },
         )
         note_block = _format_note_block(meeting, notes_markdown)
@@ -393,13 +436,13 @@ class StagedCalendarEventNotesView(APIView):
         meeting.notes_saved_at = timezone.now()
         meeting.save(
             update_fields=[
-                'job_context',
-                'project',
-                'is_one_on_one',
-                'is_recurring',
-                'notes_file_path',
-                'notes_saved_at',
-                'updated_at',
+                "job_context",
+                "project",
+                "is_one_on_one",
+                "is_recurring",
+                "notes_file_path",
+                "notes_saved_at",
+                "updated_at",
             ]
         )
 
@@ -409,6 +452,7 @@ class StagedCalendarEventNotesView(APIView):
             _create_interactions(request.user, meeting, matched_contacts, notes_markdown)
 
         from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
+
         extract_meeting_suggestions.delay(meeting.pk)
         format_meeting_notes.delay(meeting.pk)
 
@@ -434,8 +478,8 @@ def _resolve_notes_path(
                 user=user,
                 recurrence_series_id=staged_event.recurrence_series_id,
             )
-            .exclude(notes_file_path='')
-            .order_by('-notes_saved_at')
+            .exclude(notes_file_path="")
+            .order_by("-notes_saved_at")
             .first()
         )
         if prior:
@@ -454,10 +498,10 @@ def _resolve_notes_path(
             title__iexact=staged_event.title,
             notes_saved_at__isnull=False,
             starts_at__gte=cutoff,
-        ).exclude(notes_file_path='')
+        ).exclude(notes_file_path="")
         if staged_event.organizer_email:
             qs = qs.filter(organizer_email=staged_event.organizer_email)
-        recent = qs.order_by('-starts_at').first()
+        recent = qs.order_by("-starts_at").first()
         if recent and (not is_recurring or recent.is_recurring):
             return recent.notes_file_path
 
@@ -467,7 +511,7 @@ def _resolve_notes_path(
 
     # 4. Project tag.
     if project:
-        return f'{project_prefix(user, project)}/meetings.md'
+        return f"{project_prefix(user, project)}/meetings.md"
 
     # 5. 1-on-1 with a single matched contact.
     if is_one_on_one:
@@ -491,7 +535,7 @@ def _get_effective_job_context(meeting: Meeting):
     if meeting.project and meeting.project.context:
         return meeting.project.context
     settings = (
-        CalendarSettings.objects.select_related('default_job_context')
+        CalendarSettings.objects.select_related("default_job_context")
         .filter(user=meeting.user)
         .first()
     )
@@ -507,7 +551,7 @@ def _resolve_confirmed_path(meeting: Meeting) -> str:
     if meeting.is_recurring:
         return recurring_meeting_path(user, ctx, meeting.title)
     if meeting.project:
-        return f'{project_prefix(user, meeting.project)}/meetings.md'
+        return f"{project_prefix(user, meeting.project)}/meetings.md"
     if meeting.is_one_on_one:
         contact = _match_single_contact(user, meeting, ctx)
         if contact:
@@ -521,8 +565,8 @@ def _match_single_contact(user, meeting: Meeting, job_context):
         return None
 
     attendee = attendees[0]
-    email = str(attendee.get('email', '')).strip().lower()
-    name = str(attendee.get('name', '')).strip()
+    email = str(attendee.get("email", "")).strip().lower()
+    name = str(attendee.get("name", "")).strip()
     qs = Contact.objects.filter(created_by=user, context=job_context)
 
     if name:
@@ -537,18 +581,22 @@ def _match_single_contact(user, meeting: Meeting, job_context):
         if matched:
             return matched
 
-        fallback_name = email.split('@')[0].replace('.', ' ').replace('_', ' ')
+        fallback_name = email.split("@")[0].replace(".", " ").replace("_", " ")
         return qs.filter(full_name__iexact=fallback_name).first()
 
     return None
 
 
 def _format_note_block(meeting: Meeting, notes_markdown: str) -> str:
-    meeting_day = meeting.starts_on_date.isoformat() if isinstance(meeting.starts_on_date, date_cls) else str(meeting.starts_on_date)
-    title_slug = slugify(meeting.title) or 'meeting'
-    header = f'## {meeting_day} {meeting.title}\n'
-    metadata = f'<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n'
-    return f'\n{header}{metadata}{notes_markdown}\n'
+    meeting_day = (
+        meeting.starts_on_date.isoformat()
+        if isinstance(meeting.starts_on_date, date_cls)
+        else str(meeting.starts_on_date)
+    )
+    title_slug = slugify(meeting.title) or "meeting"
+    header = f"## {meeting_day} {meeting.title}\n"
+    metadata = f"<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n"
+    return f"\n{header}{metadata}{notes_markdown}\n"
 
 
 class StagedEventAcceptView(APIView):
@@ -560,7 +608,7 @@ class StagedEventAcceptView(APIView):
     FocusSession. This is the lightweight accept path; saving notes is
     optional and handled separately via the /notes/ endpoint.
 
-    Optionally accepts copy_settings_from_meeting_id to copy job_context, 
+    Optionally accepts copy_settings_from_meeting_id to copy job_context,
     project, linked_task from a past recurring meeting.
 
     Returns the resulting Meeting detail + focus_session_id + meeting_ended.
@@ -569,29 +617,31 @@ class StagedEventAcceptView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Accept a staged event (create Meeting + FocusSession without notes)',
+        tags=["Calendar"],
+        summary="Accept a staged event (create Meeting + FocusSession without notes)",
         request=StagedEventAcceptSerializer,
     )
     def post(self, request: Request, pk: int) -> Response:
         from focus.models import FocusSession
 
         staged_event = _get_staged_event_or_404(request, pk)
-        
+
         serializer = StagedEventAcceptSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        copy_settings_from_meeting_id = serializer.validated_data.get('copy_settings_from_meeting_id')
-        
+        copy_settings_from_meeting_id = serializer.validated_data.get(
+            "copy_settings_from_meeting_id"
+        )
+
         # If copying settings, fetch the source meeting
         source_meeting = None
         if copy_settings_from_meeting_id:
             try:
                 source_meeting = Meeting.objects.select_related(
-                    'job_context', 'project', 'linked_task'
+                    "job_context", "project", "linked_task"
                 ).get(pk=copy_settings_from_meeting_id, user=request.user)
             except Meeting.DoesNotExist:
                 return Response(
-                    {'detail': 'Source meeting for copying settings not found.'},
+                    {"detail": "Source meeting for copying settings not found."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -599,22 +649,22 @@ class StagedEventAcceptView(APIView):
             meeting, _created = Meeting.objects.get_or_create(
                 source_event=staged_event,
                 defaults={
-                    'user': request.user,
-                    'device_event_id': staged_event.device_event_id,
-                    'device_calendar_id': staged_event.device_calendar_id,
-                    'title': staged_event.title,
-                    'starts_at': staged_event.starts_at,
-                    'ends_at': staged_event.ends_at,
-                    'starts_on_date': staged_event.starts_on_date,
-                    'location': staged_event.location,
-                    'organizer_email': staged_event.organizer_email,
-                    'attendees_json': staged_event.attendees_json,
-                    'meeting_url': staged_event.meeting_url,
-                    'recurrence_series_id': staged_event.recurrence_series_id,
-                    'is_cancelled': staged_event.is_cancelled,
-                    'job_context': source_meeting.job_context if source_meeting else None,
-                    'project': source_meeting.project if source_meeting else None,
-                    'linked_task': source_meeting.linked_task if source_meeting else None,
+                    "user": request.user,
+                    "device_event_id": staged_event.device_event_id,
+                    "device_calendar_id": staged_event.device_calendar_id,
+                    "title": staged_event.title,
+                    "starts_at": staged_event.starts_at,
+                    "ends_at": staged_event.ends_at,
+                    "starts_on_date": staged_event.starts_on_date,
+                    "location": staged_event.location,
+                    "organizer_email": staged_event.organizer_email,
+                    "attendees_json": staged_event.attendees_json,
+                    "meeting_url": staged_event.meeting_url,
+                    "recurrence_series_id": staged_event.recurrence_series_id,
+                    "is_cancelled": staged_event.is_cancelled,
+                    "job_context": source_meeting.job_context if source_meeting else None,
+                    "project": source_meeting.project if source_meeting else None,
+                    "linked_task": source_meeting.linked_task if source_meeting else None,
                 },
             )
 
@@ -634,14 +684,14 @@ class StagedEventAcceptView(APIView):
             session, created_session = FocusSession.objects.get_or_create(
                 meeting=meeting,
                 defaults={
-                    'user': request.user,
-                    'kind': FocusSession.Kind.MEETING,
-                    'planned_minutes': planned_minutes,
-                    'started_at': meeting.starts_at,
-                    'ended_at': ended_at,
-                    'status': session_status,
-                    'elapsed_seconds': elapsed_seconds,
-                    'source': FocusSession.Source.MEETING_ACCEPT,
+                    "user": request.user,
+                    "kind": FocusSession.Kind.MEETING,
+                    "planned_minutes": planned_minutes,
+                    "started_at": meeting.starts_at,
+                    "ended_at": ended_at,
+                    "status": session_status,
+                    "elapsed_seconds": elapsed_seconds,
+                    "source": FocusSession.Source.MEETING_ACCEPT,
                 },
             )
 
@@ -653,18 +703,18 @@ class StagedEventAcceptView(APIView):
                 session.ended_at = ended_at
                 session.save(
                     update_fields=[
-                        'planned_minutes',
-                        'started_at',
-                        'status',
-                        'elapsed_seconds',
-                        'ended_at',
-                        'updated_at',
+                        "planned_minutes",
+                        "started_at",
+                        "status",
+                        "elapsed_seconds",
+                        "ended_at",
+                        "updated_at",
                     ]
                 )
 
         data = MeetingDetailSerializer(meeting).data
-        data['focus_session_id'] = session.pk
-        data['meeting_ended'] = now >= meeting.ends_at
+        data["focus_session_id"] = session.pk
+        data["meeting_ended"] = now >= meeting.ends_at
         return Response(data, status=status.HTTP_200_OK)
 
 
@@ -685,17 +735,18 @@ class MeetingAcceptView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Accept a meeting and create a linked FocusSession',
+        tags=["Calendar"],
+        summary="Accept a meeting and create a linked FocusSession",
         responses={200: MeetingDetailSerializer},
     )
     def post(self, request: Request, pk: int) -> Response:
         from django.http import Http404
+
         from focus.models import FocusSession
 
         try:
             meeting = Meeting.objects.select_related(
-                'user', 'job_context', 'project', 'linked_task'
+                "user", "job_context", "project", "linked_task"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
             raise Http404
@@ -717,14 +768,14 @@ class MeetingAcceptView(APIView):
             session, created = FocusSession.objects.get_or_create(
                 meeting=meeting,
                 defaults={
-                    'user': request.user,
-                    'kind': FocusSession.Kind.MEETING,
-                    'planned_minutes': planned_minutes,
-                    'started_at': meeting.starts_at,
-                    'ended_at': ended_at,
-                    'status': session_status,
-                    'elapsed_seconds': elapsed_seconds,
-                    'source': FocusSession.Source.MEETING_ACCEPT,
+                    "user": request.user,
+                    "kind": FocusSession.Kind.MEETING,
+                    "planned_minutes": planned_minutes,
+                    "started_at": meeting.starts_at,
+                    "ended_at": ended_at,
+                    "status": session_status,
+                    "elapsed_seconds": elapsed_seconds,
+                    "source": FocusSession.Source.MEETING_ACCEPT,
                 },
             )
 
@@ -737,19 +788,19 @@ class MeetingAcceptView(APIView):
                 session.ended_at = ended_at
                 session.save(
                     update_fields=[
-                        'planned_minutes',
-                        'started_at',
-                        'status',
-                        'elapsed_seconds',
-                        'ended_at',
-                        'updated_at',
+                        "planned_minutes",
+                        "started_at",
+                        "status",
+                        "elapsed_seconds",
+                        "ended_at",
+                        "updated_at",
                     ]
                 )
 
         meeting.refresh_from_db()
         data = MeetingDetailSerializer(meeting).data
-        data['focus_session_id'] = session.pk
-        data['meeting_ended'] = now >= meeting.ends_at
+        data["focus_session_id"] = session.pk
+        data["meeting_ended"] = now >= meeting.ends_at
         return Response(data)
 
 
@@ -765,17 +816,18 @@ class MeetingUnattendedView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Mark a meeting as unattended (cancel its FocusSession)',
+        tags=["Calendar"],
+        summary="Mark a meeting as unattended (cancel its FocusSession)",
         responses={200: MeetingDetailSerializer},
     )
     def patch(self, request: Request, pk: int) -> Response:
         from django.http import Http404
+
         from focus.models import FocusSession
 
         try:
             meeting = Meeting.objects.select_related(
-                'user', 'job_context', 'project', 'linked_task'
+                "user", "job_context", "project", "linked_task"
             ).get(pk=pk, user=request.user)
         except Meeting.DoesNotExist:
             raise Http404
@@ -784,17 +836,17 @@ class MeetingUnattendedView(APIView):
             session = FocusSession.objects.get(meeting=meeting)
         except FocusSession.DoesNotExist:
             return Response(
-                {'detail': 'No FocusSession linked to this meeting.'},
+                {"detail": "No FocusSession linked to this meeting."},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         session.status = FocusSession.Status.CANCELLED
         session.elapsed_seconds = 0
-        session.save(update_fields=['status', 'elapsed_seconds', 'updated_at'])
+        session.save(update_fields=["status", "elapsed_seconds", "updated_at"])
 
         data = MeetingDetailSerializer(meeting).data
-        data['focus_session_id'] = session.pk
-        data['focus_session_status'] = session.status
+        data["focus_session_id"] = session.pk
+        data["focus_session_status"] = session.status
         return Response(data)
 
 
@@ -802,15 +854,21 @@ class MeetingSuggestionListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='List meeting suggestions',
-        parameters=[OpenApiParameter('status', str, description='Filter by status: pending | approved | dismissed')],
+        tags=["Calendar"],
+        summary="List meeting suggestions",
+        parameters=[
+            OpenApiParameter(
+                "status", str, description="Filter by status: pending | approved | dismissed"
+            )
+        ],
         responses={200: MeetingSuggestionSerializer(many=True)},
     )
     def get(self, request: Request) -> Response:
-        qs = MeetingSuggestion.objects.filter(user=request.user).select_related('meeting', 'resulting_task')
-        status_filter = request.query_params.get('status')
-        meeting_id = request.query_params.get('meeting')
+        qs = MeetingSuggestion.objects.filter(user=request.user).select_related(
+            "meeting", "resulting_task"
+        )
+        status_filter = request.query_params.get("status")
+        meeting_id = request.query_params.get("meeting")
         if status_filter:
             qs = qs.filter(status=status_filter)
         if meeting_id:
@@ -822,8 +880,8 @@ class MeetingSuggestionApproveView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Approve a suggestion and create a Task',
+        tags=["Calendar"],
+        summary="Approve a suggestion and create a Task",
         responses={200: MeetingSuggestionSerializer},
     )
     def post(self, request: Request, pk: int) -> Response:
@@ -831,7 +889,7 @@ class MeetingSuggestionApproveView(APIView):
 
         if suggestion.status != SuggestionStatus.PENDING:
             return Response(
-                {'detail': f'Suggestion is already {suggestion.status}.'},
+                {"detail": f"Suggestion is already {suggestion.status}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -852,7 +910,7 @@ class MeetingSuggestionApproveView(APIView):
             suggestion.status = SuggestionStatus.APPROVED
             suggestion.approved_at = timezone.now()
             suggestion.resulting_task = task
-            suggestion.save(update_fields=['status', 'approved_at', 'resulting_task', 'updated_at'])
+            suggestion.save(update_fields=["status", "approved_at", "resulting_task", "updated_at"])
 
         return Response(MeetingSuggestionSerializer(suggestion).data)
 
@@ -861,8 +919,8 @@ class MeetingSuggestionDismissView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
-        tags=['Calendar'],
-        summary='Dismiss a suggestion',
+        tags=["Calendar"],
+        summary="Dismiss a suggestion",
         responses={200: MeetingSuggestionSerializer},
     )
     def post(self, request: Request, pk: int) -> Response:
@@ -870,13 +928,13 @@ class MeetingSuggestionDismissView(APIView):
 
         if suggestion.status != SuggestionStatus.PENDING:
             return Response(
-                {'detail': f'Suggestion is already {suggestion.status}.'},
+                {"detail": f"Suggestion is already {suggestion.status}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         suggestion.status = SuggestionStatus.DISMISSED
         suggestion.dismissed_at = timezone.now()
-        suggestion.save(update_fields=['status', 'dismissed_at', 'updated_at'])
+        suggestion.save(update_fields=["status", "dismissed_at", "updated_at"])
         return Response(MeetingSuggestionSerializer(suggestion).data)
 
 
@@ -884,7 +942,9 @@ def _get_suggestion_or_404(request: Request, pk: int) -> MeetingSuggestion:
     from django.http import Http404
 
     try:
-        return MeetingSuggestion.objects.select_related('meeting', 'resulting_task').get(pk=pk, user=request.user)
+        return MeetingSuggestion.objects.select_related("meeting", "resulting_task").get(
+            pk=pk, user=request.user
+        )
     except MeetingSuggestion.DoesNotExist:
         raise Http404
 
@@ -911,7 +971,7 @@ def _match_attendees(user, meeting: Meeting, job_context) -> list:
     for m in matches:
         if not m.is_fuzzy and m.matched_email and not m.contact.email:
             m.contact.email = m.matched_email
-            m.contact.save(update_fields=['email'])
+            m.contact.save(update_fields=["email"])
         contacts.append(m.contact)
     return contacts
 

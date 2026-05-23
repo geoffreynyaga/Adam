@@ -8,15 +8,14 @@ from django.utils.dateparse import parse_datetime
 
 from finance.models import Transaction
 
-
 MPESA_REFERENCE_PATTERNS = [
-    re.compile(r'^\s*([A-Z0-9]{8,14})\s+Confirmed\b', re.IGNORECASE),
+    re.compile(r"^\s*([A-Z0-9]{8,14})\s+Confirmed\b", re.IGNORECASE),
     re.compile(
-        r'\bM-?PESA(?:\s+transaction)?\s+(?:code|id|ref(?:erence)?)[:\s#-]*([A-Z0-9]{8,20})\b',
+        r"\bM-?PESA(?:\s+transaction)?\s+(?:code|id|ref(?:erence)?)[:\s#-]*([A-Z0-9]{8,20})\b",
         re.IGNORECASE,
     ),
     re.compile(
-        r'\b(?:transaction|receipt|reference|ref)\s+(?:no\.?|number|id|code)?[:\s#-]*([A-Z0-9]{8,20})\b',
+        r"\b(?:transaction|receipt|reference|ref)\s+(?:no\.?|number|id|code)?[:\s#-]*([A-Z0-9]{8,20})\b",
         re.IGNORECASE,
     ),
 ]
@@ -24,14 +23,14 @@ MPESA_REFERENCE_PATTERNS = [
 
 def normalize_capture_text(text: str | None) -> str:
     if not text:
-        return ''
-    return ' '.join(''.join(ch.lower() if ch.isalnum() else ' ' for ch in str(text)).split())
+        return ""
+    return " ".join("".join(ch.lower() if ch.isalnum() else " " for ch in str(text)).split())
 
 
 def normalize_provider_reference(value: str | None) -> str:
     if not value:
-        return ''
-    return re.sub(r'[^A-Z0-9]', '', str(value).upper())
+        return ""
+    return re.sub(r"[^A-Z0-9]", "", str(value).upper())
 
 
 def _looks_like_provider_reference(value: str) -> bool:
@@ -43,7 +42,7 @@ def _looks_like_provider_reference(value: str) -> bool:
 
 def extract_provider_reference(raw: str | None) -> str:
     if not raw:
-        return ''
+        return ""
     for pattern in MPESA_REFERENCE_PATTERNS:
         match = pattern.search(raw)
         if not match:
@@ -51,26 +50,26 @@ def extract_provider_reference(raw: str | None) -> str:
         token = normalize_provider_reference(match.group(1))
         if _looks_like_provider_reference(token):
             return token
-    return ''
+    return ""
 
 
 def compact_transaction(tx: Transaction) -> dict[str, Any]:
     return {
-        'id': tx.pk,
-        'amount_kes': str(tx.amount_kes),
-        'occurred_at': tx.occurred_at.isoformat() if tx.occurred_at else None,
-        'counterparty': tx.counterparty,
-        'payment_method': tx.payment_method,
-        'note': tx.note,
-        'provider_reference': tx.provider_reference,
+        "id": tx.pk,
+        "amount_kes": str(tx.amount_kes),
+        "occurred_at": tx.occurred_at.isoformat() if tx.occurred_at else None,
+        "counterparty": tx.counterparty,
+        "payment_method": tx.payment_method,
+        "note": tx.note,
+        "provider_reference": tx.provider_reference,
     }
 
 
 def _as_decimal(value: Any) -> Decimal | None:
-    if value in (None, ''):
+    if value in (None, ""):
         return None
     try:
-        return Decimal(str(value)).quantize(Decimal('0.01'))
+        return Decimal(str(value)).quantize(Decimal("0.01"))
     except (InvalidOperation, TypeError, ValueError):
         return None
 
@@ -78,7 +77,7 @@ def _as_decimal(value: Any) -> Decimal | None:
 def _as_datetime(value: Any):
     if not value:
         return None
-    if hasattr(value, 'date'):
+    if hasattr(value, "date"):
         dt = value
     elif isinstance(value, str):
         dt = parse_datetime(value)
@@ -98,8 +97,8 @@ def recent_transaction_candidates(
     days: int = 3,
     limit: int = 20,
 ) -> list[dict[str, Any]]:
-    amount = _as_decimal(parsed_transaction.get('amount_kes'))
-    occurred_at = _as_datetime(parsed_transaction.get('occurred_at')) or timezone.now()
+    amount = _as_decimal(parsed_transaction.get("amount_kes"))
+    occurred_at = _as_datetime(parsed_transaction.get("occurred_at")) or timezone.now()
     start = occurred_at - timedelta(days=days)
     end = occurred_at + timedelta(days=1)
 
@@ -109,12 +108,12 @@ def recent_transaction_candidates(
             occurred_at__gte=start,
             occurred_at__lte=end,
         )
-        .select_related('cycle')
-        .order_by('-occurred_at')
+        .select_related("cycle")
+        .order_by("-occurred_at")
     )
 
-    if parsed_transaction.get('direction'):
-        qs = qs.filter(direction=parsed_transaction['direction'])
+    if parsed_transaction.get("direction"):
+        qs = qs.filter(direction=parsed_transaction["direction"])
 
     rows = list(qs[:200])
     if amount is not None:
@@ -123,8 +122,10 @@ def recent_transaction_candidates(
     candidates = []
     for tx in rows[:limit]:
         item = compact_transaction(tx)
-        item['amount_match'] = amount is not None and tx.amount_kes == amount
-        item['minutes_from_parsed_time'] = round(abs((tx.occurred_at - occurred_at).total_seconds()) / 60)
+        item["amount_match"] = amount is not None and tx.amount_kes == amount
+        item["minutes_from_parsed_time"] = round(
+            abs((tx.occurred_at - occurred_at).total_seconds()) / 60
+        )
         candidates.append(item)
     return candidates
 
@@ -135,37 +136,41 @@ def find_hard_duplicate(
     raw: str | None,
     provider_reference: str | None = None,
 ) -> dict[str, Any] | None:
-    raw_value = str(raw or '').strip()
+    raw_value = str(raw or "").strip()
     raw_norm = normalize_capture_text(raw_value)
-    reference = normalize_provider_reference(provider_reference) or extract_provider_reference(raw_value)
+    reference = normalize_provider_reference(provider_reference) or extract_provider_reference(
+        raw_value
+    )
 
-    qs = Transaction.objects.filter(cycle__user=user).select_related('cycle').order_by('-created_at')
+    qs = (
+        Transaction.objects.filter(cycle__user=user).select_related("cycle").order_by("-created_at")
+    )
 
     if reference:
         tx = qs.filter(provider_reference__iexact=reference).first()
         if tx:
             return {
-                'reason': 'provider_reference',
-                'message': f'Transaction reference {reference} was already captured.',
-                'transaction': compact_transaction(tx),
+                "reason": "provider_reference",
+                "message": f"Transaction reference {reference} was already captured.",
+                "transaction": compact_transaction(tx),
             }
 
     if raw_value:
         tx = qs.filter(raw_capture_text__iexact=raw_value).first()
         if tx:
             return {
-                'reason': 'raw_capture_text',
-                'message': 'That exact capture text was already saved.',
-                'transaction': compact_transaction(tx),
+                "reason": "raw_capture_text",
+                "message": "That exact capture text was already saved.",
+                "transaction": compact_transaction(tx),
             }
 
     if raw_norm:
-        for tx in qs.exclude(raw_capture_text='')[:1000]:
+        for tx in qs.exclude(raw_capture_text="")[:1000]:
             if normalize_capture_text(tx.raw_capture_text) == raw_norm:
                 return {
-                    'reason': 'raw_capture_text',
-                    'message': 'That exact capture text was already saved.',
-                    'transaction': compact_transaction(tx),
+                    "reason": "raw_capture_text",
+                    "message": "That exact capture text was already saved.",
+                    "transaction": compact_transaction(tx),
                 }
 
     return None

@@ -13,7 +13,7 @@ from django.utils.text import slugify
 
 def notes_user_root(user) -> str:
     """Storage-relative root for a user's notes. e.g. notes/user@example.com"""
-    return f'notes/{user.email}'
+    return f"notes/{user.email}"
 
 
 def context_prefix(user, context) -> str:
@@ -25,9 +25,9 @@ def context_prefix(user, context) -> str:
     if not context.notes_folder:
         raise ValueError(
             f'JobContext "{context.slug}" has no notes_folder set. '
-            'Set it in the admin before writing notes.'
+            "Set it in the admin before writing notes."
         )
-    return f'{notes_user_root(user)}/{context.notes_folder}'
+    return f"{notes_user_root(user)}/{context.notes_folder}"
 
 
 def project_prefix(user, project) -> str:
@@ -37,10 +37,8 @@ def project_prefix(user, project) -> str:
     """
     ctx = project.context
     if not ctx or not ctx.notes_folder:
-        raise ValueError(
-            f'Project "{project.pk}" has no context with notes_folder set.'
-        )
-    return f'{context_prefix(user, ctx)}/projects/{project.slug}'
+        raise ValueError(f'Project "{project.pk}" has no context with notes_folder set.')
+    return f"{context_prefix(user, ctx)}/projects/{project.slug}"
 
 
 def project_md_path(user, project) -> str:
@@ -48,30 +46,26 @@ def project_md_path(user, project) -> str:
     Storage-relative path to the project's main markdown file.
     e.g. notes/user@example.com/<context>/projects/my-project-slug/my-project-slug.md
     """
-    return f'{project_prefix(user, project)}/{project.slug}.md'
+    return f"{project_prefix(user, project)}/{project.slug}.md"
 
 
 def contact_prefix(user, contact) -> str:
     ctx = contact.context
     if not ctx or not ctx.notes_folder:
-        raise ValueError(
-            f'Contact "{contact.pk}" has no context with notes_folder set.'
-        )
+        raise ValueError(f'Contact "{contact.pk}" has no context with notes_folder set.')
     if not contact.handle:
-        raise ValueError(
-            f'Contact "{contact.pk}" has no handle/slug for note storage.'
-        )
-    return f'{context_prefix(user, ctx)}/People/{contact.handle}'
+        raise ValueError(f'Contact "{contact.pk}" has no handle/slug for note storage.')
+    return f"{context_prefix(user, ctx)}/People/{contact.handle}"
 
 
 def one_on_one_path(user, contact) -> str:
-    return f'{contact_prefix(user, contact)}/meetings.md'
+    return f"{contact_prefix(user, contact)}/meetings.md"
 
 
 def loose_meeting_path(user, context, date_value, title: str) -> str:
     iso_date = date_value.isoformat()
-    title_slug = slugify(title) or 'meeting'
-    return f'{context_prefix(user, context)}/meetings/{iso_date}--{title_slug}.md'
+    title_slug = slugify(title) or "meeting"
+    return f"{context_prefix(user, context)}/meetings/{iso_date}--{title_slug}.md"
 
 
 def recurring_meeting_path(user, context, title: str) -> str:
@@ -81,8 +75,8 @@ def recurring_meeting_path(user, context, title: str) -> str:
 
     No date in the filename -- all occurrences prepend into the same file.
     """
-    title_slug = slugify(title) or 'meeting'
-    return f'{context_prefix(user, context)}/meetings/{title_slug}.md'
+    title_slug = slugify(title) or "meeting"
+    return f"{context_prefix(user, context)}/meetings/{title_slug}.md"
 
 
 def write_note(relative_path: str, content: str, overwrite: bool = False) -> str:
@@ -104,7 +98,7 @@ def write_note(relative_path: str, content: str, overwrite: bool = False) -> str
         if not overwrite:
             return relative_path
         default_storage.delete(relative_path)
-    default_storage.save(relative_path, ContentFile(content.encode('utf-8')))
+    default_storage.save(relative_path, ContentFile(content.encode("utf-8")))
     return relative_path
 
 
@@ -116,13 +110,13 @@ def read_note(relative_path: str) -> str | None:
     if not default_storage.exists(relative_path):
         return None
     with default_storage.open(relative_path) as f:
-        return f.read().decode('utf-8')
+        return f.read().decode("utf-8")
 
 
 def append_note(relative_path: str, block: str) -> str:
-    existing = read_note(relative_path) or ''
-    joiner = '' if not existing or existing.endswith('\n') else '\n'
-    return write_note(relative_path, f'{existing}{joiner}{block}', overwrite=True)
+    existing = read_note(relative_path) or ""
+    joiner = "" if not existing or existing.endswith("\n") else "\n"
+    return write_note(relative_path, f"{existing}{joiner}{block}", overwrite=True)
 
 
 def prepend_note(relative_path: str, block: str) -> str:
@@ -134,20 +128,23 @@ def prepend_note(relative_path: str, block: str) -> str:
     If no ## entry exists yet (first save), the block is appended after the
     existing header content.
     """
-    existing = read_note(relative_path) or ''
+    existing = read_note(relative_path) or ""
     import re
+
     # Find the position of the first ## date entry (## YYYY-MM-DD ...)
-    match = re.search(r'\n(## \d{4}-\d{2}-\d{2})', existing)
+    match = re.search(r"\n(## \d{4}-\d{2}-\d{2})", existing)
     if match:
         split_at = match.start() + 1  # keep the \n before ## in the header section
         header = existing[:split_at]
         rest = existing[split_at:]
-        return write_note(relative_path, f'{header}{block.strip()}\n\n{rest}', overwrite=True)
+        return write_note(relative_path, f"{header}{block.strip()}\n\n{rest}", overwrite=True)
     # No existing meeting entries -- first save
-    joiner = '\n\n' if existing and not existing.endswith('\n\n') else (
-        '\n' if existing and not existing.endswith('\n') else ''
+    joiner = (
+        "\n\n"
+        if existing and not existing.endswith("\n\n")
+        else ("\n" if existing and not existing.endswith("\n") else "")
     )
-    return write_note(relative_path, f'{existing}{joiner}{block.strip()}\n', overwrite=True)
+    return write_note(relative_path, f"{existing}{joiner}{block.strip()}\n", overwrite=True)
 
 
 def load_skill(name: str) -> str:
@@ -165,17 +162,18 @@ def load_skill(name: str) -> str:
     so skill loading is consistent and the search order is enforced in one place.
     """
     from pathlib import Path
+
     from django.conf import settings
 
     # 1. media/skills/ -- runtime-editable, routes through storage backend
-    storage_path = f'skills/{name}.md'
+    storage_path = f"skills/{name}.md"
     if default_storage.exists(storage_path):
         with default_storage.open(storage_path) as f:
-            return f.read().decode('utf-8')
+            return f.read().decode("utf-8")
 
     # 2. claude/agents/skills/ -- checked-in fallback, local filesystem
-    fallback = Path(settings.BASE_DIR) / 'claude' / 'agents' / 'skills' / f'{name}.md'
+    fallback = Path(settings.BASE_DIR) / "claude" / "agents" / "skills" / f"{name}.md"
     if fallback.exists():
-        return fallback.read_text(encoding='utf-8')
+        return fallback.read_text(encoding="utf-8")
 
-    return ''
+    return ""

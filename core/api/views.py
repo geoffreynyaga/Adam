@@ -2,8 +2,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.models import JobContext
 from core.api.serializers import JobContextSerializer
+from core.models import JobContext
 
 
 class JobContextListAPIView(APIView):

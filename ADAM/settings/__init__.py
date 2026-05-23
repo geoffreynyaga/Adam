@@ -1,4 +1,3 @@
-
 from ADAM.settings.base import *
 
 # from ADAM.settings.production import *

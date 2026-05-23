@@ -10,8 +10,6 @@ from rest_framework.views import APIView
 
 COMMENTS_CACHE_TTL = 6 * 60 * 60  # 6 hours
 
-from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
-from integrations.services.github import sync_all_repos
 from integrations.api.serializers import (
     GitHubConfigStatusSerializer,
     GitHubConfigWriteSerializer,
@@ -19,6 +17,8 @@ from integrations.api.serializers import (
     GitHubPRSerializer,
     TrackedRepoSerializer,
 )
+from integrations.models import GitHubIssue, GitHubPR, TrackedRepo, UserGitHubConfig
+from integrations.services.github import sync_all_repos
 from tasks.models import Task, TaskStatus
 
 logger = logging.getLogger(__name__)
@@ -29,23 +29,26 @@ class GitHubConfigView(APIView):
     GET  /api/integrations/github/  — returns connection status.
     POST /api/integrations/github/  — saves username and optional token.
     """
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         try:
             cfg = request.user.github_config
             data = {
-                'configured': True,
-                'github_username': cfg.github_username,
-                'has_token': cfg.has_token,
-                'tracked_repos_count': TrackedRepo.objects.filter(user=request.user, is_active=True).count(),
+                "configured": True,
+                "github_username": cfg.github_username,
+                "has_token": cfg.has_token,
+                "tracked_repos_count": TrackedRepo.objects.filter(
+                    user=request.user, is_active=True
+                ).count(),
             }
         except UserGitHubConfig.DoesNotExist:
             data = {
-                'configured': False,
-                'github_username': None,
-                'has_token': False,
-                'tracked_repos_count': 0,
+                "configured": False,
+                "github_username": None,
+                "has_token": False,
+                "tracked_repos_count": 0,
             }
         return Response(GitHubConfigStatusSerializer(data).data)
 
@@ -54,16 +57,16 @@ class GitHubConfigView(APIView):
         serializer.is_valid(raise_exception=True)
 
         cfg, _ = UserGitHubConfig.objects.get_or_create(user=request.user)
-        cfg.github_username = serializer.validated_data['github_username']
+        cfg.github_username = serializer.validated_data["github_username"]
 
-        token = serializer.validated_data.get('token', '').strip()
+        token = serializer.validated_data.get("token", "").strip()
         if token:
             cfg.set_token(token)
 
         cfg.save()
-        logger.info('GitHub config saved for user %s', request.user)
+        logger.info("GitHub config saved for user %s", request.user)
 
-        return Response({'status': 'saved'}, status=200)
+        return Response({"status": "saved"}, status=200)
 
 
 class TrackedRepoListCreateView(APIView):
@@ -71,10 +74,11 @@ class TrackedRepoListCreateView(APIView):
     GET  /api/integrations/github/repos/  — list tracked repos.
     POST /api/integrations/github/repos/  — add a new tracked repo.
     """
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
-        repos = TrackedRepo.objects.filter(user=request.user).order_by('repo_full_name')
+        repos = TrackedRepo.objects.filter(user=request.user).order_by("repo_full_name")
         return Response(TrackedRepoSerializer(repos, many=True).data)
 
     def post(self, request: Request) -> Response:
@@ -84,10 +88,12 @@ class TrackedRepoListCreateView(APIView):
             repo = serializer.save(user=request.user)
         except IntegrityError:
             return Response(
-                {'error': f"{request.data.get('repo_full_name', 'That repo')} is already being tracked."},
+                {
+                    "error": f"{request.data.get('repo_full_name', 'That repo')} is already being tracked."
+                },
                 status=409,
             )
-        logger.info('TrackedRepo created: %s for user %s', repo.repo_full_name, request.user)
+        logger.info("TrackedRepo created: %s for user %s", repo.repo_full_name, request.user)
         return Response(TrackedRepoSerializer(repo).data, status=201)
 
 
@@ -95,13 +101,14 @@ class TrackedRepoDetailView(APIView):
     """
     DELETE /api/integrations/github/repos/<id>/  — remove a tracked repo.
     """
+
     permission_classes = [IsAuthenticated]
 
     def delete(self, request: Request, pk: int) -> Response:
         try:
             repo = TrackedRepo.objects.get(pk=pk, user=request.user)
         except TrackedRepo.DoesNotExist:
-            return Response({'error': 'Not found.'}, status=404)
+            return Response({"error": "Not found."}, status=404)
         repo.delete()
         return Response(status=204)
 
@@ -113,41 +120,42 @@ class GitHubPRCommentsView(APIView):
     Fetches live comments for a tracked PR directly from the GitHub API.
     No data is stored — this is always fresh.
     """
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, pk: int) -> Response:
         try:
-            pr = GitHubPR.objects.select_related('repo').get(pk=pk, repo__user=request.user)
+            pr = GitHubPR.objects.select_related("repo").get(pk=pk, repo__user=request.user)
         except GitHubPR.DoesNotExist:
-            return Response({'error': 'Not found.'}, status=404)
+            return Response({"error": "Not found."}, status=404)
 
-        cache_key = f'github_pr_comments_{pk}'
+        cache_key = f"github_pr_comments_{pk}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached)
 
         token = self._get_token(request)
         if not token:
-            return Response({'error': 'No GitHub token configured.'}, status=400)
+            return Response({"error": "No GitHub token configured."}, status=400)
 
         try:
             gh = Github(auth=Auth.Token(token))
             gh_issue = gh.get_repo(pr.repo.repo_full_name).get_issue(pr.pr_number)
             comments = [
                 {
-                    'id': c.id,
-                    'author': c.user.login if c.user else '?',
-                    'body': c.body or '',
-                    'created_at': c.created_at.isoformat() if c.created_at else None,
+                    "id": c.id,
+                    "author": c.user.login if c.user else "?",
+                    "body": c.body or "",
+                    "created_at": c.created_at.isoformat() if c.created_at else None,
                 }
                 for c in gh_issue.get_comments()
             ]
             gh.close()
         except GithubException as exc:
-            msg = exc.data.get('message', str(exc)) if isinstance(exc.data, dict) else str(exc)
-            return Response({'error': f'GitHub API error: {msg}'}, status=502)
+            msg = exc.data.get("message", str(exc)) if isinstance(exc.data, dict) else str(exc)
+            return Response({"error": f"GitHub API error: {msg}"}, status=502)
 
-        data = {'comments': comments}
+        data = {"comments": comments}
         cache.set(cache_key, data, COMMENTS_CACHE_TTL)
         return Response(data)
 
@@ -155,7 +163,7 @@ class GitHubPRCommentsView(APIView):
         try:
             return request.user.github_config.get_token()
         except UserGitHubConfig.DoesNotExist:
-            return ''
+            return ""
 
 
 class GitHubIssueCommentsView(APIView):
@@ -164,41 +172,42 @@ class GitHubIssueCommentsView(APIView):
 
     Fetches live comments for a tracked issue directly from the GitHub API.
     """
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request, pk: int) -> Response:
         try:
-            issue = GitHubIssue.objects.select_related('repo').get(pk=pk, repo__user=request.user)
+            issue = GitHubIssue.objects.select_related("repo").get(pk=pk, repo__user=request.user)
         except GitHubIssue.DoesNotExist:
-            return Response({'error': 'Not found.'}, status=404)
+            return Response({"error": "Not found."}, status=404)
 
-        cache_key = f'github_issue_comments_{pk}'
+        cache_key = f"github_issue_comments_{pk}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(cached)
 
         token = self._get_token(request)
         if not token:
-            return Response({'error': 'No GitHub token configured.'}, status=400)
+            return Response({"error": "No GitHub token configured."}, status=400)
 
         try:
             gh = Github(auth=Auth.Token(token))
             gh_issue = gh.get_repo(issue.repo.repo_full_name).get_issue(issue.issue_number)
             comments = [
                 {
-                    'id': c.id,
-                    'author': c.user.login if c.user else '?',
-                    'body': c.body or '',
-                    'created_at': c.created_at.isoformat() if c.created_at else None,
+                    "id": c.id,
+                    "author": c.user.login if c.user else "?",
+                    "body": c.body or "",
+                    "created_at": c.created_at.isoformat() if c.created_at else None,
                 }
                 for c in gh_issue.get_comments()
             ]
             gh.close()
         except GithubException as exc:
-            msg = exc.data.get('message', str(exc)) if isinstance(exc.data, dict) else str(exc)
-            return Response({'error': f'GitHub API error: {msg}'}, status=502)
+            msg = exc.data.get("message", str(exc)) if isinstance(exc.data, dict) else str(exc)
+            return Response({"error": f"GitHub API error: {msg}"}, status=502)
 
-        data = {'comments': comments}
+        data = {"comments": comments}
         cache.set(cache_key, data, COMMENTS_CACHE_TTL)
         return Response(data)
 
@@ -206,7 +215,7 @@ class GitHubIssueCommentsView(APIView):
         try:
             return request.user.github_config.get_token()
         except UserGitHubConfig.DoesNotExist:
-            return ''
+            return ""
 
 
 class GitHubSyncView(APIView):
@@ -215,18 +224,21 @@ class GitHubSyncView(APIView):
 
     Runs one immediate GitHub sync for all active tracked repos.
     """
+
     permission_classes = [IsAuthenticated]
 
     def post(self, request: Request) -> Response:
         result = sync_all_repos(user=request.user)
 
-        return Response({
-            'status': 'synced',
-            'new_prs': result.new_prs,
-            'new_issues': result.new_issues,
-            'followup_tasks': result.followup_tasks,
-            'errors': result.errors,
-        })
+        return Response(
+            {
+                "status": "synced",
+                "new_prs": result.new_prs,
+                "new_issues": result.new_issues,
+                "followup_tasks": result.followup_tasks,
+                "errors": result.errors,
+            }
+        )
 
 
 class GitHubActivityView(APIView):
@@ -236,33 +248,32 @@ class GitHubActivityView(APIView):
     Returns top-level stats plus all tracked PRs and issues for the
     authenticated user, ordered by last activity.
     """
+
     permission_classes = [IsAuthenticated]
 
     def get(self, request: Request) -> Response:
         repos = TrackedRepo.objects.filter(user=request.user, is_active=True)
 
         prs = (
-            GitHubPR.objects
-            .filter(repo__in=repos)
-            .select_related('repo', 'repo__context', 'linked_project')
-            .prefetch_related('linked_project__tasks')
-            .order_by('-last_activity_at')
+            GitHubPR.objects.filter(repo__in=repos)
+            .select_related("repo", "repo__context", "linked_project")
+            .prefetch_related("linked_project__tasks")
+            .order_by("-last_activity_at")
         )
         issues = (
-            GitHubIssue.objects
-            .filter(repo__in=repos)
-            .select_related('repo', 'repo__context', 'linked_project')
-            .prefetch_related('linked_project__tasks')
-            .order_by('-last_activity_at')
+            GitHubIssue.objects.filter(repo__in=repos)
+            .select_related("repo", "repo__context", "linked_project")
+            .prefetch_related("linked_project__tasks")
+            .order_by("-last_activity_at")
         )
 
         linked_project_ids = set(
-            prs.exclude(linked_project_id__isnull=True)
-            .values_list('linked_project_id', flat=True)
+            prs.exclude(linked_project_id__isnull=True).values_list("linked_project_id", flat=True)
         )
         linked_project_ids.update(
-            issues.exclude(linked_project_id__isnull=True)
-            .values_list('linked_project_id', flat=True)
+            issues.exclude(linked_project_id__isnull=True).values_list(
+                "linked_project_id", flat=True
+            )
         )
         active_gh_tasks = Task.objects.filter(
             project_id__in=linked_project_ids,
@@ -270,14 +281,16 @@ class GitHubActivityView(APIView):
         ).count()
 
         stats = {
-            'open_prs': prs.count(),
-            'open_issues': issues.count(),
-            'repos_tracked': repos.count(),
-            'active_tasks': active_gh_tasks,
+            "open_prs": prs.count(),
+            "open_issues": issues.count(),
+            "repos_tracked": repos.count(),
+            "active_tasks": active_gh_tasks,
         }
 
-        return Response({
-            'stats': stats,
-            'prs': GitHubPRSerializer(prs, many=True).data,
-            'issues': GitHubIssueSerializer(issues, many=True).data,
-        })
+        return Response(
+            {
+                "stats": stats,
+                "prs": GitHubPRSerializer(prs, many=True).data,
+                "issues": GitHubIssueSerializer(issues, many=True).data,
+            }
+        )

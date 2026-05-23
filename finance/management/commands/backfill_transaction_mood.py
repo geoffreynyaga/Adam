@@ -6,14 +6,14 @@ from mood.models import Mood
 
 
 class Command(BaseCommand):
-    help = 'Backfill deprecated Transaction.mood values into Mood rows.'
+    help = "Backfill deprecated Transaction.mood values into Mood rows."
 
     def add_arguments(self, parser):
-        parser.add_argument('--dry-run', action='store_true')
+        parser.add_argument("--dry-run", action="store_true")
 
     def handle(self, *args, **options):
-        dry_run = options['dry_run']
-        candidates = Transaction.objects.exclude(mood='').select_related('cycle__user', 'context')
+        dry_run = options["dry_run"]
+        candidates = Transaction.objects.exclude(mood="").select_related("cycle__user", "context")
 
         scanned = 0
         created = 0
@@ -28,7 +28,7 @@ class Command(BaseCommand):
                     transaction=tx,
                     role=Mood.Role.SPEND,
                     source_kind=Mood.SourceKind.FINANCE_CAPTURE,
-                ).only('labels')
+                ).only("labels")
             )
             if exists:
                 skipped += 1
@@ -45,15 +45,15 @@ class Command(BaseCommand):
                 score=None,
                 energy=None,
                 labels=labels,
-                note='',
+                note="",
                 role=Mood.Role.SPEND,
                 source_kind=Mood.SourceKind.FINANCE_CAPTURE,
                 transaction=tx,
             )
 
-        mode = 'dry-run' if dry_run else 'write'
+        mode = "dry-run" if dry_run else "write"
         self.stdout.write(
             self.style.SUCCESS(
-                f'{mode}: scanned={scanned} created={created} skipped_existing={skipped}'
+                f"{mode}: scanned={scanned} created={created} skipped_existing={skipped}"
             )
         )

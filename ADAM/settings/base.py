@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.0/ref/settings/
 """
 
 from pathlib import Path
+
 from decouple import config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -21,104 +22,106 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = config('SECRET_KEY')
+SECRET_KEY = config("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+DEBUG = config("DEBUG", default=True, cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='', cast=lambda v: [s.strip() for s in v.split(',') if s.strip()])
+ALLOWED_HOSTS = config(
+    "ALLOWED_HOSTS", default="", cast=lambda v: [s.strip() for s in v.split(",") if s.strip()]
+)
 
 
 # Application definition
 
 DJANGO_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
-    'django.contrib.sessions',
-    'django.contrib.messages',
-    'django.contrib.staticfiles',
-    'django.contrib.gis',
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+    "django.contrib.gis",
 ]
 
 THIRD_PARTY_APPS = [
-    'django_tailwind_cli',
-    'rest_framework',
-    'rest_framework.authtoken',
-    'social_django',
-    'phonenumber_field',
-    'corsheaders',
-    'drf_spectacular',
-    'storages',
-    'django_celery_beat',
+    "django_tailwind_cli",
+    "rest_framework",
+    "rest_framework.authtoken",
+    "social_django",
+    "phonenumber_field",
+    "corsheaders",
+    "drf_spectacular",
+    "storages",
+    "django_celery_beat",
 ]
 
 OUR_APPS = [
-    'accounts',
-    'ui',
-    'core',
-    'people',
-    'tasks',
-    'intelligence',
-    'calendar_app',
-    'integrations',
-    'finance',
-    'mood',
-    'focus',
+    "accounts",
+    "ui",
+    "core",
+    "people",
+    "tasks",
+    "intelligence",
+    "calendar_app",
+    "integrations",
+    "finance",
+    "mood",
+    "focus",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + OUR_APPS
 
 MIDDLEWARE = [
-    'django.middleware.security.SecurityMiddleware',
-    'corsheaders.middleware.CorsMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
-    'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
-    'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
-    'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'social_django.middleware.SocialAuthExceptionMiddleware',
+    "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "social_django.middleware.SocialAuthExceptionMiddleware",
 ]
 
-ROOT_URLCONF = 'ADAM.urls'
+ROOT_URLCONF = "ADAM.urls"
 
 TEMPLATES = [
     {
-        'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],
-        'APP_DIRS': True,
-        'OPTIONS': {
-            'context_processors': [
-                'django.template.context_processors.debug',
-                'django.template.context_processors.request',
-                'django.contrib.auth.context_processors.auth',
-                'django.contrib.messages.context_processors.messages',
-                'social_django.context_processors.backends',
-                'social_django.context_processors.login_redirect',
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [BASE_DIR / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.debug",
+                "django.template.context_processors.request",
+                "django.contrib.auth.context_processors.auth",
+                "django.contrib.messages.context_processors.messages",
+                "social_django.context_processors.backends",
+                "social_django.context_processors.login_redirect",
             ],
         },
     },
 ]
 
-WSGI_APPLICATION = 'ADAM.wsgi.application'
+WSGI_APPLICATION = "ADAM.wsgi.application"
 
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': config('DATABASE_NAME'),
-        'USER': config('DATABASE_USER'),
-        'PASSWORD': config('DATABASE_PASSWORD'),
-        'HOST': config('DATABASE_HOST', default='localhost'),
-        'PORT': config('DATABASE_PORT', default='5432'),
-        'TEST': {
-            'NAME': config('TEST_DATABASE_NAME'),
-            'USER': config('TEST_DATABASE_USER', default=''),
-            'PASSWORD': config('TEST_DATABASE_PASSWORD', default=''),
+    "default": {
+        "ENGINE": "django.contrib.gis.db.backends.postgis",
+        "NAME": config("DATABASE_NAME"),
+        "USER": config("DATABASE_USER"),
+        "PASSWORD": config("DATABASE_PASSWORD"),
+        "HOST": config("DATABASE_HOST", default="localhost"),
+        "PORT": config("DATABASE_PORT", default="5432"),
+        "TEST": {
+            "NAME": config("TEST_DATABASE_NAME"),
+            "USER": config("TEST_DATABASE_USER", default=""),
+            "PASSWORD": config("TEST_DATABASE_PASSWORD", default=""),
         },
     }
 }
@@ -129,16 +132,16 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
     },
 ]
 
@@ -146,9 +149,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.0/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = "en-us"
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "UTC"
 
 USE_I18N = True
 
@@ -158,75 +161,75 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.0/howto/static-files/
 
-STATIC_URL = '/static/'
-STATIC_ROOT = BASE_DIR / 'static'
-STATICFILES_DIRS = [BASE_DIR / 'staticfiles', BASE_DIR / 'ui/static']
+STATIC_URL = "/static/"
+STATIC_ROOT = BASE_DIR / "static"
+STATICFILES_DIRS = [BASE_DIR / "staticfiles", BASE_DIR / "ui/static"]
 
-MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 # Tailwind CLI — output into static/ so collectstatic picks it up
-TAILWIND_CLI_DIST_CSS = 'css/tailwind.css'  # relative to STATICFILES_DIRS[0]
+TAILWIND_CLI_DIST_CSS = "css/tailwind.css"  # relative to STATICFILES_DIRS[0]
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Custom user model
-AUTH_USER_MODEL = 'accounts.User'
+AUTH_USER_MODEL = "accounts.User"
 
 # Login/logout redirects
-LOGIN_URL = '/accounts/login/'
-LOGIN_REDIRECT_URL = '/'
-LOGOUT_REDIRECT_URL = '/accounts/login/'
+LOGIN_URL = "/accounts/login/"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "/accounts/login/"
 
 # Django REST Framework
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.TokenAuthentication",
+        "rest_framework.authentication.SessionAuthentication",
     ],
-    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
 SPECTACULAR_SETTINGS = {
-    'TITLE': 'ADAM API',
-    'DESCRIPTION': 'AI productivity companion — backend API',
-    'VERSION': '1.0.0',
-    'SERVE_INCLUDE_SCHEMA': False,
+    "TITLE": "ADAM API",
+    "DESCRIPTION": "AI productivity companion — backend API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }
 
 # Python Social Auth — Google OAuth2
 AUTHENTICATION_BACKENDS = [
-    'social_core.backends.google.GoogleOAuth2',
-    'django.contrib.auth.backends.ModelBackend',
+    "social_core.backends.google.GoogleOAuth2",
+    "django.contrib.auth.backends.ModelBackend",
 ]
 
-SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config('GOOGLE_OAUTH2_KEY', default='')
-SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config('GOOGLE_OAUTH2_SECRET', default='')
-SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = ['email', 'profile']
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = config("GOOGLE_OAUTH2_KEY", default="")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = config("GOOGLE_OAUTH2_SECRET", default="")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = ["email", "profile"]
 
 SOCIAL_AUTH_PIPELINE = (
-    'social_core.pipeline.social_auth.social_details',
-    'social_core.pipeline.social_auth.social_uid',
-    'social_core.pipeline.social_auth.auth_allowed',
-    'social_core.pipeline.social_auth.social_user',
-    'social_core.pipeline.social_auth.associate_by_email',
-    'social_core.pipeline.user.create_user',
-    'social_core.pipeline.social_auth.associate_user',
-    'social_core.pipeline.user.user_details',
+    "social_core.pipeline.social_auth.social_details",
+    "social_core.pipeline.social_auth.social_uid",
+    "social_core.pipeline.social_auth.auth_allowed",
+    "social_core.pipeline.social_auth.social_user",
+    "social_core.pipeline.social_auth.associate_by_email",
+    "social_core.pipeline.user.create_user",
+    "social_core.pipeline.social_auth.associate_user",
+    "social_core.pipeline.user.user_details",
 )
 
-SOCIAL_AUTH_USER_MODEL = 'accounts.User'
-SOCIAL_AUTH_LOGIN_REDIRECT_URL = '/'
+SOCIAL_AUTH_USER_MODEL = "accounts.User"
+SOCIAL_AUTH_LOGIN_REDIRECT_URL = "/"
 
 # ─── Cache (Redis db 1 — db 0 is reserved for Celery) ────────────────────────
 
 CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        'LOCATION': config('REDIS_CACHE_URL', default='redis://localhost:6379/1'),
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": config("REDIS_CACHE_URL", default="redis://localhost:6379/1"),
     }
 }
 
@@ -234,64 +237,66 @@ CACHES = {
 
 from celery.schedules import crontab  # noqa: E402
 
-CELERY_BROKER_URL = config('REDIS_URL', default='redis://localhost:6379/0')
+CELERY_BROKER_URL = config("REDIS_URL", default="redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = CELERY_BROKER_URL
-CELERY_ACCEPT_CONTENT = ['json']
-CELERY_TASK_SERIALIZER = 'json'
-CELERY_RESULT_SERIALIZER = 'json'
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
 CELERY_BEAT_SCHEDULE = {
-    'poll-github': {
-        'task': 'integrations.tasks.poll_github',
-        'schedule': crontab(minute=0, hour='6,8,10,12,14,16'),  # every 2h, 9am-7pm EAT (UTC+3)
+    "poll-github": {
+        "task": "integrations.tasks.poll_github",
+        "schedule": crontab(minute=0, hour="6,8,10,12,14,16"),  # every 2h, 9am-7pm EAT (UTC+3)
     },
-    'daily-briefing': {
-        'task': 'intelligence.tasks.generate_daily_briefing',
-        'schedule': crontab(hour=3, minute=0),  # 6am EAT (UTC+3)
+    "daily-briefing": {
+        "task": "intelligence.tasks.generate_daily_briefing",
+        "schedule": crontab(hour=3, minute=0),  # 6am EAT (UTC+3)
     },
-    'classify-note-sources': {
-        'task': 'intelligence.tasks.classify_note_sources',
-        'schedule': crontab(hour=4, minute=0),  # 7am EAT (UTC+3)
+    "classify-note-sources": {
+        "task": "intelligence.tasks.classify_note_sources",
+        "schedule": crontab(hour=4, minute=0),  # 7am EAT (UTC+3)
     },
-    'daily-tracker-logs': {
-        'task': 'intelligence.tasks.generate_daily_logs',
-        'schedule': crontab(hour=20, minute=0),  # 11pm EAT (UTC+3), runs before next morning's briefing
+    "daily-tracker-logs": {
+        "task": "intelligence.tasks.generate_daily_logs",
+        "schedule": crontab(
+            hour=20, minute=0
+        ),  # 11pm EAT (UTC+3), runs before next morning's briefing
     },
-    'weekly-performance-analysis': {
-        'task': 'intelligence.tasks.generate_weekly_performance_analysis',
-        'schedule': crontab(hour=17, minute=0, day_of_week=0),  # Sunday 8pm EAT (5pm UTC)
+    "weekly-performance-analysis": {
+        "task": "intelligence.tasks.generate_weekly_performance_analysis",
+        "schedule": crontab(hour=17, minute=0, day_of_week=0),  # Sunday 8pm EAT (5pm UTC)
     },
-    'weekly-link-notes': {
-        'task': 'intelligence.tasks.link_notes',
-        'schedule': crontab(hour=18, minute=0, day_of_week=0),  # Sunday 9pm EAT (6pm UTC)
+    "weekly-link-notes": {
+        "task": "intelligence.tasks.link_notes",
+        "schedule": crontab(hour=18, minute=0, day_of_week=0),  # Sunday 9pm EAT (6pm UTC)
     },
-    'finance-daily-analysis': {
-        'task': 'finance.dispatch_daily_analyses',
-        'schedule': crontab(hour=20, minute=50),  # 11:50pm EAT (20:50 UTC) every day
+    "finance-daily-analysis": {
+        "task": "finance.dispatch_daily_analyses",
+        "schedule": crontab(hour=20, minute=50),  # 11:50pm EAT (20:50 UTC) every day
     },
-    'finance-weekly-analysis': {
-        'task': 'finance.dispatch_weekly_analyses',
-        'schedule': crontab(hour=20, minute=50, day_of_week=0),  # Sunday 11:50pm EAT
+    "finance-weekly-analysis": {
+        "task": "finance.dispatch_weekly_analyses",
+        "schedule": crontab(hour=20, minute=50, day_of_week=0),  # Sunday 11:50pm EAT
     },
-    'finance-monthly-analysis': {
-        'task': 'finance.dispatch_monthly_analyses',
-        'schedule': crontab(hour=19, minute=0),  # 10pm EAT -- self-gates on cycle close date (24th)
+    "finance-monthly-analysis": {
+        "task": "finance.dispatch_monthly_analyses",
+        "schedule": crontab(hour=19, minute=0),  # 10pm EAT -- self-gates on cycle close date (24th)
     },
-    'finance-rollover-cycle': {
-        'task': 'finance.rollover_cycle',
-        'schedule': crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
+    "finance-rollover-cycle": {
+        "task": "finance.rollover_cycle",
+        "schedule": crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
     },
-    'complete-meeting-sessions': {
-        'task': 'focus.complete_meeting_sessions',
-        'schedule': crontab(minute='*/5'),  # every 5 minutes
+    "complete-meeting-sessions": {
+        "task": "focus.complete_meeting_sessions",
+        "schedule": crontab(minute="*/5"),  # every 5 minutes
     },
-    'clear-boss-of-day': {
-        'task': 'tasks.clear_boss_of_day',
-        'schedule': crontab(hour=21, minute=5),  # 00:05 EAT (UTC+3) every day
+    "clear-boss-of-day": {
+        "task": "tasks.clear_boss_of_day",
+        "schedule": crontab(hour=21, minute=5),  # 00:05 EAT (UTC+3) every day
     },
-    'refresh-nudges': {
-        'task': 'tasks.refresh_nudges',
-        'schedule': crontab(hour=4, minute=0),  # 07:00 EAT (UTC+3) every day
+    "refresh-nudges": {
+        "task": "tasks.refresh_nudges",
+        "schedule": crontab(hour=4, minute=0),  # 07:00 EAT (UTC+3) every day
     },
 }

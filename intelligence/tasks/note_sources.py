@@ -13,7 +13,12 @@ from django.core.management import call_command
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=1, default_retry_delay=300, name='intelligence.tasks.classify_note_sources')
+@shared_task(
+    bind=True,
+    max_retries=1,
+    default_retry_delay=300,
+    name="intelligence.tasks.classify_note_sources",
+)
 def classify_note_sources(self):
     """
     Run the classify_note_sources management command for all active users.
@@ -21,7 +26,7 @@ def classify_note_sources(self):
     in note bodies, while keeping  filenames stable.
     """
     try:
-        call_command('classify_note_sources')
+        call_command("classify_note_sources")
     except Exception as exc:
-        logger.error('classify_note_sources task failed: %s', exc, exc_info=True)
+        logger.error("classify_note_sources task failed: %s", exc, exc_info=True)
         raise self.retry(exc=exc)
