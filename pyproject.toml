@@ -25,6 +25,7 @@ ignore = [
     "E501",
     "S101",
     "B008",
+    "RUF012",
 ]
 
 [tool.ruff.lint.per-file-ignores]
