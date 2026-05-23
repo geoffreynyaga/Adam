@@ -1,7 +1,8 @@
 import { cn } from '@/lib/utils';
+import { resolveStaticAssetUrl } from '@/utils';
 
-const WORDMARK_SRC = '/static/logo/adam_logo.png';
-const MASCOT_SRC = '/static/logo/adam.svg';
+const WORDMARK_SRC = resolveStaticAssetUrl('/static/logo/adam_logo.png');
+const MASCOT_SRC = resolveStaticAssetUrl('/static/logo/adam.svg');
 
 interface BrandLogoProps {
   className?: string;
