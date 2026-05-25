@@ -8,14 +8,11 @@ from finance.models import Envelope, Transaction, TransactionDirection, Transact
 
 def spent(envelope: Envelope) -> Decimal:
     """Sum of settled outflows from an envelope. Excludes PENDING and VOIDED."""
-    result = (
-        Transaction.objects.filter(
-            envelope=envelope,
-            direction=TransactionDirection.OUT,
-            status=TransactionStatus.PAID,
-        ).aggregate(total=Sum('amount_kes'))['total']
-        or Decimal('0')
-    )
+    result = Transaction.objects.filter(
+        envelope=envelope,
+        direction=TransactionDirection.OUT,
+        status=TransactionStatus.PAID,
+    ).aggregate(total=Sum("amount_kes"))["total"] or Decimal("0")
     return result
 
 
@@ -42,18 +39,16 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
         return None
 
     from datetime import timedelta
+
     # Keep a true 3-day inclusive window: today plus the prior 2 calendar days.
     rolling_start = today - timedelta(days=2)
-    rolling_3d = (
-        Transaction.objects.filter(
-            envelope=envelope,
-            direction=TransactionDirection.OUT,
-            status=TransactionStatus.PAID,
-            occurred_at__date__gte=rolling_start,
-            occurred_at__date__lte=today,
-        ).aggregate(total=Sum('amount_kes'))['total']
-        or Decimal('0')
-    )
+    rolling_3d = Transaction.objects.filter(
+        envelope=envelope,
+        direction=TransactionDirection.OUT,
+        status=TransactionStatus.PAID,
+        occurred_at__date__gte=rolling_start,
+        occurred_at__date__lte=today,
+    ).aggregate(total=Sum("amount_kes"))["total"] or Decimal("0")
 
     if rolling_3d == 0:
         return None
@@ -61,10 +56,7 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
     daily_burn = rolling_3d / 3
     rem = remaining(envelope)
 
-    if rem <= 0:
-        projected_days = 0.0
-    else:
-        projected_days = float(rem / daily_burn)
+    projected_days = 0.0 if rem <= 0 else float(rem / daily_burn)
 
     if projected_days < days_remaining:
         return TelescopingNotice(
@@ -72,8 +64,8 @@ def telescoping_check(envelope: Envelope) -> TelescopingNotice | None:
             days_remaining_in_cycle=days_remaining,
             projected_days_until_depletion=round(projected_days, 1),
             message=(
-                f'{envelope.name} envelope, {round(projected_days, 1)} days remaining at current pace, '
-                f'{days_remaining} days left in cycle.'
+                f"{envelope.name} envelope, {round(projected_days, 1)} days remaining at current pace, "
+                f"{days_remaining} days left in cycle."
             ),
         )
 

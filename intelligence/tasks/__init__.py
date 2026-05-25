@@ -15,10 +15,10 @@ from .note_sources import classify_note_sources
 from .performance import generate_weekly_performance_analysis, record_task_performance
 
 __all__ = [
-    'classify_note_sources',
-    'generate_daily_briefing',
-    'generate_daily_logs',
-    'link_notes',
-    'record_task_performance',
-    'generate_weekly_performance_analysis',
+    "classify_note_sources",
+    "generate_daily_briefing",
+    "generate_daily_logs",
+    "generate_weekly_performance_analysis",
+    "link_notes",
+    "record_task_performance",
 ]

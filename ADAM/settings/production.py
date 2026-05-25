@@ -1,5 +1,6 @@
 import os
-from decouple import config, Csv
+
+from decouple import Csv, config
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -54,7 +55,7 @@ LOGGING = {
 }
 
 # AWS settings
-from ADAM.aws.conf import *
+from ADAM.aws.conf import *  # noqa: E402  - AWS config must be loaded after LOGGING setup
 
 IS_PROD = True
 AWS_QUERYSTRING_AUTH = False

@@ -5,122 +5,120 @@ from django.db import models
 
 
 class CycleStatus(models.TextChoices):
-    OPEN = 'open', 'Open'
-    CLOSED = 'closed', 'Closed'
+    OPEN = "open", "Open"
+    CLOSED = "closed", "Closed"
 
 
 class EnvelopeCategory(models.TextChoices):
-    FIXED = 'fixed', 'Fixed'
-    HOUSEHOLD = 'household', 'Household'
-    TRANSPORT = 'transport', 'Transport'
-    FAMILY = 'family', 'Family'
-    REGULATION = 'regulation', 'Regulation'
-    LEISURE = 'leisure', 'Leisure'
-    DEBT = 'debt', 'Debt'
-    SAVINGS = 'savings', 'Savings'
-    BUFFER = 'buffer', 'Buffer'
+    FIXED = "fixed", "Fixed"
+    HOUSEHOLD = "household", "Household"
+    TRANSPORT = "transport", "Transport"
+    FAMILY = "family", "Family"
+    REGULATION = "regulation", "Regulation"
+    LEISURE = "leisure", "Leisure"
+    DEBT = "debt", "Debt"
+    SAVINGS = "savings", "Savings"
+    BUFFER = "buffer", "Buffer"
 
 
 class EnvelopeRollover(models.TextChoices):
-    RESET = 'reset', 'Reset to allocated'
-    CARRY = 'carry', 'Carry remainder forward'
-    ABSORB_BUFFER = 'absorb_buffer', 'Absorb into buffer'
+    RESET = "reset", "Reset to allocated"
+    CARRY = "carry", "Carry remainder forward"
+    ABSORB_BUFFER = "absorb_buffer", "Absorb into buffer"
 
 
 class TransactionDirection(models.TextChoices):
-    OUT = 'out', 'Out'
-    IN = 'in', 'In'
+    OUT = "out", "Out"
+    IN = "in", "In"
 
 
 class TransactionStatus(models.TextChoices):
-    PAID = 'paid', 'Paid'
-    PENDING = 'pending', 'Pending'
-    VOIDED = 'voided', 'Voided'
-
-
+    PAID = "paid", "Paid"
+    PENDING = "pending", "Pending"
+    VOIDED = "voided", "Voided"
 
 
 class PaymentMethod(models.TextChoices):
-    CARD = 'card', 'Debit Card'
-    CREDIT_CARD = 'credit_card', 'Credit Card'
-    MPESA = 'mpesa', 'M-Pesa'
-    CASH = 'cash', 'Cash'
-    BANK_TRANSFER = 'bank_transfer', 'Bank Transfer'
-    UNKNOWN = 'unknown', 'Unknown'
+    CARD = "card", "Debit Card"
+    CREDIT_CARD = "credit_card", "Credit Card"
+    MPESA = "mpesa", "M-Pesa"
+    CASH = "cash", "Cash"
+    BANK_TRANSFER = "bank_transfer", "Bank Transfer"
+    UNKNOWN = "unknown", "Unknown"
 
 
 class LocationClass(models.TextChoices):
-    AT_HOME = 'at_home', 'At Home'
-    OUT_OF_HOME = 'out_of_home', 'Out of Home'
-    UNKNOWN = 'unknown', 'Unknown'
+    AT_HOME = "at_home", "At Home"
+    OUT_OF_HOME = "out_of_home", "Out of Home"
+    UNKNOWN = "unknown", "Unknown"
 
 
 class MoodTag(models.TextChoices):
-    HAPPY = 'happy', 'Happy'
-    SAD = 'sad', 'Sad'
-    ANGRY = 'angry', 'Angry'
-    ASHAMED = 'ashamed', 'Ashamed'
-    ANXIOUS = 'anxious', 'Anxious'
-    GUILTY = 'guilty', 'Guilty'
-    CELEBRATORY = 'celebratory', 'Celebratory'
-    NEUTRAL = 'neutral', 'Neutral'
+    HAPPY = "happy", "Happy"
+    SAD = "sad", "Sad"
+    ANGRY = "angry", "Angry"
+    ASHAMED = "ashamed", "Ashamed"
+    ANXIOUS = "anxious", "Anxious"
+    GUILTY = "guilty", "Guilty"
+    CELEBRATORY = "celebratory", "Celebratory"
+    NEUTRAL = "neutral", "Neutral"
 
 
 class TransactionSource(models.TextChoices):
-    MANUAL = 'manual', 'Manual'
-    CAPTURE = 'capture', 'Capture'
-    CSV_MPESA = 'csv_mpesa', 'M-Pesa CSV'
-    CSV_CARD = 'csv_card', 'Card CSV'
-    CSV_JOB_B_TILL = 'csv_job_b_till', 'Job B Till CSV'
+    MANUAL = "manual", "Manual"
+    CAPTURE = "capture", "Capture"
+    CSV_MPESA = "csv_mpesa", "M-Pesa CSV"
+    CSV_CARD = "csv_card", "Card CSV"
+    CSV_JOB_B_TILL = "csv_job_b_till", "Job B Till CSV"
 
 
 class DebtKind(models.TextChoices):
-    REVOLVING = 'revolving', 'Revolving'
-    MOBILE = 'mobile', 'Mobile Loan'
-    FAMILY = 'family', 'Family'
-    FRIENDS = 'friends', 'Friends'
-    BANK_TERM = 'bank_term', 'Bank Term Loan'
+    REVOLVING = "revolving", "Revolving"
+    MOBILE = "mobile", "Mobile Loan"
+    FAMILY = "family", "Family"
+    FRIENDS = "friends", "Friends"
+    BANK_TERM = "bank_term", "Bank Term Loan"
 
 
 class DebtStatus(models.TextChoices):
-    ACTIVE = 'active', 'Active'
-    PAID_OFF = 'paid_off', 'Paid Off'
-    CLOSED = 'closed', 'Closed'
+    ACTIVE = "active", "Active"
+    PAID_OFF = "paid_off", "Paid Off"
+    CLOSED = "closed", "Closed"
 
 
 class PreSpentContext(models.TextChoices):
-    DRUNK_PROMISE = 'drunk_promise', 'Drunk Promise'
-    SOBER_PROMISE = 'sober_promise', 'Sober Promise'
-    COMMITTED_OBLIGATION = 'committed_obligation', 'Committed Obligation'
+    DRUNK_PROMISE = "drunk_promise", "Drunk Promise"
+    SOBER_PROMISE = "sober_promise", "Sober Promise"
+    COMMITTED_OBLIGATION = "committed_obligation", "Committed Obligation"
 
 
 class CooldownState(models.TextChoices):
-    NOT_APPLICABLE = 'not_applicable', 'Not Applicable'
-    IN_REVIEW = 'in_review', 'In Review'
-    HONOURED = 'honoured', 'Honoured'
-    CANCELLED = 'cancelled', 'Cancelled'
-    SOFT_CANCELLED = 'soft_cancelled', 'Soft Cancelled'
+    NOT_APPLICABLE = "not_applicable", "Not Applicable"
+    IN_REVIEW = "in_review", "In Review"
+    HONOURED = "honoured", "Honoured"
+    CANCELLED = "cancelled", "Cancelled"
+    SOFT_CANCELLED = "soft_cancelled", "Soft Cancelled"
 
 
 class SubstituteCategory(models.TextChoices):
-    ENTERTAINMENT = 'entertainment', 'Entertainment'
-    PHYSICAL = 'physical', 'Physical'
-    CREATIVE = 'creative', 'Creative'
-    BUILDER = 'builder', 'Builder'
-    ENVIRONMENT = 'environment', 'Environment'
+    ENTERTAINMENT = "entertainment", "Entertainment"
+    PHYSICAL = "physical", "Physical"
+    CREATIVE = "creative", "Creative"
+    BUILDER = "builder", "Builder"
+    ENVIRONMENT = "environment", "Environment"
 
 
 class SubstituteCostType(models.TextChoices):
-    ONE_TIME = 'one_time', 'One Time'
-    MONTHLY = 'monthly', 'Monthly'
+    ONE_TIME = "one_time", "One Time"
+    MONTHLY = "monthly", "Monthly"
 
 
 class SubstituteStatus(models.TextChoices):
-    SEEDED = 'seeded', 'Seeded'
-    SHORTLISTED = 'shortlisted', 'Shortlisted'
-    PURCHASED = 'purchased', 'Purchased'
-    ACTIVE = 'active', 'Active'
-    ABANDONED = 'abandoned', 'Abandoned'
+    SEEDED = "seeded", "Seeded"
+    SHORTLISTED = "shortlisted", "Shortlisted"
+    PURCHASED = "purchased", "Purchased"
+    ACTIVE = "active", "Active"
+    ABANDONED = "abandoned", "Abandoned"
 
 
 class TriggerKind(models.TextChoices):
@@ -132,76 +130,76 @@ class TriggerKind(models.TextChoices):
     receives the same trigger list and descriptions during `transactions/capture/`.
     """
 
-    SPATIAL_ALCOHOL_OUT = 'spatial_alcohol_out', 'Alcohol + Out of Home'
-    DUAL_PRESSURE = 'dual_pressure', 'Dual Job Pressure'
-    TELESCOPING_ENVELOPE = 'telescoping_envelope', 'Envelope Burning Fast'
-    PHANTOM_DEBT_SETTLE = 'phantom_debt_settle_soon', 'Phantom Debt Due Soon'
-    PAYCHECK_DAY_MINUS_ONE = 'paycheck_day_minus_one', 'Day Before Paycheck'
-    ARSENAL_FIXTURE = 'arsenal_fixture_weekend', 'Arsenal Fixture This Weekend'
-    CASH_ADVANCE_TAX = 'cash_advance_tax', 'Credit Card Cash Advance Fee'
-    BUILDER_INACTIVE = 'builder_inactive', 'Builder Identity Dormant'
+    SPATIAL_ALCOHOL_OUT = "spatial_alcohol_out", "Alcohol + Out of Home"
+    DUAL_PRESSURE = "dual_pressure", "Dual Job Pressure"
+    TELESCOPING_ENVELOPE = "telescoping_envelope", "Envelope Burning Fast"
+    PHANTOM_DEBT_SETTLE = "phantom_debt_settle_soon", "Phantom Debt Due Soon"
+    PAYCHECK_DAY_MINUS_ONE = "paycheck_day_minus_one", "Day Before Paycheck"
+    ARSENAL_FIXTURE = "arsenal_fixture_weekend", "Arsenal Fixture This Weekend"
+    CASH_ADVANCE_TAX = "cash_advance_tax", "Credit Card Cash Advance Fee"
+    BUILDER_INACTIVE = "builder_inactive", "Builder Identity Dormant"
 
 
 class InterContextTransferKind(models.TextChoices):
-    LOAN = 'loan', 'Loan'
-    REPAYMENT = 'repayment', 'Repayment'
+    LOAN = "loan", "Loan"
+    REPAYMENT = "repayment", "Repayment"
 
 
 class RiskState(models.TextChoices):
-    SAFE = 'safe', 'Safe'
-    WATCH = 'watch', 'Watch'
-    RED = 'red', 'Red'
+    SAFE = "safe", "Safe"
+    WATCH = "watch", "Watch"
+    RED = "red", "Red"
 
 
 class GoalDirection(models.TextChoices):
-    SPEND_TARGET_MONTHLY = 'spend_target_monthly', 'Spend Target Monthly'
-    SAVE_TARGET_MONTHLY = 'save_target_monthly', 'Save Target Monthly'
-    TIME_TARGET_WEEKLY = 'time_target_weekly', 'Time Target Weekly'
-    ONE_TIME_BY_DATE = 'one_time_by_date', 'One Time by Date'
+    SPEND_TARGET_MONTHLY = "spend_target_monthly", "Spend Target Monthly"
+    SAVE_TARGET_MONTHLY = "save_target_monthly", "Save Target Monthly"
+    TIME_TARGET_WEEKLY = "time_target_weekly", "Time Target Weekly"
+    ONE_TIME_BY_DATE = "one_time_by_date", "One Time by Date"
 
 
 class GoalBossLevel(models.TextChoices):
-    LEVEL_1 = 'level_1', 'Level 1'
-    LEVEL_2 = 'level_2', 'Level 2'
-    NONE = 'none', 'None'
+    LEVEL_1 = "level_1", "Level 1"
+    LEVEL_2 = "level_2", "Level 2"
+    NONE = "none", "None"
 
 
 class GoalStatus(models.TextChoices):
-    ACTIVE = 'active', 'Active'
-    HIT = 'hit', 'Hit'
-    STALLED = 'stalled', 'Stalled'
-    DROPPED = 'dropped', 'Dropped'
+    ACTIVE = "active", "Active"
+    HIT = "hit", "Hit"
+    STALLED = "stalled", "Stalled"
+    DROPPED = "dropped", "Dropped"
 
 
 class CashDropStatus(models.TextChoices):
-    PLANNED = 'planned', 'Planned'
-    DROPPED = 'dropped', 'Dropped'
-    SKIPPED = 'skipped', 'Skipped'
+    PLANNED = "planned", "Planned"
+    DROPPED = "dropped", "Dropped"
+    SKIPPED = "skipped", "Skipped"
 
 
 class StatementSource(models.TextChoices):
-    MPESA_CSV = 'mpesa_csv', 'M-Pesa CSV'
-    CARD_CSV = 'card_csv', 'Card CSV'
-    JOB_B_TILL_CSV = 'job_b_till_csv', 'Job B Till CSV'
+    MPESA_CSV = "mpesa_csv", "M-Pesa CSV"
+    CARD_CSV = "card_csv", "Card CSV"
+    JOB_B_TILL_CSV = "job_b_till_csv", "Job B Till CSV"
 
 
 class StatementStatus(models.TextChoices):
-    PENDING = 'pending', 'Pending'
-    PARSED = 'parsed', 'Parsed'
-    REVIEWED = 'reviewed', 'Reviewed'
-    COMMITTED = 'committed', 'Committed'
+    PENDING = "pending", "Pending"
+    PARSED = "parsed", "Parsed"
+    REVIEWED = "reviewed", "Reviewed"
+    COMMITTED = "committed", "Committed"
 
 
 class CommitmentKind(models.TextChoices):
-    CAPPED = 'capped', 'Capped total (has payoff amount)'
-    OPEN_ENDED = 'open_ended', 'Open-ended (ongoing support)'
+    CAPPED = "capped", "Capped total (has payoff amount)"
+    OPEN_ENDED = "open_ended", "Open-ended (ongoing support)"
 
 
 class CommitmentStatus(models.TextChoices):
-    ACTIVE = 'active', 'Active'
-    PAUSED = 'paused', 'Paused'
-    COMPLETED = 'completed', 'Completed'
-    CANCELLED = 'cancelled', 'Cancelled'
+    ACTIVE = "active", "Active"
+    PAUSED = "paused", "Paused"
+    COMPLETED = "completed", "Completed"
+    CANCELLED = "cancelled", "Cancelled"
 
 
 class FinanceCycle(models.Model):
@@ -210,7 +208,7 @@ class FinanceCycle(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='finance_cycles',
+        related_name="finance_cycles",
     )
     cycle_start_date = models.DateField()
     cycle_end_date = models.DateField()
@@ -222,38 +220,38 @@ class FinanceCycle(models.Model):
     close_summary = models.JSONField(
         default=dict,
         blank=True,
-        help_text='Frozen aggregates at cycle close: {by_envelope, by_category, advisor_note}.',
+        help_text="Frozen aggregates at cycle close: {by_envelope, by_category, advisor_note}.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-cycle_start_date']
-        unique_together = [('user', 'cycle_start_date')]
+        ordering = ["-cycle_start_date"]
+        unique_together = [("user", "cycle_start_date")]
 
     def __str__(self):
-        return f'Cycle {self.cycle_start_date} -> {self.cycle_end_date}'
+        return f"Cycle {self.cycle_start_date} -> {self.cycle_end_date}"
 
 
 class Envelope(models.Model):
     """KES allocation bucket within a cycle."""
 
-    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name='envelopes')
+    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name="envelopes")
     commitment = models.ForeignKey(
-        'finance.FinancialCommitment',
+        "finance.FinancialCommitment",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='envelopes',
-        help_text='Set when this envelope is the cycle-local copy of a long-running commitment.',
+        related_name="envelopes",
+        help_text="Set when this envelope is the cycle-local copy of a long-running commitment.",
     )
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='envelopes',
-        help_text='Job context this envelope belongs to. Auto-populated from commitment.context on save.',
+        related_name="envelopes",
+        help_text="Job context this envelope belongs to. Auto-populated from commitment.context on save.",
     )
     name = models.CharField(max_length=100)
     category = models.CharField(max_length=20, choices=EnvelopeCategory.choices)
@@ -267,11 +265,11 @@ class Envelope(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['priority', 'name']
-        unique_together = [('cycle', 'name')]
+        ordering = ["priority", "name"]
+        unique_together = [("cycle", "name")]
 
     def __str__(self):
-        return f'{self.name} ({self.cycle})'
+        return f"{self.name} ({self.cycle})"
 
     def save(self, *args, **kwargs):
         if not self.context_id:
@@ -283,8 +281,8 @@ class Envelope(models.Model):
                 try:
                     pin_cfg = self.cycle.user.financepinconfig
                     self.context_id = pin_cfg.default_context_id
-                except Exception:
-                    pass  # No config set — leave context null rather than crash.
+                except Exception:  # nosec B110  # noqa: S110 - intentional: leave context null when config missing
+                    pass
         super().save(*args, **kwargs)
 
 
@@ -296,7 +294,7 @@ class IncomeSource(models.Model):
     """
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='income_sources'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="income_sources"
     )
     label = models.CharField(
         max_length=100,
@@ -304,18 +302,18 @@ class IncomeSource(models.Model):
     )
     slug = models.SlugField(
         max_length=50,
-        help_text='Stable identifier stored on Transaction.income_source.',
+        help_text="Stable identifier stored on Transaction.income_source.",
     )
     is_active = models.BooleanField(
         default=True,
-        help_text='Inactive sources stay in history but are hidden from new capture flows.',
+        help_text="Inactive sources stay in history but are hidden from new capture flows.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['label']
-        unique_together = [('user', 'slug')]
+        ordering = ["label"]
+        unique_together = [("user", "slug")]
 
     def __str__(self):
         return self.label
@@ -330,7 +328,7 @@ class SocialContextOption(models.Model):
     """
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='social_context_options'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="social_context_options"
     )
     label = models.CharField(
         max_length=100,
@@ -338,18 +336,18 @@ class SocialContextOption(models.Model):
     )
     slug = models.SlugField(
         max_length=30,
-        help_text='Stable identifier stored on Transaction.social_context.',
+        help_text="Stable identifier stored on Transaction.social_context.",
     )
     is_active = models.BooleanField(
         default=True,
-        help_text='Inactive options stay in history but are hidden from new capture flows.',
+        help_text="Inactive options stay in history but are hidden from new capture flows.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['label']
-        unique_together = [('user', 'slug')]
+        ordering = ["label"]
+        unique_together = [("user", "slug")]
 
     def __str__(self):
         return self.label
@@ -364,78 +362,83 @@ class FinancialCommitment(models.Model):
     """
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='financial_commitments'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="financial_commitments"
     )
     name = models.CharField(max_length=100)
     kind = models.CharField(max_length=20, choices=CommitmentKind.choices)
     envelope_category = models.CharField(
         max_length=20,
         choices=EnvelopeCategory.choices,
-        help_text='Which envelope bucket this commitment lives in each cycle.',
+        help_text="Which envelope bucket this commitment lives in each cycle.",
     )
     monthly_amount_kes = models.DecimalField(
-        max_digits=12, decimal_places=2,
-        help_text='The KES amount allocated to this commitment per cycle.',
+        max_digits=12,
+        decimal_places=2,
+        help_text="The KES amount allocated to this commitment per cycle.",
     )
     total_amount_kes = models.DecimalField(
-        max_digits=12, decimal_places=2, null=True, blank=True,
-        help_text='Only for capped commitments: the full amount to pay over time.',
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Only for capped commitments: the full amount to pay over time.",
     )
     start_date = models.DateField(
-        help_text='First cycle this commitment should be funded from.',
+        help_text="First cycle this commitment should be funded from.",
     )
     end_date = models.DateField(
-        null=True, blank=True,
-        help_text='Optional target wind-down date. Leave blank for open-ended.',
+        null=True,
+        blank=True,
+        help_text="Optional target wind-down date. Leave blank for open-ended.",
     )
     status = models.CharField(
         max_length=20, choices=CommitmentStatus.choices, default=CommitmentStatus.ACTIVE
     )
     priority = models.PositiveSmallIntegerField(
         default=2,
-        help_text='1 = must pay first (rent, fees). Higher numbers = lower priority.',
+        help_text="1 = must pay first (rent, fees). Higher numbers = lower priority.",
     )
     is_fixed = models.BooleanField(
         default=True,
-        help_text='Fixed = amount should not change cycle to cycle. Unfix for flexible commitments.',
+        help_text="Fixed = amount should not change cycle to cycle. Unfix for flexible commitments.",
     )
     rollover_behaviour = models.CharField(
         max_length=20, choices=EnvelopeRollover.choices, default=EnvelopeRollover.RESET
     )
     notes = models.TextField(blank=True)
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='commitments',
-        help_text='Job context this commitment belongs to. Transactions against its envelopes will default to this context.',
+        related_name="commitments",
+        help_text="Job context this commitment belongs to. Transactions against its envelopes will default to this context.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['priority', 'name']
-        unique_together = [('user', 'name')]
+        ordering = ["priority", "name"]
+        unique_together = [("user", "name")]
 
     def __str__(self):
-        return f'{self.name} ({self.monthly_amount_kes} KES / cycle)'
+        return f"{self.name} ({self.monthly_amount_kes} KES / cycle)"
 
 
 class Transaction(models.Model):
     """Single spend or income event."""
 
-    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name='transactions')
+    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name="transactions")
     envelope = models.ForeignKey(
-        Envelope, on_delete=models.SET_NULL, null=True, blank=True, related_name='transactions'
+        Envelope, on_delete=models.SET_NULL, null=True, blank=True, related_name="transactions"
     )
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.PROTECT,
         null=True,
         blank=True,
-        related_name='transactions',
-        help_text='Which job context this spend belongs to. Defaults to personal.',
+        related_name="transactions",
+        help_text="Which job context this spend belongs to. Defaults to personal.",
     )
     direction = models.CharField(max_length=5, choices=TransactionDirection.choices)
     status = models.CharField(
@@ -451,7 +454,7 @@ class Transaction(models.Model):
     )
     counterparty = models.CharField(max_length=200, blank=True)
     counterparty_contact = models.ForeignKey(
-        'people.Contact', on_delete=models.SET_NULL, null=True, blank=True
+        "people.Contact", on_delete=models.SET_NULL, null=True, blank=True
     )
     note = models.TextField(blank=True)
     location_class = models.CharField(
@@ -461,32 +464,32 @@ class Transaction(models.Model):
     social_context = models.CharField(
         max_length=30,
         blank=True,
-        default='',
-        help_text='Slug referencing one of the user-defined SocialContextOption rows.',
+        default="",
+        help_text="Slug referencing one of the user-defined SocialContextOption rows.",
     )
     mood = models.CharField(
         max_length=20,
         choices=MoodTag.choices,
         blank=True,
-        default='',
-        help_text='Emotional state at the time of the transaction. Used for spend-versus-mood pattern analysis.',
+        default="",
+        help_text="Emotional state at the time of the transaction. Used for spend-versus-mood pattern analysis.",
     )
     income_source = models.CharField(
         max_length=50,
         blank=True,
-        help_text='Slug referencing one of the user-defined IncomeSource rows. Set when direction=in.',
+        help_text="Slug referencing one of the user-defined IncomeSource rows. Set when direction=in.",
     )
     is_cash_advance = models.BooleanField(
         default=False,
-        help_text='Credit card cash advance or M-Pesa send from card. 16% fee event.',
+        help_text="Credit card cash advance or M-Pesa send from card. 16% fee event.",
     )
     debt = models.ForeignKey(
-        'finance.Debt',
+        "finance.Debt",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='payments',
-        help_text='Set when this transaction is a debt repayment.',
+        related_name="payments",
+        help_text="Set when this transaction is a debt repayment.",
     )
     pair_id = models.UUIDField(null=True, blank=True, db_index=True)
     source = models.CharField(
@@ -495,43 +498,45 @@ class Transaction(models.Model):
     confidence = models.FloatField(null=True, blank=True)
     raw_capture_text = models.TextField(
         blank=True,
-        help_text='Original capture phrase, when source=capture. For regression diffing.',
+        help_text="Original capture phrase, when source=capture. For regression diffing.",
     )
     provider_reference = models.CharField(
         max_length=64,
         blank=True,
         db_index=True,
-        help_text='External transaction reference from M-Pesa or bank SMS captures.',
+        help_text="External transaction reference from M-Pesa or bank SMS captures.",
     )
     is_reviewed = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-occurred_at']
+        ordering = ["-occurred_at"]
         indexes = [
-            models.Index(fields=['cycle', 'occurred_at']),
-            models.Index(fields=['cycle', 'envelope']),
-            models.Index(fields=['cycle', 'alcohol_involved', 'location_class']),
-            models.Index(fields=['cycle', 'status']),
-            models.Index(fields=['debt']),
+            models.Index(fields=["cycle", "occurred_at"]),
+            models.Index(fields=["cycle", "envelope"]),
+            models.Index(fields=["cycle", "alcohol_involved", "location_class"]),
+            models.Index(fields=["cycle", "status"]),
+            models.Index(fields=["debt"]),
         ]
 
     def __str__(self):
-        return f'{self.direction} {self.amount_kes} KES ({self.occurred_at.date()})'
+        return f"{self.direction} {self.amount_kes} KES ({self.occurred_at.date()})"
 
 
 class Debt(models.Model):
     """Revolving, mobile, family, and bank term obligations."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='debts'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="debts"
     )
     name = models.CharField(max_length=100)
     kind = models.CharField(max_length=20, choices=DebtKind.choices)
     principal_kes = models.DecimalField(max_digits=12, decimal_places=2)
     current_balance_kes = models.DecimalField(max_digits=12, decimal_places=2)
-    interest_rate_monthly = models.DecimalField(max_digits=5, decimal_places=4, default=Decimal("0"))
+    interest_rate_monthly = models.DecimalField(
+        max_digits=5, decimal_places=4, default=Decimal("0")
+    )
     minimum_payment_kes = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0"))
     auto_cleared_on_day = models.PositiveSmallIntegerField(null=True, blank=True)
     strategic_payoff_target = models.DateField(null=True, blank=True)
@@ -540,29 +545,29 @@ class Debt(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-current_balance_kes']
+        ordering = ["-current_balance_kes"]
 
     def __str__(self):
-        return f'{self.name} ({self.current_balance_kes} KES)'
+        return f"{self.name} ({self.current_balance_kes} KES)"
 
 
 class PreSpentLedger(models.Model):
     """Verbal promises before they settle as real transactions."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='prespent_items'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="prespent_items"
     )
     promised_to = models.ForeignKey(
-        'people.Contact', on_delete=models.SET_NULL, null=True, blank=True
+        "people.Contact", on_delete=models.SET_NULL, null=True, blank=True
     )
     promised_to_label = models.CharField(max_length=200, blank=True)
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='prespent_items',
-        help_text='Job context this promise belongs to.',
+        related_name="prespent_items",
+        help_text="Job context this promise belongs to.",
     )
     amount_kes = models.DecimalField(max_digits=12, decimal_places=2)
     promised_at = models.DateTimeField()
@@ -570,7 +575,7 @@ class PreSpentLedger(models.Model):
     context_tag = models.CharField(
         max_length=30,
         choices=PreSpentContext.choices,
-        help_text='Promise kind, not JobContext. Describes whether this was a drunk promise, sober promise, or committed obligation.',
+        help_text="Promise kind, not JobContext. Describes whether this was a drunk promise, sober promise, or committed obligation.",
     )
     alcohol_involved = models.BooleanField(default=False)
     cooldown_state = models.CharField(
@@ -578,14 +583,18 @@ class PreSpentLedger(models.Model):
     )
     cooldown_review_on = models.DateField(null=True, blank=True)
     linked_transaction = models.OneToOneField(
-        Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name='prespent_origin'
+        Transaction,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="prespent_origin",
     )
     note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['-promised_at']
+        ordering = ["-promised_at"]
 
     def save(self, *args, **kwargs):
         if self.promised_to_id and not self.promised_to_label:
@@ -593,21 +602,23 @@ class PreSpentLedger(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        label = self.promised_to_label or (str(self.promised_to) if self.promised_to else 'unknown')
-        return f'{self.amount_kes} KES promised to {label}'
+        label = self.promised_to_label or (str(self.promised_to) if self.promised_to else "unknown")
+        return f"{self.amount_kes} KES promised to {label}"
 
 
 class InterContextTransfer(models.Model):
     """Money flowing between job contexts."""
 
     transfer_kind = models.CharField(
-        max_length=20, choices=InterContextTransferKind.choices, default=InterContextTransferKind.LOAN
+        max_length=20,
+        choices=InterContextTransferKind.choices,
+        default=InterContextTransferKind.LOAN,
     )
     from_context = models.ForeignKey(
-        'core.JobContext', on_delete=models.PROTECT, related_name='transfers_out'
+        "core.JobContext", on_delete=models.PROTECT, related_name="transfers_out"
     )
     to_context = models.ForeignKey(
-        'core.JobContext', on_delete=models.PROTECT, related_name='transfers_in'
+        "core.JobContext", on_delete=models.PROTECT, related_name="transfers_in"
     )
     amount_kes = models.DecimalField(max_digits=12, decimal_places=2)
     occurred_at = models.DateTimeField()
@@ -615,37 +626,37 @@ class InterContextTransfer(models.Model):
     returned = models.BooleanField(default=False)
     returned_on = models.DateField(null=True, blank=True)
     settles_transfer = models.ForeignKey(
-        'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='repayments'
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="repayments"
     )
     linked_transaction_out = models.OneToOneField(
-        Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name='transfer_out'
+        Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfer_out"
     )
     linked_transaction_in = models.OneToOneField(
-        Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name='transfer_in'
+        Transaction, on_delete=models.SET_NULL, null=True, blank=True, related_name="transfer_in"
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     @property
     def repaid_amount_kes(self) -> Decimal:
-        return sum((repayment.amount_kes for repayment in self.repayments.all()), Decimal('0'))
+        return sum((repayment.amount_kes for repayment in self.repayments.all()), Decimal("0"))
 
     @property
     def outstanding_amount_kes(self) -> Decimal:
         if self.transfer_kind != InterContextTransferKind.LOAN:
-            return Decimal('0')
+            return Decimal("0")
         outstanding = self.amount_kes - self.repaid_amount_kes
-        return outstanding if outstanding > 0 else Decimal('0')
+        return outstanding if outstanding > 0 else Decimal("0")
 
     def __str__(self):
-        return f'{self.amount_kes} KES {self.from_context} -> {self.to_context}'
+        return f"{self.amount_kes} KES {self.from_context} -> {self.to_context}"
 
 
 class RegulationSubstitute(models.Model):
     """At-home regulation alternatives to clubs, masseuses, out-of-home alcohol."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='regulation_substitutes'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="regulation_substitutes"
     )
     name = models.CharField(max_length=100)
     category = models.CharField(max_length=20, choices=SubstituteCategory.choices)
@@ -661,7 +672,7 @@ class RegulationSubstitute(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['status', 'name']
+        ordering = ["status", "name"]
 
     def __str__(self):
         return self.name
@@ -671,7 +682,7 @@ class FinanceTriggerEvent(models.Model):
     """Log of the signals engine firing."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='finance_trigger_events'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="finance_trigger_events"
     )
     kind = models.CharField(max_length=40, choices=TriggerKind.choices)
     raised_at = models.DateTimeField(auto_now_add=True)
@@ -680,16 +691,18 @@ class FinanceTriggerEvent(models.Model):
     user_response = models.TextField(blank=True)
 
     class Meta:
-        ordering = ['-raised_at']
+        ordering = ["-raised_at"]
 
     def __str__(self):
-        return f'{self.kind} at {self.raised_at}'
+        return f"{self.kind} at {self.raised_at}"
 
 
 class RunwaySnapshot(models.Model):
     """Daily runway snapshot computed lazily on first read and cached per cycle/date."""
 
-    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name='runway_snapshots')
+    cycle = models.ForeignKey(
+        FinanceCycle, on_delete=models.CASCADE, related_name="runway_snapshots"
+    )
     snapshot_date = models.DateField()
     days_elapsed_in_cycle = models.PositiveSmallIntegerField()
     days_remaining_in_cycle = models.PositiveSmallIntegerField()
@@ -703,18 +716,18 @@ class RunwaySnapshot(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ['-snapshot_date']
-        unique_together = [('cycle', 'snapshot_date')]
+        ordering = ["-snapshot_date"]
+        unique_together = [("cycle", "snapshot_date")]
 
     def __str__(self):
-        return f'Runway {self.snapshot_date}: {self.days_of_runway}d ({self.risk_state})'
+        return f"Runway {self.snapshot_date}: {self.days_of_runway}d ({self.risk_state})"
 
 
 class FinanceGoal(models.Model):
     """Money-shaped goals linked optionally to PerformanceDimension."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='finance_goals'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="finance_goals"
     )
     name = models.CharField(max_length=200)
     direction = models.CharField(max_length=30, choices=GoalDirection.choices)
@@ -725,18 +738,18 @@ class FinanceGoal(models.Model):
         max_length=10, choices=GoalBossLevel.choices, default=GoalBossLevel.NONE
     )
     performance_dimension = models.ForeignKey(
-        'intelligence.PerformanceDimension',
+        "intelligence.PerformanceDimension",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='finance_goals',
+        related_name="finance_goals",
     )
     status = models.CharField(max_length=10, choices=GoalStatus.choices, default=GoalStatus.ACTIVE)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['boss_level', 'name']
+        ordering = ["boss_level", "name"]
 
     def __str__(self):
         return self.name
@@ -745,17 +758,17 @@ class FinanceGoal(models.Model):
 class CashDrop(models.Model):
     """Weekly household cash allocation to house help."""
 
-    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name='cash_drops')
+    cycle = models.ForeignKey(FinanceCycle, on_delete=models.CASCADE, related_name="cash_drops")
     week_index = models.PositiveSmallIntegerField()
-    amount_kes = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal('7500'))
+    amount_kes = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("7500"))
     dropped_on = models.DateField(null=True, blank=True)
     recipient = models.ForeignKey(
-        'people.Contact', on_delete=models.PROTECT, related_name='cash_drops_received'
+        "people.Contact", on_delete=models.PROTECT, related_name="cash_drops_received"
     )
     purpose = models.CharField(
         max_length=20,
-        choices=[('groceries', 'Groceries'), ('household', 'Household'), ('mixed', 'Mixed')],
-        default='mixed',
+        choices=[("groceries", "Groceries"), ("household", "Household"), ("mixed", "Mixed")],
+        default="mixed",
     )
     linked_transaction = models.OneToOneField(
         Transaction, on_delete=models.SET_NULL, null=True, blank=True
@@ -767,22 +780,22 @@ class CashDrop(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['cycle', 'week_index']
-        unique_together = [('cycle', 'week_index')]
+        ordering = ["cycle", "week_index"]
+        unique_together = [("cycle", "week_index")]
 
     def __str__(self):
-        return f'CashDrop week {self.week_index} ({self.status})'
+        return f"CashDrop week {self.week_index} ({self.status})"
 
 
 class StatementImport(models.Model):
     """CSV batch import log."""
 
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='statement_imports'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="statement_imports"
     )
     source = models.CharField(max_length=20, choices=StatementSource.choices)
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    raw_file = models.FileField(upload_to='finance/statements/')
+    raw_file = models.FileField(upload_to="finance/statements/")
     rows_parsed = models.PositiveIntegerField(default=0)
     rows_accepted = models.PositiveIntegerField(default=0)
     rows_flagged = models.PositiveIntegerField(default=0)
@@ -791,54 +804,54 @@ class StatementImport(models.Model):
     )
 
     class Meta:
-        ordering = ['-uploaded_at']
+        ordering = ["-uploaded_at"]
 
     def __str__(self):
-        return f'{self.source} import {self.uploaded_at.date()}'
+        return f"{self.source} import {self.uploaded_at.date()}"
 
 
 class FinancePinConfig(models.Model):
     """PIN gate for finance pages."""
 
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='finance_pin'
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="finance_pin"
     )
     pin_hash = models.CharField(max_length=128)
     last_unlocked_at = models.DateTimeField(null=True, blank=True)
     unlock_ttl_minutes = models.PositiveSmallIntegerField(default=15)
     default_context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name='finance_defaults',
-        help_text='Fallback job context for all finance captures when no explicit context is signalled.',
+        related_name="finance_defaults",
+        help_text="Fallback job context for all finance captures when no explicit context is signalled.",
     )
     default_payment_method = models.CharField(
         max_length=20,
         choices=PaymentMethod.choices,
         blank=True,
-        default='',
-        help_text='Pre-selected payment method in capture and manual transaction forms.',
+        default="",
+        help_text="Pre-selected payment method in capture and manual transaction forms.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f'FinancePin user={self.user.pk}'
+        return f"FinancePin user={self.user.pk}"
 
 
 class FinanceAnalysisKind(models.TextChoices):
-    DAILY = 'daily', 'Daily'
-    WEEKLY = 'weekly', 'Weekly'
-    MONTHLY = 'monthly', 'Monthly'
+    DAILY = "daily", "Daily"
+    WEEKLY = "weekly", "Weekly"
+    MONTHLY = "monthly", "Monthly"
 
 
 class FinanceAnalysisStatus(models.TextChoices):
-    PENDING = 'pending', 'Pending'
-    RUNNING = 'running', 'Running'
-    OK = 'ok', 'Ok'
-    FAILED = 'failed', 'Failed'
+    PENDING = "pending", "Pending"
+    RUNNING = "running", "Running"
+    OK = "ok", "Ok"
+    FAILED = "failed", "Failed"
 
 
 class FinanceAnalysis(models.Model):
@@ -854,13 +867,13 @@ class FinanceAnalysis(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name='finance_analyses',
+        related_name="finance_analyses",
     )
     kind = models.CharField(max_length=10, choices=FinanceAnalysisKind.choices)
     context = models.ForeignKey(
-        'core.JobContext',
+        "core.JobContext",
         on_delete=models.CASCADE,
-        related_name='finance_analyses',
+        related_name="finance_analyses",
     )
     period_start = models.DateField()
     period_end = models.DateField()
@@ -872,38 +885,38 @@ class FinanceAnalysis(models.Model):
     retry_count = models.PositiveSmallIntegerField(default=0)
     summary = models.TextField(
         blank=True,
-        help_text='One-line headline shown in the accordion header before expand.',
+        help_text="One-line headline shown in the accordion header before expand.",
     )
     body_md = models.TextField(
         blank=True,
-        help_text='Full markdown body. Mirrored to the file at file_path.',
+        help_text="Full markdown body. Mirrored to the file at file_path.",
     )
     file_path = models.CharField(
         max_length=500,
         blank=True,
-        help_text='Relative path under MEDIA_ROOT for the markdown mirror.',
+        help_text="Relative path under MEDIA_ROOT for the markdown mirror.",
     )
     model_used = models.CharField(max_length=50, blank=True)
-    cost_usd = models.DecimalField(max_digits=8, decimal_places=4, default=Decimal('0'))
+    cost_usd = models.DecimalField(max_digits=8, decimal_places=4, default=Decimal("0"))
     error_detail = models.JSONField(default=dict, blank=True)
     data_snapshot = models.JSONField(
         default=dict,
         blank=True,
-        help_text='Serialised input fed to Claude. For audit and drift detection.',
+        help_text="Serialised input fed to Claude. For audit and drift detection.",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        ordering = ['-period_start', 'kind', 'context_id']
-        unique_together = [('user', 'kind', 'context', 'period_start')]
+        ordering = ["-period_start", "kind", "context_id"]
+        unique_together = [("user", "kind", "context", "period_start")]
         indexes = [
-            models.Index(fields=['user', 'kind', '-period_start']),
-            models.Index(fields=['status']),
+            models.Index(fields=["user", "kind", "-period_start"]),
+            models.Index(fields=["status"]),
         ]
 
     def __str__(self):
-        return f'{self.kind} analysis user={self.user_id} {self.context_id} {self.period_start}'
+        return f"{self.kind} analysis user={self.user_id} {self.context_id} {self.period_start}"
 
 
 # Fields to drop next PR after Mood backfill verification:
@@ -911,50 +924,49 @@ class FinanceAnalysis(models.Model):
 
 
 __all__ = [
-    'CashDropStatus',
-    'CommitmentKind',
-    'CommitmentStatus',
-    'CooldownState',
-    'CycleStatus',
-    'DebtKind',
-    'DebtStatus',
-    'EnvelopeCategory',
-    'EnvelopeRollover',
-    'FinanceAnalysisKind',
-    'FinanceAnalysisStatus',
-    'GoalBossLevel',
-    'GoalDirection',
-    'GoalStatus',
-    'IncomeSource',
-    'LocationClass',
-    'MoodTag',
-    'PaymentMethod',
-    'PreSpentContext',
-    'RiskState',
-    'SessionMode',
-    'SocialContextOption',
-    'StatementSource',
-    'StatementStatus',
-    'SubstituteCategory',
-    'SubstituteCostType',
-    'SubstituteStatus',
-    'TransactionDirection',
-    'TransactionSource',
-    'TransactionStatus',
-    'TriggerKind',
-    'CashDrop',
-    'Debt',
-    'Envelope',
-    'FinanceAnalysis',
-    'FinanceCycle',
-    'FinanceGoal',
-    'FinancePinConfig',
-    'FinanceTriggerEvent',
-    'FinancialCommitment',
-    'InterContextTransfer',
-    'PreSpentLedger',
-    'RegulationSubstitute',
-    'RunwaySnapshot',
-    'StatementImport',
-    'Transaction',
+    "CashDrop",
+    "CashDropStatus",
+    "CommitmentKind",
+    "CommitmentStatus",
+    "CooldownState",
+    "CycleStatus",
+    "Debt",
+    "DebtKind",
+    "DebtStatus",
+    "Envelope",
+    "EnvelopeCategory",
+    "EnvelopeRollover",
+    "FinanceAnalysis",
+    "FinanceAnalysisKind",
+    "FinanceAnalysisStatus",
+    "FinanceCycle",
+    "FinanceGoal",
+    "FinancePinConfig",
+    "FinanceTriggerEvent",
+    "FinancialCommitment",
+    "GoalBossLevel",
+    "GoalDirection",
+    "GoalStatus",
+    "IncomeSource",
+    "InterContextTransfer",
+    "LocationClass",
+    "MoodTag",
+    "PaymentMethod",
+    "PreSpentContext",
+    "PreSpentLedger",
+    "RegulationSubstitute",
+    "RiskState",
+    "RunwaySnapshot",
+    "SocialContextOption",
+    "StatementImport",
+    "StatementSource",
+    "StatementStatus",
+    "SubstituteCategory",
+    "SubstituteCostType",
+    "SubstituteStatus",
+    "Transaction",
+    "TransactionDirection",
+    "TransactionSource",
+    "TransactionStatus",
+    "TriggerKind",
 ]

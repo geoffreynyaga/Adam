@@ -20,15 +20,15 @@ prefilter however they want (by user, context, is_active, etc.).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, Optional
 
 from people.models import Contact
 
 # Split contact full names and aliases on whitespace, commas, and hyphens.
-_WORD_SPLIT = re.compile(r'[\s,\-]+')
+_WORD_SPLIT = re.compile(r"[\s,\-]+")
 # Split email local parts on the common separators.
-_EMAIL_LOCAL_SPLIT = re.compile(r'[._\-]+')
+_EMAIL_LOCAL_SPLIT = re.compile(r"[._\-]+")
 
 # Email locals are noisy (hr, ops, team, etc.) so require longer tokens.
 # Contact name words (typed by the user) can be shorter — Wu, Lin, Tom.
@@ -40,9 +40,9 @@ _NAME_WORD_MIN = 3
 class AttendeeMatch:
     contact: Contact
     matched_email: str  # normalised email or attendee-name fallback (used by UI pairing)
-    matched_name: str   # raw attendee name as supplied
+    matched_name: str  # raw attendee name as supplied
     is_fuzzy: bool
-    tier: int           # 1..4 — the rule that produced the match
+    tier: int  # 1..4 — the rule that produced the match
 
 
 def normalise_attendee(attendee: dict) -> tuple[str, str]:
@@ -52,18 +52,18 @@ def normalise_attendee(attendee: dict) -> tuple[str, str]:
     If the email is empty and the name contains '@', treat the name as the
     email so downstream tiers all see consistent data.
     """
-    email = str(attendee.get('email') or '').strip().lower()
-    name = str(attendee.get('name') or '').strip()
-    if not email and '@' in name:
+    email = str(attendee.get("email") or "").strip().lower()
+    name = str(attendee.get("name") or "").strip()
+    if not email and "@" in name:
         email = name.lower()
-        name = ''
+        name = ""
     return email, name
 
 
 def _email_tokens(email: str) -> list[str]:
     if not email:
         return []
-    local = email.split('@', 1)[0]
+    local = email.split("@", 1)[0]
     return [t for t in _EMAIL_LOCAL_SPLIT.split(local) if len(t) >= _EMAIL_TOKEN_MIN]
 
 
@@ -125,15 +125,13 @@ def _fuzzy_passes(pairs: int, exact_pairs: int) -> bool:
     """
     if pairs >= 2:
         return True
-    if pairs == 1 and exact_pairs == 1:
-        return True
-    return False
+    return bool(pairs == 1 and exact_pairs == 1)
 
 
 def match_attendee(
     attendee: dict,
     contacts: list[Contact],
-) -> Optional[AttendeeMatch]:
+) -> AttendeeMatch | None:
     """Match a single attendee to at most one contact from `contacts`.
 
     Iteration order of `contacts` is the tie-break order for fuzzy ties.
@@ -173,7 +171,7 @@ def match_attendee(
 
     best_pairs = 0
     best_exact = 0
-    best_contact: Optional[Contact] = None
+    best_contact: Contact | None = None
     for c in contacts:
         cwords = _name_words(c.full_name)
         if not cwords:
@@ -190,7 +188,7 @@ def match_attendee(
     if best_contact is not None:
         return AttendeeMatch(
             best_contact,
-            matched_email=email or (name.lower() if name else ''),
+            matched_email=email or (name.lower() if name else ""),
             matched_name=name,
             is_fuzzy=True,
             tier=4,

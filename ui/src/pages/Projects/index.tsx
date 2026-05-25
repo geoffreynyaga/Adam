@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -29,6 +30,7 @@ const TABS: { key: Tab; label: string }[] = [
 export function Projects() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>('active');
+  const isDesktop = useIsDesktop();
   const selectedId = searchParams.get('id');
 
   const queryClient = useQueryClient();
@@ -44,14 +46,20 @@ export function Projects() {
     enabled: !!selectedId,
   });
 
-  // Auto-select first project when none is selected (and one is available).
-  const firstId = projects[0]?.id;
-  if (!selectedId && firstId && !isLoading) {
-    setSearchParams({ id: String(firstId) }, { replace: true });
-  }
+  // Keep the desktop split view populated; mobile starts on the list.
+  useEffect(() => {
+    const firstId = projects[0]?.id;
+    if (isDesktop && !selectedId && firstId && !isLoading) {
+      setSearchParams({ id: String(firstId) }, { replace: true });
+    }
+  }, [isDesktop, isLoading, projects, selectedId, setSearchParams]);
 
   function selectProject(id: number | string) {
     setSearchParams({ id: String(id) });
+  }
+
+  function clearSelection() {
+    setSearchParams({}, { replace: true });
   }
 
   function invalidateAll() {
@@ -81,23 +89,39 @@ export function Projects() {
         </div>
       }
     >
-      <div className="-mx-4 -mt-4 flex h-full gap-4 md:-mx-6 md:-mt-5">
+      <div className="-mx-4 -mt-4 flex h-full min-w-0 gap-4 overflow-hidden md:-mx-6 md:-mt-5">
         <ProjectList
           projects={projects}
           selectedId={selectedId}
           onSelect={selectProject}
           loading={isLoading}
+          className={selectedId ? 'hidden md:flex' : 'flex'}
         />
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <div className={`${selectedId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`}>
           <ProjectDetail
             detail={detail ?? null}
             loading={detailLoading}
             onMutated={invalidateAll}
+            onBack={clearSelection}
           />
         </div>
       </div>
     </PageWrapper>
   );
+}
+
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mediaQuery.matches);
+    update();
+    mediaQuery.addEventListener('change', update);
+    return () => mediaQuery.removeEventListener('change', update);
+  }, []);
+
+  return isDesktop;
 }
 
 // ─── List column ──────────────────────────────────────────────────────────────
@@ -107,25 +131,26 @@ interface ProjectListProps {
   selectedId: string | null;
   onSelect: (id: number) => void;
   loading: boolean;
+  className?: string;
 }
 
-function ProjectList({ projects, selectedId, onSelect, loading }: ProjectListProps) {
+function ProjectList({ projects, selectedId, onSelect, loading, className = 'flex' }: ProjectListProps) {
   if (loading) {
     return (
-      <div className="flex h-full w-80 flex-shrink-0 items-center justify-center border-r border-ink/10 text-sm text-mute">
+      <div className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 text-sm text-mute md:w-80`}>
         Loading projects...
       </div>
     );
   }
   if (projects.length === 0) {
     return (
-      <div className="flex h-full w-80 flex-shrink-0 items-center justify-center border-r border-ink/10 px-4 text-center text-sm italic text-mute">
+      <div className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 px-4 text-center text-sm italic text-mute md:w-80`}>
         No projects in this view.
       </div>
     );
   }
   return (
-    <div className="flex h-full w-80 flex-shrink-0 flex-col overflow-hidden border-r border-ink/10">
+    <div className={`${className} h-full w-full flex-shrink-0 flex-col overflow-hidden border-r border-ink/10 md:w-80`}>
       <div className="border-b border-ink/10 px-3 py-2">
         <p className="eyebrow">Projects</p>
       </div>
@@ -205,12 +230,13 @@ interface ProjectDetailProps {
   detail: ApiProjectDetail | null;
   loading: boolean;
   onMutated: () => void;
+  onBack: () => void;
 }
 
-function ProjectDetail({ detail, loading, onMutated }: ProjectDetailProps) {
+function ProjectDetail({ detail, loading, onMutated, onBack }: ProjectDetailProps) {
   if (loading && !detail) {
     return (
-      <div className="card-frost flex items-center justify-center text-sm text-mute">
+      <div className="card-frost flex min-h-0 flex-1 items-center justify-center text-sm text-mute">
         Loading project...
       </div>
     );
@@ -218,22 +244,23 @@ function ProjectDetail({ detail, loading, onMutated }: ProjectDetailProps) {
   if (!detail) {
     return (
       <div
-        className="card-frost flex items-center justify-center text-sm text-mute italic"
+        className="card-frost flex min-h-0 flex-1 items-center justify-center text-sm text-mute italic"
         style={{ fontFamily: 'Fraunces, ui-serif' }}
       >
         Pick a project on the left.
       </div>
     );
   }
-  return <ProjectDetailLoaded detail={detail} onMutated={onMutated} />;
+  return <ProjectDetailLoaded detail={detail} onMutated={onMutated} onBack={onBack} />;
 }
 
 interface LoadedProps {
   detail: ApiProjectDetail;
   onMutated: () => void;
+  onBack: () => void;
 }
 
-function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
+function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
   const [editing, setEditing] = useState(false);
   const [draftTitle, setDraftTitle] = useState(detail.title);
   const [draftDescription, setDraftDescription] = useState(detail.description ?? '');
@@ -277,8 +304,17 @@ function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
   });
 
   return (
-    <div className="card-frost flex min-h-0 flex-col overflow-hidden">
-      <header className="flex items-start justify-between gap-3 border-b border-ink/10 bg-white/40 px-5 py-4">
+    <div className="card-frost flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] border-x-0 md:rounded-[18px] md:border-x">
+      <header className="flex flex-col gap-3 border-b border-ink/10 bg-white/40 px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex w-fit items-center gap-1.5 rounded px-1 py-1 text-sm font-medium text-[#5B6FA8] transition-colors hover:text-[#334C86] hover:underline md:hidden"
+          aria-label="Back to projects list"
+        >
+          <ChevronLeft size={18} strokeWidth={2.2} aria-hidden="true" />
+          Projects
+        </button>
         <div className="min-w-0 flex-1">
           {editing ? (
             <input
@@ -292,7 +328,7 @@ function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
             />
           ) : (
             <h2
-              className="truncate text-2xl text-ink"
+              className="text-xl leading-tight text-ink md:truncate md:text-2xl"
               style={{
                 fontFamily: 'Fraunces, ui-serif',
                 fontVariationSettings: '"opsz" 144, "SOFT" 80',
@@ -374,7 +410,7 @@ function ProjectDetailLoaded({ detail, onMutated }: LoadedProps) {
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5 md:px-5">
         {/* Dates */}
         <section className="grid gap-4 sm:grid-cols-2">
           <DateField

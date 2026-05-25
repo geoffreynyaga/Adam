@@ -20,7 +20,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthContext.Provider value={isAuthenticated}>
-        <div className="min-h-screen w-full max-w-full overflow-x-clip">
+        <div className="min-h-[100dvh] w-full max-w-full overflow-x-clip">
           <RoutesApp />
         </div>
         <Toaster />

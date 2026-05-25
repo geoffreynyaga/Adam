@@ -27,7 +27,11 @@ html,
 body,
 #root {
   width: 100%;
+  min-width: 0;
   max-width: 100%;
+  overscroll-behavior-x: none;
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 *,
@@ -269,10 +273,19 @@ body::before {
   select {
     font-size: 16px !important;
   }
+
+  .tt-editor .ProseMirror {
+    font-size: 16px !important;
+  }
+
+  .tt-editor .ProseMirror p.is-editor-empty:first-child::before {
+    font-size: 13px !important;
+  }
 }
 
 /* ─── TipTap capture editor ──────────────────────────────────────────────
-   Match the look of the previous textarea: Inter, 13px (mobile) / 14px (md+),
+   Keep the editable surface at 16px on mobile to avoid iOS focus zoom; the
+   placeholder is styled separately below so the empty state stays compact.
    relaxed line-height, neutral ink color. Keep ProseMirror chrome out.
 */
 .tt-editor .ProseMirror {

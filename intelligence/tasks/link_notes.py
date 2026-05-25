@@ -16,7 +16,9 @@ from django.core.management import call_command
 logger = logging.getLogger(__name__)
 
 
-@shared_task(bind=True, max_retries=1, default_retry_delay=300, name='intelligence.tasks.link_notes')
+@shared_task(
+    bind=True, max_retries=1, default_retry_delay=300, name="intelligence.tasks.link_notes"
+)
 def link_notes(self):
     """
     Run the link_notes management command as a background task.
@@ -24,7 +26,7 @@ def link_notes(self):
     so the weekly cadence stays cheap as the vault grows.
     """
     try:
-        call_command('link_notes', batch_size=100)
+        call_command("link_notes", batch_size=100)
     except Exception as exc:
-        logger.error('link_notes task failed: %s', exc, exc_info=True)
-        raise self.retry(exc=exc)
+        logger.error("link_notes task failed: %s", exc, exc_info=True)
+        raise self.retry(exc=exc) from exc

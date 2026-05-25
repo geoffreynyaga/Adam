@@ -1,0 +1,96 @@
+[project]
+name = "adam"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["venv", "migrations", "staticfiles", "media", "archive"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",
+    "F",
+    "I",
+    "B",
+    "C4",
+    "UP",
+    "DJ",
+    "S",
+    "SIM",
+    "RUF",
+]
+ignore = [
+    "E501",
+    "S101",
+    "B008",
+    "RUF012",
+    "DJ012",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests.py" = ["S", "DJ"]
+"**/test_*.py" = ["S", "DJ"]
+"**/migrations/*.py" = ["E", "F", "I", "UP", "RUF"]
+"**/settings/*.py" = ["F403", "F405"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "lf"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "ADAM.settings.local_testing"
+python_files = ["tests.py", "test_*.py", "*_test.py"]
+addopts = [
+    "--reuse-db",
+    "--strict-markers",
+    "--strict-config",
+    "-ra",
+    "--tb=short",
+]
+markers = [
+    "slow: marks slow tests",
+    "integration: marks tests that hit external services",
+]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:django.*",
+    "ignore:Core Pydantic V1 functionality isn't compatible:UserWarning",
+]
+
+[tool.coverage.run]
+source = [
+    "accounts",
+    "calendar_app",
+    "core",
+    "finance",
+    "focus",
+    "integrations",
+    "intelligence",
+    "mood",
+    "people",
+    "tasks",
+]
+omit = [
+    "*/migrations/*",
+    "*/tests.py",
+    "*/test_*.py",
+    "venv/*",
+    "*/settings/*",
+]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+]
+show_missing = true
+skip_covered = false
+
+[tool.bandit]
+exclude_dirs = ["venv", "tests", "migrations", "staticfiles", "media", "archive"]
+skips = ["B101"]

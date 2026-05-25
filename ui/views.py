@@ -1,17 +1,15 @@
 import json
-import os
 import logging
+import os
 from urllib.parse import urljoin
-
-from django.shortcuts import render
 
 import requests
 from decouple import config
-
+from django.shortcuts import render
 
 logger = logging.getLogger(__name__)
 
-BASE_DIR = os.path.dirname((os.path.dirname(os.path.abspath(__file__))))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _normalize_asset_url(asset_path, base_url=None):
@@ -28,7 +26,7 @@ def get_js_bundle():
     if IS_PROD is False:
         # Local file path
         url = os.path.join(BASE_DIR, "ui/static/ui/manifest.json")
-        with open(url, "r") as f:
+        with open(url) as f:
             manifest = json.load(f)
     else:
         # S3 endpoint for prod

@@ -41,4 +41,3 @@ export function DistractionPicker({ onLog }: DistractionPickerProps) {
     </div>
   );
 }
-

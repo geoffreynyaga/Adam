@@ -2,22 +2,28 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from hypothesis.extra.django import TestCase as HypothesisTestCase
+from mixer.backend.django import mixer
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from tasks.models import Task
+from tasks.models import Task, TaskStatus
 
 User = get_user_model()
 
 
-def make_user(email='test@example.com', password='pass'):
+def make_user(email="test@example.com", password="pass"):
     return User.objects.create_user(email=email, password=password)
 
 
 def make_task(user, **kwargs):
-    defaults = {'title': 'Write tests', 'created_by': user}
+    defaults = {"title": "Write tests", "created_by": user}
     defaults.update(kwargs)
     return Task.objects.create(**defaults)
 
@@ -27,97 +33,97 @@ class TaskListHiddenFieldsTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.url = reverse('task-list')
+        self.url = reverse("task-list")
 
     def test_default_list_excludes_future_snoozed(self):
-        visible = make_task(self.user, title='Visible task')
+        make_task(self.user, title="Visible task")
         make_task(
             self.user,
-            title='Snoozed task',
+            title="Snoozed task",
             snoozed_until=timezone.now() + timedelta(hours=1),
         )
         res = self.client.get(self.url)
-        titles = [t['title'] for t in res.data]
-        self.assertIn('Visible task', titles)
-        self.assertNotIn('Snoozed task', titles)
+        titles = [t["title"] for t in res.data]
+        self.assertIn("Visible task", titles)
+        self.assertNotIn("Snoozed task", titles)
         self.assertEqual(len(titles), 1)
 
     def test_default_list_excludes_future_deferred(self):
-        make_task(self.user, title='Visible task')
+        make_task(self.user, title="Visible task")
         make_task(
             self.user,
-            title='Deferred task',
+            title="Deferred task",
             deferred_until=timezone.now() + timedelta(days=3),
         )
         res = self.client.get(self.url)
-        titles = [t['title'] for t in res.data]
-        self.assertNotIn('Deferred task', titles)
+        titles = [t["title"] for t in res.data]
+        self.assertNotIn("Deferred task", titles)
 
     def test_past_snoozed_resurfaces(self):
         make_task(
             self.user,
-            title='Past snooze',
+            title="Past snooze",
             snoozed_until=timezone.now() - timedelta(minutes=5),
         )
         res = self.client.get(self.url)
-        titles = [t['title'] for t in res.data]
-        self.assertIn('Past snooze', titles)
+        titles = [t["title"] for t in res.data]
+        self.assertIn("Past snooze", titles)
 
     def test_filter_deferred_returns_only_currently_deferred(self):
-        make_task(self.user, title='Visible task')
+        make_task(self.user, title="Visible task")
         make_task(
             self.user,
-            title='Snoozed task',
+            title="Snoozed task",
             snoozed_until=timezone.now() + timedelta(hours=1),
         )
         make_task(
             self.user,
-            title='Deferred task',
+            title="Deferred task",
             deferred_until=timezone.now() + timedelta(days=3),
         )
         make_task(
             self.user,
-            title='Past defer',
+            title="Past defer",
             deferred_until=timezone.now() - timedelta(minutes=5),
         )
-        res = self.client.get(self.url, {'filter': 'deferred'})
-        titles = [t['title'] for t in res.data]
-        self.assertEqual(titles, ['Deferred task'])
+        res = self.client.get(self.url, {"filter": "deferred"})
+        titles = [t["title"] for t in res.data]
+        self.assertEqual(titles, ["Deferred task"])
 
     def test_include_hidden_returns_everything(self):
-        make_task(self.user, title='Visible task')
+        make_task(self.user, title="Visible task")
         make_task(
             self.user,
-            title='Snoozed task',
+            title="Snoozed task",
             snoozed_until=timezone.now() + timedelta(hours=1),
         )
         make_task(
             self.user,
-            title='Deferred task',
+            title="Deferred task",
             deferred_until=timezone.now() + timedelta(days=3),
         )
-        res = self.client.get(self.url, {'include_hidden': '1'})
-        titles = sorted(t['title'] for t in res.data)
-        self.assertEqual(titles, ['Deferred task', 'Snoozed task', 'Visible task'])
+        res = self.client.get(self.url, {"include_hidden": "1"})
+        titles = sorted(t["title"] for t in res.data)
+        self.assertEqual(titles, ["Deferred task", "Snoozed task", "Visible task"])
 
     def test_list_serializer_exposes_new_fields(self):
         snooze = timezone.now() + timedelta(hours=2)
         make_task(
             self.user,
-            title='Visible task',
-            next_action='Open findings doc',
+            title="Visible task",
+            next_action="Open findings doc",
         )
         # Add a hidden task to confirm fields surface via include_hidden too.
         make_task(
             self.user,
-            title='Snoozed task',
+            title="Snoozed task",
             snoozed_until=snooze,
         )
-        res = self.client.get(self.url, {'include_hidden': '1'})
-        by_title = {t['title']: t for t in res.data}
-        self.assertEqual(by_title['Visible task']['next_action'], 'Open findings doc')
-        self.assertIsNone(by_title['Visible task']['snoozed_until'])
-        self.assertIsNotNone(by_title['Snoozed task']['snoozed_until'])
+        res = self.client.get(self.url, {"include_hidden": "1"})
+        by_title = {t["title"]: t for t in res.data}
+        self.assertEqual(by_title["Visible task"]["next_action"], "Open findings doc")
+        self.assertIsNone(by_title["Visible task"]["snoozed_until"])
+        self.assertIsNotNone(by_title["Snoozed task"]["snoozed_until"])
 
 
 class TaskUpdateHiddenFieldsTest(APITestCase):
@@ -125,27 +131,27 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.task = make_task(self.user, title='Submit Q2 findings')
+        self.task = make_task(self.user, title="Submit Q2 findings")
 
     def test_patch_writes_next_action(self):
-        url = reverse('task-detail', args=[self.task.pk])
-        res = self.client.patch(url, {'next_action': 'Open findings doc'}, format='json')
+        url = reverse("task-detail", args=[self.task.pk])
+        res = self.client.patch(url, {"next_action": "Open findings doc"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
-        self.assertEqual(self.task.next_action, 'Open findings doc')
+        self.assertEqual(self.task.next_action, "Open findings doc")
 
     def test_patch_writes_snoozed_until(self):
         snooze = timezone.now() + timedelta(hours=12)
-        url = reverse('task-detail', args=[self.task.pk])
-        res = self.client.patch(url, {'snoozed_until': snooze.isoformat()}, format='json')
+        url = reverse("task-detail", args=[self.task.pk])
+        res = self.client.patch(url, {"snoozed_until": snooze.isoformat()}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
         self.assertIsNotNone(self.task.snoozed_until)
 
     def test_patch_writes_deferred_until(self):
         defer = timezone.now() + timedelta(days=4)
-        url = reverse('task-detail', args=[self.task.pk])
-        res = self.client.patch(url, {'deferred_until': defer.isoformat()}, format='json')
+        url = reverse("task-detail", args=[self.task.pk])
+        res = self.client.patch(url, {"deferred_until": defer.isoformat()}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
         self.assertIsNotNone(self.task.deferred_until)
@@ -153,8 +159,8 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
     def test_patch_clears_snoozed_until_with_null(self):
         self.task.snoozed_until = timezone.now() + timedelta(hours=1)
         self.task.save()
-        url = reverse('task-detail', args=[self.task.pk])
-        res = self.client.patch(url, {'snoozed_until': None}, format='json')
+        url = reverse("task-detail", args=[self.task.pk])
+        res = self.client.patch(url, {"snoozed_until": None}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
         self.assertIsNone(self.task.snoozed_until)
@@ -163,11 +169,11 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
         from core.models import JobContext
         from tasks.models import Project
 
-        ctx = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
-        project = Project.objects.create(title='Docs refresh', context=ctx, created_by=self.user)
-        url = reverse('task-detail', args=[self.task.pk])
+        ctx = JobContext.objects.create(slug="canonical", name="Canonical", created_by=self.user)
+        project = Project.objects.create(title="Docs refresh", context=ctx, created_by=self.user)
+        url = reverse("task-detail", args=[self.task.pk])
 
-        res = self.client.patch(url, {'project_id': project.pk}, format='json')
+        res = self.client.patch(url, {"project_id": project.pk}, format="json")
 
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.task.refresh_from_db()
@@ -177,11 +183,11 @@ class TaskUpdateHiddenFieldsTest(APITestCase):
     def test_cannot_link_other_users_project(self):
         from tasks.models import Project
 
-        other = make_user(email='other-project@example.com')
-        project = Project.objects.create(title='Private work', created_by=other)
-        url = reverse('task-detail', args=[self.task.pk])
+        other = make_user(email="other-project@example.com")
+        project = Project.objects.create(title="Private work", created_by=other)
+        url = reverse("task-detail", args=[self.task.pk])
 
-        res = self.client.patch(url, {'project_id': project.pk}, format='json')
+        res = self.client.patch(url, {"project_id": project.pk}, format="json")
 
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
         self.task.refresh_from_db()
@@ -197,16 +203,16 @@ class ProjectApiTest(APITestCase):
     def test_project_list_is_scoped_to_user_and_legacy_unowned_projects(self):
         from tasks.models import Project
 
-        mine = Project.objects.create(title='My project', created_by=self.user)
-        legacy = Project.objects.create(title='Legacy project')
-        other = make_user(email='other-project-list@example.com')
-        Project.objects.create(title='Other project', created_by=other)
-        Project.objects.create(title='Archived project', created_by=self.user, status='archived')
+        mine = Project.objects.create(title="My project", created_by=self.user)
+        legacy = Project.objects.create(title="Legacy project")
+        other = make_user(email="other-project-list@example.com")
+        Project.objects.create(title="Other project", created_by=other)
+        Project.objects.create(title="Archived project", created_by=self.user, status="archived")
 
-        res = self.client.get(reverse('project-list'))
+        res = self.client.get(reverse("project-list"))
 
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        ids = {project['id'] for project in res.data}
+        ids = {project["id"] for project in res.data}
         self.assertIn(mine.id, ids)
         self.assertIn(legacy.id, ids)
         self.assertEqual(len(ids), 2)
@@ -214,26 +220,26 @@ class ProjectApiTest(APITestCase):
     def test_project_create_sets_owner(self):
         from tasks.models import Project
 
-        res = self.client.post(reverse('project-create'), {'title': 'Launch polish'}, format='json')
+        res = self.client.post(reverse("project-create"), {"title": "Launch polish"}, format="json")
 
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
-        project = Project.objects.get(pk=res.data['id'])
+        project = Project.objects.get(pk=res.data["id"])
         self.assertEqual(project.created_by_id, self.user.id)
 
     def test_task_create_cannot_link_other_users_project(self):
         from tasks.models import Project
 
-        other = make_user(email='other-project-create@example.com')
-        project = Project.objects.create(title='Private work', created_by=other)
+        other = make_user(email="other-project-create@example.com")
+        project = Project.objects.create(title="Private work", created_by=other)
 
         res = self.client.post(
-            reverse('task-create'),
-            {'title': 'Review private work', 'priority': 3, 'project_id': project.pk},
-            format='json',
+            reverse("task-create"),
+            {"title": "Review private work", "priority": 3, "project_id": project.pk},
+            format="json",
         )
 
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertFalse(Task.objects.filter(title='Review private work').exists())
+        self.assertFalse(Task.objects.filter(title="Review private work").exists())
 
 
 class CaptureAutoDoneTest(APITestCase):
@@ -243,45 +249,49 @@ class CaptureAutoDoneTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.context = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
-        self.url = reverse('capture-process')
+        self.context = JobContext.objects.create(
+            slug="canonical", name="Canonical", created_by=self.user
+        )
+        self.url = reverse("capture-process")
 
     def _testing_config(self, key, default=None, cast=None):
-        if key == 'IS_CLAUDE_TESTING':
+        if key == "IS_CLAUDE_TESTING":
             return True
         return default
 
     def test_done_capture_is_saved_completed_without_preview(self):
         from intelligence.models import AIInteraction
 
-        with patch('intelligence.api.capture_views.config', side_effect=self._testing_config):
+        with patch("intelligence.api.capture_views.config", side_effect=self._testing_config):
             res = self.client.post(
                 self.url,
-                {'raw': 'closed the PR for project docs', 'job_context': self.context.slug},
-                format='json',
+                {"raw": "closed the PR for project docs", "job_context": self.context.slug},
+                format="json",
             )
 
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data['previews'], [])
-        self.assertEqual(len(res.data['auto_completed']), 1)
+        self.assertEqual(res.data["previews"], [])
+        self.assertEqual(len(res.data["auto_completed"]), 1)
 
         task = Task.objects.get(created_by=self.user)
-        self.assertEqual(task.status, 'completed')
+        self.assertEqual(task.status, "completed")
         self.assertIsNotNone(task.completed_at)
-        self.assertEqual(task.completion_signal, 'closed the PR for project docs')
-        self.assertEqual(AIInteraction.objects.filter(user=self.user, outcome='confirmed').count(), 1)
+        self.assertEqual(task.completion_signal, "closed the PR for project docs")
+        self.assertEqual(
+            AIInteraction.objects.filter(user=self.user, outcome="confirmed").count(), 1
+        )
 
     def test_future_capture_still_returns_preview(self):
-        with patch('intelligence.api.capture_views.config', side_effect=self._testing_config):
+        with patch("intelligence.api.capture_views.config", side_effect=self._testing_config):
             res = self.client.post(
                 self.url,
-                {'raw': 'close the PR for project docs', 'job_context': self.context.slug},
-                format='json',
+                {"raw": "close the PR for project docs", "job_context": self.context.slug},
+                format="json",
             )
 
         self.assertEqual(res.status_code, status.HTTP_200_OK)
-        self.assertEqual(res.data['auto_completed'], [])
-        self.assertEqual(len(res.data['previews']), 1)
+        self.assertEqual(res.data["auto_completed"], [])
+        self.assertEqual(len(res.data["previews"]), 1)
         self.assertFalse(Task.objects.filter(created_by=self.user).exists())
 
 
@@ -290,41 +300,41 @@ class SubTaskCreateTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.parent = make_task(self.user, title='Ship onboarding doc')
+        self.parent = make_task(self.user, title="Ship onboarding doc")
 
     def test_create_subtask(self):
-        url = reverse('subtask-create', args=[self.parent.pk])
-        res = self.client.post(url, {'title': 'Draft intro section', 'order': 1}, format='json')
+        url = reverse("subtask-create", args=[self.parent.pk])
+        res = self.client.post(url, {"title": "Draft intro section", "order": 1}, format="json")
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(res.data['title'], 'Draft intro section')
+        self.assertEqual(res.data["title"], "Draft intro section")
         self.assertEqual(self.parent.subtasks.count(), 1)
         sub = self.parent.subtasks.first()
         self.assertEqual(sub.parent_id, self.parent.id)
         self.assertEqual(sub.order, 1)
 
     def test_subtask_excluded_from_top_level_list(self):
-        url = reverse('subtask-create', args=[self.parent.pk])
-        self.client.post(url, {'title': 'Draft intro section'}, format='json')
-        list_res = self.client.get(reverse('task-list'))
-        titles = [t['title'] for t in list_res.data]
-        self.assertIn('Ship onboarding doc', titles)
-        self.assertNotIn('Draft intro section', titles)
+        url = reverse("subtask-create", args=[self.parent.pk])
+        self.client.post(url, {"title": "Draft intro section"}, format="json")
+        list_res = self.client.get(reverse("task-list"))
+        titles = [t["title"] for t in list_res.data]
+        self.assertIn("Ship onboarding doc", titles)
+        self.assertNotIn("Draft intro section", titles)
 
     def test_cannot_create_subtask_under_subtask(self):
-        first_url = reverse('subtask-create', args=[self.parent.pk])
-        res = self.client.post(first_url, {'title': 'Draft intro section'}, format='json')
-        child_id = res.data['id']
-        nested_url = reverse('subtask-create', args=[child_id])
-        nested = self.client.post(nested_url, {'title': 'Tiny bullet point'}, format='json')
+        first_url = reverse("subtask-create", args=[self.parent.pk])
+        res = self.client.post(first_url, {"title": "Draft intro section"}, format="json")
+        child_id = res.data["id"]
+        nested_url = reverse("subtask-create", args=[child_id])
+        nested = self.client.post(nested_url, {"title": "Tiny bullet point"}, format="json")
         self.assertEqual(nested.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_serializer_rejects_extra_fields(self):
-        url = reverse('subtask-create', args=[self.parent.pk])
+        url = reverse("subtask-create", args=[self.parent.pk])
         # Passing a deadline should be silently dropped (not on the whitelist).
         res = self.client.post(
             url,
-            {'title': 'Draft intro section', 'deadline': '2030-01-01T00:00:00Z', 'priority': 1},
-            format='json',
+            {"title": "Draft intro section", "deadline": "2030-01-01T00:00:00Z", "priority": 1},
+            format="json",
         )
         self.assertEqual(res.status_code, status.HTTP_201_CREATED)
         sub = self.parent.subtasks.first()
@@ -332,22 +342,23 @@ class SubTaskCreateTest(APITestCase):
         self.assertEqual(sub.priority, 3)  # default
 
     def test_cannot_create_subtask_on_other_users_task(self):
-        other = make_user(email='other@example.com')
-        other_task = make_task(other, title='Other persons task')
-        url = reverse('subtask-create', args=[other_task.pk])
-        res = self.client.post(url, {'title': 'Sneaky subtask'}, format='json')
+        other = make_user(email="other@example.com")
+        other_task = make_task(other, title="Other persons task")
+        url = reverse("subtask-create", args=[other_task.pk])
+        res = self.client.post(url, {"title": "Sneaky subtask"}, format="json")
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
 
     def test_subtask_inherits_parent_context_and_project(self):
         from core.models import JobContext
         from tasks.models import Project
-        ctx = JobContext.objects.create(slug='canonical', name='Canonical', created_by=self.user)
-        proj = Project.objects.create(title='Onboarding', context=ctx, created_by=self.user)
+
+        ctx = JobContext.objects.create(slug="canonical", name="Canonical", created_by=self.user)
+        proj = Project.objects.create(title="Onboarding", context=ctx, created_by=self.user)
         self.parent.context = ctx
         self.parent.project = proj
         self.parent.save()
-        url = reverse('subtask-create', args=[self.parent.pk])
-        self.client.post(url, {'title': 'Draft intro section'}, format='json')
+        url = reverse("subtask-create", args=[self.parent.pk])
+        self.client.post(url, {"title": "Draft intro section"}, format="json")
         sub = self.parent.subtasks.first()
         self.assertEqual(sub.context_id, ctx.id)
         self.assertEqual(sub.project_id, proj.id)
@@ -358,44 +369,44 @@ class TaskPromoteDemoteTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.parent = make_task(self.user, title='Top level')
-        self.sub = make_task(self.user, title='Existing subtask', parent=self.parent)
+        self.parent = make_task(self.user, title="Top level")
+        self.sub = make_task(self.user, title="Existing subtask", parent=self.parent)
 
     def test_promote_subtask_to_top_level(self):
-        url = reverse('task-detail', args=[self.sub.pk])
-        res = self.client.patch(url, {'parent': None}, format='json')
+        url = reverse("task-detail", args=[self.sub.pk])
+        res = self.client.patch(url, {"parent": None}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.sub.refresh_from_db()
         self.assertIsNone(self.sub.parent_id)
 
     def test_demote_top_level_to_subtask(self):
-        other_top = make_task(self.user, title='Another top level')
-        url = reverse('task-detail', args=[other_top.pk])
-        res = self.client.patch(url, {'parent': self.parent.pk}, format='json')
+        other_top = make_task(self.user, title="Another top level")
+        url = reverse("task-detail", args=[other_top.pk])
+        res = self.client.patch(url, {"parent": self.parent.pk}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         other_top.refresh_from_db()
         self.assertEqual(other_top.parent_id, self.parent.id)
 
     def test_demote_blocked_if_task_has_subtasks(self):
         # self.parent already has a subtask, so cannot become a subtask itself.
-        another_top = make_task(self.user, title='Would-be parent')
-        url = reverse('task-detail', args=[self.parent.pk])
-        res = self.client.patch(url, {'parent': another_top.pk}, format='json')
+        another_top = make_task(self.user, title="Would-be parent")
+        url = reverse("task-detail", args=[self.parent.pk])
+        res = self.client.patch(url, {"parent": another_top.pk}, format="json")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_demote_blocked_under_subtask(self):
         # Setting parent to another subtask would create depth 2.
-        loose = make_task(self.user, title='Loose task')
-        url = reverse('task-detail', args=[loose.pk])
-        res = self.client.patch(url, {'parent': self.sub.pk}, format='json')
+        loose = make_task(self.user, title="Loose task")
+        url = reverse("task-detail", args=[loose.pk])
+        res = self.client.patch(url, {"parent": self.sub.pk}, format="json")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_cannot_demote_under_other_users_task(self):
-        other = make_user(email='other@example.com')
-        other_top = make_task(other, title='Other persons top')
-        loose = make_task(self.user, title='My loose task')
-        url = reverse('task-detail', args=[loose.pk])
-        res = self.client.patch(url, {'parent': other_top.pk}, format='json')
+        other = make_user(email="other@example.com")
+        other_top = make_task(other, title="Other persons top")
+        loose = make_task(self.user, title="My loose task")
+        url = reverse("task-detail", args=[loose.pk])
+        res = self.client.patch(url, {"parent": other_top.pk}, format="json")
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
 
@@ -404,26 +415,26 @@ class TaskDeleteTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.task = make_task(self.user, title='Delete me')
+        self.task = make_task(self.user, title="Delete me")
 
     def test_owner_can_delete(self):
-        url = reverse('task-detail', args=[self.task.pk])
+        url = reverse("task-detail", args=[self.task.pk])
         res = self.client.delete(url)
         self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Task.objects.filter(pk=self.task.pk).exists())
 
     def test_other_user_cannot_delete(self):
-        other = make_user(email='other@example.com')
+        other = make_user(email="other@example.com")
         client = APIClient()
         client.force_authenticate(user=other)
-        url = reverse('task-detail', args=[self.task.pk])
+        url = reverse("task-detail", args=[self.task.pk])
         res = client.delete(url)
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertTrue(Task.objects.filter(pk=self.task.pk).exists())
 
     def test_delete_parent_cascades_to_subtasks(self):
-        sub = make_task(self.user, title='Subtask', parent=self.task)
-        url = reverse('task-detail', args=[self.task.pk])
+        sub = make_task(self.user, title="Subtask", parent=self.task)
+        url = reverse("task-detail", args=[self.task.pk])
         res = self.client.delete(url)
         self.assertEqual(res.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Task.objects.filter(pk=sub.pk).exists())
@@ -434,12 +445,12 @@ class TaskOrderPatchTest(APITestCase):
         self.user = make_user()
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
-        self.parent = make_task(self.user, title='Parent')
-        self.sub = make_task(self.user, title='Sub', parent=self.parent, order=0)
+        self.parent = make_task(self.user, title="Parent")
+        self.sub = make_task(self.user, title="Sub", parent=self.parent, order=0)
 
     def test_patch_order_persists(self):
-        url = reverse('task-detail', args=[self.sub.pk])
-        res = self.client.patch(url, {'order': 5}, format='json')
+        url = reverse("task-detail", args=[self.sub.pk])
+        res = self.client.patch(url, {"order": 5}, format="json")
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.sub.refresh_from_db()
         self.assertEqual(self.sub.order, 5)
@@ -451,18 +462,18 @@ class HighStakesCapTest(APITestCase):
         self.client = APIClient()
         self.client.force_authenticate(user=self.user)
 
-    def _flag(self, task, reason=''):
-        url = reverse('task-detail', args=[task.pk])
+    def _flag(self, task, reason=""):
+        url = reverse("task-detail", args=[task.pk])
         return self.client.patch(
             url,
-            {'is_high_stakes': True, 'stakes_reason': reason},
-            format='json',
+            {"is_high_stakes": True, "stakes_reason": reason},
+            format="json",
         )
 
     def test_can_flag_up_to_three(self):
-        tasks = [make_task(self.user, title=f'Task {i}') for i in range(3)]
+        tasks = [make_task(self.user, title=f"Task {i}") for i in range(3)]
         for t in tasks:
-            res = self._flag(t, reason='matters')
+            res = self._flag(t, reason="matters")
             self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(
             Task.objects.filter(created_by=self.user, is_high_stakes=True).count(),
@@ -470,37 +481,37 @@ class HighStakesCapTest(APITestCase):
         )
 
     def test_fourth_flag_blocked(self):
-        tasks = [make_task(self.user, title=f'Task {i}') for i in range(4)]
+        tasks = [make_task(self.user, title=f"Task {i}") for i in range(4)]
         for t in tasks[:3]:
             self._flag(t)
         res = self._flag(tasks[3])
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('is_high_stakes', res.data)
+        self.assertIn("is_high_stakes", res.data)
 
     def test_completed_high_stakes_does_not_count(self):
-        tasks = [make_task(self.user, title=f'Task {i}') for i in range(3)]
+        tasks = [make_task(self.user, title=f"Task {i}") for i in range(3)]
         for t in tasks:
             self._flag(t)
         # Mark one completed, freeing a slot.
-        url = reverse('task-detail', args=[tasks[0].pk])
-        self.client.patch(url, {'status': 'completed'}, format='json')
+        url = reverse("task-detail", args=[tasks[0].pk])
+        self.client.patch(url, {"status": "completed"}, format="json")
 
-        new_task = make_task(self.user, title='New high stakes')
+        new_task = make_task(self.user, title="New high stakes")
         res = self._flag(new_task)
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
     def test_subtask_cannot_be_high_stakes(self):
-        parent = make_task(self.user, title='Parent')
-        sub = make_task(self.user, title='Sub', parent=parent)
+        parent = make_task(self.user, title="Parent")
+        sub = make_task(self.user, title="Sub", parent=parent)
         res = self._flag(sub)
         self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
 
     def test_other_users_high_stakes_do_not_count(self):
-        other = make_user(email='other@example.com')
+        other = make_user(email="other@example.com")
         for i in range(3):
-            t = make_task(other, title=f'Other {i}', is_high_stakes=True)
+            t = make_task(other, title=f"Other {i}", is_high_stakes=True)
             t.save()
-        my_task = make_task(self.user, title='Mine')
+        my_task = make_task(self.user, title="Mine")
         res = self._flag(my_task)
         self.assertEqual(res.status_code, status.HTTP_200_OK)
 
@@ -508,12 +519,13 @@ class HighStakesCapTest(APITestCase):
 class TaskDepthGuardTest(APITestCase):
     def setUp(self):
         self.user = make_user()
-        self.parent = make_task(self.user, title='Top level')
-        self.sub = make_task(self.user, title='Existing subtask', parent=self.parent)
+        self.parent = make_task(self.user, title="Top level")
+        self.sub = make_task(self.user, title="Existing subtask", parent=self.parent)
 
     def test_save_rejects_depth_two(self):
         from django.core.exceptions import ValidationError
-        leaf = Task(title='Would be grandchild', parent=self.sub, created_by=self.user)
+
+        leaf = Task(title="Would be grandchild", parent=self.sub, created_by=self.user)
         with self.assertRaises(ValidationError):
             leaf.save()
 
@@ -527,21 +539,12 @@ class TaskDepthGuardTest(APITestCase):
 #   3. The active->completed transition keeps the silent auto-clear in save()
 #      so completing an active boss-task just clears the flag, no error.
 
-from django.core.exceptions import ValidationError
-from django.test import TestCase
-from hypothesis import HealthCheck, given, settings
-from hypothesis import strategies as st
-from hypothesis.extra.django import TestCase as HypothesisTestCase
-from mixer.backend.django import mixer
-
-from tasks.models import TaskStatus
-
 
 class BossOfDaySubtaskValidationTest(TestCase):
     """Subtasks cannot be boss-of-day. Mirrors the existing is_high_stakes rule."""
 
     def setUp(self):
-        self.user = make_user(email='boss-subtask@example.com')
+        self.user = make_user(email="boss-subtask@example.com")
         self.parent = mixer.blend(
             Task,
             title=mixer.faker.sentence(nb_words=3),
@@ -551,19 +554,19 @@ class BossOfDaySubtaskValidationTest(TestCase):
 
     def test_subtask_boss_of_day_raises(self):
         subtask = Task(
-            title='Sub problem',
+            title="Sub problem",
             parent=self.parent,
             created_by=self.user,
             is_boss_of_day=True,
         )
         with self.assertRaises(ValidationError) as cm:
             subtask.full_clean()
-        self.assertIn('is_boss_of_day', cm.exception.message_dict)
-        self.assertIn('Subtasks cannot be boss', str(cm.exception.message_dict['is_boss_of_day']))
+        self.assertIn("is_boss_of_day", cm.exception.message_dict)
+        self.assertIn("Subtasks cannot be boss", str(cm.exception.message_dict["is_boss_of_day"]))
 
     def test_top_level_boss_of_day_allowed(self):
         top = Task(
-            title='Top problem',
+            title="Top problem",
             created_by=self.user,
             is_boss_of_day=True,
         )
@@ -577,10 +580,10 @@ class BossOfDaySubtaskHypothesisTest(HypothesisTestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.user = make_user(email='boss-subtask-hyp@example.com')
+        cls.user = make_user(email="boss-subtask-hyp@example.com")
         cls.parent = mixer.blend(
             Task,
-            title='Parent for hypothesis',
+            title="Parent for hypothesis",
             created_by=cls.user,
             parent=None,
         )
@@ -610,7 +613,7 @@ class BossOfDayCompletedValidationTest(TestCase):
     """Already-completed tasks cannot be promoted to boss-of-day."""
 
     def setUp(self):
-        self.user = make_user(email='boss-completed@example.com')
+        self.user = make_user(email="boss-completed@example.com")
 
     def test_promote_completed_task_raises(self):
         task = mixer.blend(
@@ -628,8 +631,8 @@ class BossOfDayCompletedValidationTest(TestCase):
 
         with self.assertRaises(ValidationError) as cm:
             task.full_clean()
-        self.assertIn('is_boss_of_day', cm.exception.message_dict)
-        self.assertIn('Completed tasks', str(cm.exception.message_dict['is_boss_of_day']))
+        self.assertIn("is_boss_of_day", cm.exception.message_dict)
+        self.assertIn("Completed tasks", str(cm.exception.message_dict["is_boss_of_day"]))
 
     def test_active_to_completed_keeps_boss_flag_for_training(self):
         """Completing a boss-of-day task RETAINS the flag as training history."""
@@ -682,7 +685,7 @@ class BossOfDayDeferSnoozeClearTest(TestCase):
     focus and hidden from today's list."""
 
     def setUp(self):
-        self.user = make_user(email='boss-defer@example.com')
+        self.user = make_user(email="boss-defer@example.com")
 
     def _boss_task(self):
         return mixer.blend(
@@ -734,12 +737,12 @@ class BossOfDayBulkClearPreservesCompletedTest(TestCase):
     preserve completed boss history (training data)."""
 
     def setUp(self):
-        self.user = make_user(email='boss-bulk@example.com')
+        self.user = make_user(email="boss-bulk@example.com")
 
     def test_promoting_new_active_boss_preserves_completed_boss(self):
         old_completed = mixer.blend(
             Task,
-            title='Old completed boss',
+            title="Old completed boss",
             created_by=self.user,
             parent=None,
             status=TaskStatus.COMPLETED,
@@ -748,7 +751,7 @@ class BossOfDayBulkClearPreservesCompletedTest(TestCase):
         )
         old_active = mixer.blend(
             Task,
-            title='Old still-active boss',
+            title="Old still-active boss",
             created_by=self.user,
             parent=None,
             status=TaskStatus.ACTIVE,
@@ -756,7 +759,7 @@ class BossOfDayBulkClearPreservesCompletedTest(TestCase):
         )
         new = mixer.blend(
             Task,
-            title='New boss today',
+            title="New boss today",
             created_by=self.user,
             parent=None,
             status=TaskStatus.ACTIVE,
@@ -773,11 +776,11 @@ class BossOfDayBulkClearPreservesCompletedTest(TestCase):
 
         self.assertTrue(
             old_completed.is_boss_of_day,
-            'completed boss must keep flag — bulk-clear should exclude completed rows',
+            "completed boss must keep flag — bulk-clear should exclude completed rows",
         )
         self.assertFalse(
             old_active.is_boss_of_day,
-            'previously-active boss must be cleared so only one active boss exists',
+            "previously-active boss must be cleared so only one active boss exists",
         )
         self.assertTrue(new.is_boss_of_day)
 
@@ -786,14 +789,14 @@ class ClearBossOfDayCeleryTest(TestCase):
     """The midnight Celery wipe clears active boss flags but preserves completed ones."""
 
     def setUp(self):
-        self.user = make_user(email='boss-celery@example.com')
+        self.user = make_user(email="boss-celery@example.com")
 
     def test_celery_clear_preserves_completed_boss(self):
         from tasks.tasks import clear_boss_of_day
 
         completed_boss = mixer.blend(
             Task,
-            title='Yesterday completed boss',
+            title="Yesterday completed boss",
             created_by=self.user,
             parent=None,
             status=TaskStatus.COMPLETED,
@@ -802,7 +805,7 @@ class ClearBossOfDayCeleryTest(TestCase):
         )
         active_boss = mixer.blend(
             Task,
-            title='Yesterday active boss',
+            title="Yesterday active boss",
             created_by=self.user,
             parent=None,
             status=TaskStatus.ACTIVE,
@@ -813,6 +816,6 @@ class ClearBossOfDayCeleryTest(TestCase):
 
         completed_boss.refresh_from_db()
         active_boss.refresh_from_db()
-        self.assertEqual(result['cleared'], 1)
+        self.assertEqual(result["cleared"], 1)
         self.assertTrue(completed_boss.is_boss_of_day)
         self.assertFalse(active_boss.is_boss_of_day)

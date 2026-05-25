@@ -248,4 +248,3 @@ The goal is to improve information hierarchy without drifting away from the repo
 4. Re-style `RecentTransactions` for stronger center-lane presence.
 5. Compress `AnalysisAccordion` empty and collapsed states.
 6. Re-evaluate whether the full envelope grid still belongs on the main page.
-

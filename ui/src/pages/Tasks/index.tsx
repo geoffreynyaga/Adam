@@ -13,9 +13,10 @@ import { ProjectDrawer } from '@/components/tasks/ProjectDrawer';
 import { TaskEmptyState } from './TaskEmptyState';
 import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
-import { getDeferredTasks, getTasks } from '@/api/tasks.api';
+import { getDeferredTasks, getTask, getTasks } from '@/api/tasks.api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 // ─── Processing phrases ───────────────────────────────────────────────────────
@@ -179,6 +180,7 @@ function saveCaptureCache(result: ProcessCaptureResponse | null) {
 
 export function Tasks() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [viewMode, setViewMode] = useState<'active' | 'deferred'>('active');
   const { data: apiTasks = [], isLoading: tasksLoading } = useQuery({
     queryKey: ['tasks', viewMode],
@@ -192,6 +194,7 @@ export function Tasks() {
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [visibleTaskCount, setVisibleTaskCount] = useState(apiTasks.length);
+  const taskParam = searchParams.get('task');
 
   // ── Capture pipeline state ──────────────────────────────────────────────────
   const [captureProcessing, setCaptureProcessing] = useState(false);
@@ -203,6 +206,42 @@ export function Tasks() {
   function updateCaptureResult(result: ProcessCaptureResponse | null) {
     setCaptureResult(result);
     saveCaptureCache(result);
+  }
+
+  useEffect(() => {
+    if (!taskParam) return;
+
+    const cached = apiTasks.find(task => task.id === taskParam);
+    if (cached) {
+      setEditingTask(cached);
+      return;
+    }
+
+    let cancelled = false;
+    getTask(taskParam)
+      .then(task => {
+        if (!cancelled) setEditingTask(task);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          const next = new URLSearchParams(searchParams);
+          next.delete('task');
+          setSearchParams(next, { replace: true });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [apiTasks, searchParams, setSearchParams, taskParam]);
+
+  function closeTaskPanel() {
+    setEditingTask(null);
+    if (taskParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('task');
+      setSearchParams(next, { replace: true });
+    }
   }
 
   const handleCapture = async (payload: CapturePayload) => {
@@ -355,7 +394,7 @@ export function Tasks() {
     <ProjectDrawer open={newProjectOpen} onClose={() => setNewProjectOpen(false)} />
     <EditTaskPanel
       task={editingTask}
-      onClose={() => setEditingTask(null)}
+      onClose={closeTaskPanel}
       onTaskChanged={setEditingTask}
     />
     </>

@@ -13,7 +13,7 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 
-@shared_task(name='focus.complete_meeting_sessions')
+@shared_task(name="focus.complete_meeting_sessions")
 def complete_meeting_sessions() -> dict:
     """
     Find running FocusSessions of kind='meeting' whose linked meeting has ended,
@@ -33,7 +33,7 @@ def complete_meeting_sessions() -> dict:
         status=FocusSession.Status.RUNNING,
         meeting__ends_at__lte=now,
         meeting__isnull=False,
-    ).select_related('meeting')
+    ).select_related("meeting")
 
     updated = 0
     for session in sessions:
@@ -42,8 +42,8 @@ def complete_meeting_sessions() -> dict:
         session.status = FocusSession.Status.COMPLETED
         session.elapsed_seconds = max(0, duration_seconds)
         session.ended_at = meeting.ends_at
-        session.save(update_fields=['status', 'elapsed_seconds', 'ended_at', 'updated_at'])
+        session.save(update_fields=["status", "elapsed_seconds", "ended_at", "updated_at"])
         updated += 1
-        logger.info('FocusSession %d completed for meeting %d', session.pk, meeting.pk)
+        logger.info("FocusSession %d completed for meeting %d", session.pk, meeting.pk)
 
-    return {'completed': updated, 'checked_at': now.isoformat()}
+    return {"completed": updated, "checked_at": now.isoformat()}

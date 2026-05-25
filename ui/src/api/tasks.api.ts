@@ -90,6 +90,11 @@ export async function getDeferredTasks(): Promise<Task[]> {
   return data.map(adaptTask);
 }
 
+export async function getTask(id: string | number): Promise<Task> {
+  const data: ApiTask = await get(`/api/tasks/${id}/`);
+  return adaptTask(data);
+}
+
 export type ProjectStatus = 'active' | 'completed' | 'expired' | 'archived';
 
 export interface ApiProject {

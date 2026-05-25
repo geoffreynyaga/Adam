@@ -5,7 +5,7 @@ from django.utils import timezone
 
 
 class Command(BaseCommand):
-    help = 'Generate nudges for active tasks that are overdue, due today, or due tomorrow.'
+    help = "Generate nudges for active tasks that are overdue, due today, or due tomorrow."
 
     def handle(self, *args, **options):
         from intelligence.services.nudge import generate_nudge_for_task
@@ -17,18 +17,18 @@ class Command(BaseCommand):
             Task.objects.filter(
                 status=TaskStatus.ACTIVE,
                 deadline__lte=tomorrow_end,
-            ).select_related('project', 'nudge')
+            ).select_related("project", "nudge")
         )
 
-        self.stdout.write(f'Found {len(tasks)} task(s) to nudge.')
+        self.stdout.write(f"Found {len(tasks)} task(s) to nudge.")
         ok = 0
         skipped = 0
         for task in tasks:
             result = generate_nudge_for_task(task)
             if result is not None:
                 ok += 1
-                self.stdout.write(f'  [{ok}] {task.title[:60]}')
+                self.stdout.write(f"  [{ok}] {task.title[:60]}")
             else:
                 skipped += 1
 
-        self.stdout.write(self.style.SUCCESS(f'Done. Generated: {ok}, skipped/failed: {skipped}.'))
+        self.stdout.write(self.style.SUCCESS(f"Done. Generated: {ok}, skipped/failed: {skipped}."))
