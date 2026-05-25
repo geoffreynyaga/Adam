@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ADAM Capture Options</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>ADAM Capture</h1>
+        <p>Connect this browser to ADAM.</p>
+      </header>
+
+      <section class="connect-panel">
+        <button id="connect" type="button">Sign in to ADAM</button>
+        <p id="connected-as"></p>
+      </section>
+
+      <form id="options-form">
+        <label>
+          ADAM base URL
+          <input id="baseUrl" name="baseUrl" type="url" required placeholder="https://adam.geoffreynyaga.com" />
+        </label>
+
+        <label>
+          API token
+          <input id="token" name="token" type="password" required autocomplete="off" />
+        </label>
+
+        <label>
+          Default job context
+          <input id="jobContext" name="jobContext" list="job-contexts" required placeholder="personal" />
+          <datalist id="job-contexts"></datalist>
+        </label>
+
+        <div class="actions">
+          <button type="submit">Save</button>
+          <button id="test" type="button">Test</button>
+        </div>
+      </form>
+
+      <p id="status" role="status"></p>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
+</html>

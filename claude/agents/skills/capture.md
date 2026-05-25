@@ -77,6 +77,24 @@ OPTIONAL (omit the field entirely if not applicable — do NOT send null or empt
 
 ---
 
+## Browser Captures
+
+Browser extension captures include a first line like `capture_kind: browser_page`,
+`capture_kind: browser_link`, or `capture_kind: browser_selection`, followed by page
+title, URL, and sometimes selected text.
+
+- Use the page title or selected text to infer the actual task. Never title a task
+  "Create a task from this page" or "Capture browser link".
+- Preserve the URL in `ai_description` for page and link captures.
+- For GitHub PR or issue URLs, title the task as `Review <specific thing> PR/issue`
+  when the title or URL gives enough signal.
+- For Gmail captures, prefer `Reply to email: <selected first line or page title>`.
+  Put selected text and the thread URL in `ai_description`.
+- For selected text, use the selection as the task evidence. If it reads like a note
+  rather than an action, create a follow-up task to review or act on it.
+
+---
+
 ## Examples
 
 ### Single task

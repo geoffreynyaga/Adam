@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Connect ADAM Capture{% endblock %}
+
+{% block nav %}{% endblock %}
+
+{% block content %}
+<div class="bg-white border border-stone-200 rounded-lg p-8 w-full max-w-md">
+  <div class="mb-6">
+    <h1 class="font-[Syne,sans-serif] text-2xl font-bold text-[#111827] leading-snug">
+      Connect ADAM Capture
+    </h1>
+    <p class="mt-2 text-sm text-stone-500">
+      Signed in as {{ user_email }}.
+    </p>
+  </div>
+
+  {% if connect_error %}
+  <div class="space-y-4">
+    <p class="text-sm text-stone-600">
+      {{ connect_error }}
+    </p>
+    <a href="/ui/" class="block w-full text-center py-2.5 bg-[#111827] hover:bg-[#EA580C] text-white font-medium rounded-md text-[15px] transition-colors">
+      Open ADAM
+    </a>
+  </div>
+  {% else %}
+  {% if extension_id %}
+  <div id="pending" class="space-y-4">
+    <p class="text-sm text-stone-600">
+      Connecting your browser extension now.
+    </p>
+    <button id="retry" type="button" class="w-full py-2.5 bg-[#EA580C] hover:bg-[#C2400A] text-white font-medium rounded-md text-[15px] cursor-pointer transition-colors">
+      Try again
+    </button>
+  </div>
+
+  <div id="success" class="hidden space-y-4">
+    <p class="text-sm text-stone-600">
+      Connected. You can close this tab and start capturing pages.
+    </p>
+    <a href="/ui/" class="block w-full text-center py-2.5 bg-[#111827] hover:bg-[#EA580C] text-white font-medium rounded-md text-[15px] transition-colors">
+      Open ADAM
+    </a>
+  </div>
+
+  <div id="failed" class="hidden space-y-4">
+    <p class="text-sm text-stone-600">
+      The extension did not respond. Make sure ADAM Capture is installed, then try again.
+    </p>
+    <button id="copy-token" type="button" class="w-full py-2.5 border border-stone-200 rounded-md text-[15px] font-medium text-stone-700 hover:bg-stone-50 transition-colors">
+      Copy token manually
+    </button>
+  </div>
+  {% else %}
+  <div class="space-y-4">
+    <p class="text-sm text-stone-600">
+      Open this page from the ADAM Capture extension options so ADAM knows which extension to connect.
+    </p>
+    <button id="copy-token" type="button" class="w-full py-2.5 border border-stone-200 rounded-md text-[15px] font-medium text-stone-700 hover:bg-stone-50 transition-colors">
+      Copy token manually
+    </button>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+
+{{ extension_id|json_script:"extension-id" }}
+{{ token|json_script:"api-token" }}
+{{ base_url|json_script:"base-url" }}
+{{ user_email|json_script:"user-email" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const extensionId = JSON.parse(document.getElementById('extension-id').textContent);
+  const apiToken = JSON.parse(document.getElementById('api-token').textContent);
+  const baseUrl = JSON.parse(document.getElementById('base-url').textContent);
+  const userEmail = JSON.parse(document.getElementById('user-email').textContent);
+
+  const pending = document.getElementById('pending');
+  const success = document.getElementById('success');
+  const failed = document.getElementById('failed');
+  const retry = document.getElementById('retry');
+  const copyToken = document.getElementById('copy-token');
+
+  function show(state) {
+    if (pending) pending.classList.toggle('hidden', state !== 'pending');
+    if (success) success.classList.toggle('hidden', state !== 'success');
+    if (failed) failed.classList.toggle('hidden', state !== 'failed');
+  }
+
+  function connectExtension() {
+    if (!apiToken) {
+      show('failed');
+      return;
+    }
+
+    if (!extensionId || !window.chrome?.runtime?.sendMessage) {
+      show('failed');
+      return;
+    }
+
+    show('pending');
+    chrome.runtime.sendMessage(
+      extensionId,
+      {
+        type: 'ADAM_CONNECT_TOKEN',
+        baseUrl,
+        token: apiToken,
+        userEmail,
+      },
+      (response) => {
+        if (chrome.runtime.lastError || !response?.ok) {
+          show('failed');
+          return;
+        }
+        show('success');
+      },
+    );
+  }
+
+  async function copyTokenManually() {
+    await navigator.clipboard.writeText(apiToken);
+    copyToken.textContent = 'Copied';
+  }
+
+  retry?.addEventListener('click', connectExtension);
+  copyToken?.addEventListener('click', copyTokenManually);
+  connectExtension();
+</script>
+{% endblock %}
