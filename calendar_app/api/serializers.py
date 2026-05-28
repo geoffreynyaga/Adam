@@ -231,6 +231,20 @@ class MeetingDetailSerializer(MeetingListSerializer):
         ]
 
 
+class MeetingSettingsSerializer(serializers.Serializer):
+    """Partial update of a confirmed meeting's job context and meeting-type flags."""
+
+    job_context_slug = serializers.SlugRelatedField(
+        slug_field="slug",
+        queryset=JobContext.objects.all(),
+        source="job_context",
+        required=False,
+        allow_null=True,
+    )
+    is_one_on_one = serializers.BooleanField(required=False)
+    is_recurring = serializers.BooleanField(required=False)
+
+
 class MeetingNotesSerializer(serializers.Serializer):
     notes_markdown = serializers.CharField()
     job_context_slug = serializers.SlugRelatedField(

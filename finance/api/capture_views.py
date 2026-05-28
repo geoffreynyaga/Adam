@@ -83,6 +83,40 @@ FINANCE_DEDUPE_DECISION_TOOL = {
 }
 
 
+def _friendly_anthropic_error(exc: Exception) -> str:
+    """Map Anthropic SDK exceptions to a short user-facing message.
+
+    Hides request bodies, JSON, and request ids from the UI. Logs the raw
+    exception so debugging is still possible from server logs.
+    """
+    logger.warning("anthropic_error: %s: %s", exc.__class__.__name__, exc)
+
+    if isinstance(exc, anthropic.AuthenticationError):
+        return "AI service is not configured. Check the API key."
+    if isinstance(exc, anthropic.RateLimitError):
+        return "AI rate limit reached. Try again in a moment."
+    if isinstance(exc, anthropic.APIConnectionError):
+        return "Could not reach the AI service. Check the network."
+
+    if isinstance(exc, anthropic.BadRequestError):
+        body = getattr(exc, "body", None) or {}
+        inner = body.get("error", {}) if isinstance(body, dict) else {}
+        message = (inner.get("message") or "").lower()
+        if "credit balance" in message or "billing" in message or "purchase credits" in message:
+            return "AI service is out of credits. Top up the Anthropic account to keep capturing."
+        if "context" in message and "token" in message:
+            return "That capture is too long for the AI. Trim it and try again."
+        return "AI service rejected the request. Try rephrasing the capture."
+
+    if isinstance(exc, anthropic.APIStatusError):
+        status = getattr(exc, "status_code", None)
+        if status and 500 <= status < 600:
+            return "AI service is unavailable. Try again in a moment."
+        return "AI service returned an error. Try again."
+
+    return "Could not reach the AI service."
+
+
 def _duplicate_capture_response(duplicate: dict, status: int = 409) -> Response:
     return Response(
         {
@@ -609,29 +643,13 @@ class TransactionCaptureView(APIView):
                     tools=FINANCE_CAPTURE_TOOLS,  # type: ignore[arg-type]
                     messages=[{"role": "user", "content": raw_for_claude}],
                 )
-            except anthropic.AuthenticationError as exc:
-                AIInteraction.objects.create(
-                    user=request.user,
-                    raw_input=raw,
-                    context=JobContext.objects.filter(slug=job_context_slug).first(),
-                    claude_output={},
-                    outcome=AIInteraction.Outcome.ERROR,
-                    error_detail={"exception": "AuthenticationError", "message": str(exc)},
-                )
-                return Response({"error": "AI service is not configured."}, status=503)
-            except anthropic.RateLimitError as exc:
-                AIInteraction.objects.create(
-                    user=request.user,
-                    raw_input=raw,
-                    context=JobContext.objects.filter(slug=job_context_slug).first(),
-                    claude_output={},
-                    outcome=AIInteraction.Outcome.ERROR,
-                    error_detail={"exception": "RateLimitError", "message": str(exc)},
-                )
-                return Response(
-                    {"error": "AI rate limit reached. Try again in a moment."}, status=429
-                )
-            except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
+            except (
+                anthropic.AuthenticationError,
+                anthropic.RateLimitError,
+                anthropic.APIStatusError,
+                anthropic.APIConnectionError,
+            ) as exc:
+                friendly = _friendly_anthropic_error(exc)
                 AIInteraction.objects.create(
                     user=request.user,
                     raw_input=raw,
@@ -640,7 +658,15 @@ class TransactionCaptureView(APIView):
                     outcome=AIInteraction.Outcome.ERROR,
                     error_detail={"exception": exc.__class__.__name__, "message": str(exc)},
                 )
-                return Response({"error": "Could not reach the AI service."}, status=502)
+                if isinstance(exc, anthropic.AuthenticationError):
+                    http_status = 503
+                elif isinstance(exc, anthropic.RateLimitError):
+                    http_status = 429
+                elif isinstance(exc, anthropic.BadRequestError):
+                    http_status = 502
+                else:
+                    http_status = 502
+                return Response({"error": friendly}, status=http_status)
 
         tool_calls, mood_tool_calls, raw_content = _extract_finance_tool_calls(message)
 
@@ -977,7 +1003,7 @@ def _call_claude(raw: str, stable_context: str):
         anthropic.APIStatusError,
         anthropic.APIConnectionError,
     ) as exc:
-        return None, None, str(exc)
+        return None, None, _friendly_anthropic_error(exc)
 
     tool_calls, mood_tool_calls, _raw_content = _extract_finance_tool_calls(message)
     if len(tool_calls) != 1:
@@ -1029,7 +1055,7 @@ def _call_dedupe_decision(parsed_transaction: dict, candidates: list[dict]):
         anthropic.APIStatusError,
         anthropic.APIConnectionError,
     ) as exc:
-        return None, str(exc)
+        return None, _friendly_anthropic_error(exc)
 
     for block in message.content:
         if (

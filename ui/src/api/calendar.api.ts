@@ -17,6 +17,7 @@ export interface Meeting {
   project: { id: number; title: string; slug: string } | null;
   linked_task_id: number | null;
   is_one_on_one: boolean;
+  is_recurring: boolean;
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;
@@ -80,7 +81,9 @@ export async function getMeetingDetail(id: number): Promise<Meeting> {
   return get(`/api/calendar/meetings/${id}/`);
 }
 
-export async function getStagedEvents(params: CalendarRangeParams = {}): Promise<StagedCalendarEvent[]> {
+export async function getStagedEvents(
+  params: CalendarRangeParams = {},
+): Promise<StagedCalendarEvent[]> {
   return get(`/api/calendar/staged-events/${buildRangeQuery(params)}`);
 }
 
@@ -96,7 +99,10 @@ export interface AddMeetingNotesPayload {
   notes_file_path?: string;
 }
 
-export async function saveStagedEventNotes(id: number, payload: SaveNotesPayload): Promise<Meeting> {
+export async function saveStagedEventNotes(
+  id: number,
+  payload: SaveNotesPayload,
+): Promise<Meeting> {
   return post(`/api/calendar/staged-events/${id}/notes/`, payload);
 }
 
@@ -117,7 +123,9 @@ export async function getCalendarSettings(): Promise<CalendarSettings> {
   return get('/api/calendar/settings/');
 }
 
-export async function updateCalendarSettings(payload: { default_job_context?: number | null }): Promise<CalendarSettings> {
+export async function updateCalendarSettings(payload: {
+  default_job_context?: number | null;
+}): Promise<CalendarSettings> {
   return patch('/api/calendar/settings/', payload);
 }
 
@@ -143,8 +151,24 @@ export async function patchMeetingAttendees(
   return patch(`/api/calendar/meetings/${id}/attendees/`, { attendees_json: attendees });
 }
 
-export async function addMeetingNotes(id: number, payload: AddMeetingNotesPayload): Promise<Meeting> {
+export async function addMeetingNotes(
+  id: number,
+  payload: AddMeetingNotesPayload,
+): Promise<Meeting> {
   return post(`/api/calendar/meetings/${id}/notes/`, payload);
+}
+
+export interface MeetingSettingsPayload {
+  job_context_slug?: string | null;
+  is_one_on_one?: boolean;
+  is_recurring?: boolean;
+}
+
+export async function updateMeetingSettings(
+  id: number,
+  payload: MeetingSettingsPayload,
+): Promise<Meeting> {
+  return patch(`/api/calendar/meetings/${id}/settings/`, payload);
 }
 
 export async function searchNoteFiles(query: string): Promise<string[]> {
@@ -152,7 +176,9 @@ export async function searchNoteFiles(query: string): Promise<string[]> {
   return response.matches ?? [];
 }
 
-export async function getMeetingSuggestions(params: { status?: string; meeting?: number } = {}): Promise<MeetingSuggestion[]> {
+export async function getMeetingSuggestions(
+  params: { status?: string; meeting?: number } = {},
+): Promise<MeetingSuggestion[]> {
   const query = new URLSearchParams();
   if (params.status) query.set('status', params.status);
   if (params.meeting != null) query.set('meeting', String(params.meeting));
@@ -216,7 +242,11 @@ export async function updateContactEmail(contactId: string, email: string): Prom
   return patch(`/api/people/contacts/${contactId}/`, { email });
 }
 
-export async function addContactAlias(contactId: string, currentAliases: string, newName: string): Promise<SavedContact> {
+export async function addContactAlias(
+  contactId: string,
+  currentAliases: string,
+  newName: string,
+): Promise<SavedContact> {
   const trimmed = currentAliases.trim();
   const aliases = trimmed ? `${trimmed}, ${newName}` : newName;
   return patch(`/api/people/contacts/${contactId}/`, { aliases });
