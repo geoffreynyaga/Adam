@@ -8,6 +8,7 @@ from .views import (
     MeetingListView,
     MeetingNotesView,
     MeetingRecurrenceSuggestionsView,
+    MeetingSettingsView,
     MeetingSuggestionApproveView,
     MeetingSuggestionDismissView,
     MeetingSuggestionListView,
@@ -30,6 +31,11 @@ urlpatterns = [
         name="calendar-meeting-unattended",
     ),
     path("meetings/<int:pk>/notes/", MeetingNotesView.as_view(), name="calendar-meeting-notes"),
+    path(
+        "meetings/<int:pk>/settings/",
+        MeetingSettingsView.as_view(),
+        name="calendar-meeting-settings",
+    ),
     path(
         "meetings/<int:pk>/attendees/",
         MeetingAttendeesView.as_view(),

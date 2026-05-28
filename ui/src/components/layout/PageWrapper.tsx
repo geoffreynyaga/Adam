@@ -9,6 +9,7 @@ interface PageWrapperProps {
   className?: string;
   headerClassName?: string;
   mainClassName?: string;
+  mobileNativeScroll?: boolean;
 }
 
 export function PageWrapper({
@@ -20,10 +21,15 @@ export function PageWrapper({
   className = '',
   headerClassName = '',
   mainClassName = '',
+  mobileNativeScroll = false,
 }: PageWrapperProps) {
+  const outerHeight = mobileNativeScroll ? 'md:h-full' : 'h-full';
+  const mainScroll = mobileNativeScroll ? 'md:flex-1 md:overflow-y-auto' : 'flex-1 overflow-y-auto';
   return (
-    <div className={`flex flex-col h-full  ${className}`}>
-      <header className={`flex flex-shrink-0 items-center justify-between px-4 py-4 md:px-6 md:py-5 ${headerClassName}`}>
+    <div className={`flex flex-col ${outerHeight} ${className}`}>
+      <header
+        className={`flex flex-shrink-0 items-center justify-between px-4 py-4 md:px-6 md:py-5 ${headerClassName}`}
+      >
         <div className="flex-1 min-w-0">
           <h1
             className="text-ink leading-[1.1]"
@@ -48,9 +54,7 @@ export function PageWrapper({
         </div>
         {action && <div className="ml-4 flex-shrink-0">{action}</div>}
       </header>
-      <main className={`flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5 ${mainClassName}`}>
-        {children}
-      </main>
+      <main className={`${mainScroll} px-4 py-4 md:px-6 md:py-5 ${mainClassName}`}>{children}</main>
     </div>
   );
 }

@@ -13,10 +13,12 @@ import {
   saveContact,
   searchNoteFiles,
   updateContactEmail,
+  updateMeetingSettings,
 } from '@/api/calendar.api';
 import React, { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { getJobContexts } from '@/api/contexts.api';
 import { cn } from '@/lib/utils';
 import { validateAttendeeInput } from './attendeeHelpers';
 import { getEventTimeRange } from './eventTimeRange';
@@ -24,7 +26,13 @@ import { format } from 'date-fns';
 
 // ─── Suggestion item ──────────────────────────────────────────────────────────
 
-function SuggestionItem({ suggestion, meetingId }: { suggestion: MeetingSuggestion; meetingId: number }) {
+function SuggestionItem({
+  suggestion,
+  meetingId,
+}: {
+  suggestion: MeetingSuggestion;
+  meetingId: number;
+}) {
   const qc = useQueryClient();
   const [excerptOpen, setExcerptOpen] = useState(false);
 
@@ -51,13 +59,15 @@ function SuggestionItem({ suggestion, meetingId }: { suggestion: MeetingSuggesti
       <p className="text-xs font-medium text-stone-800 leading-snug">{suggestion.title}</p>
 
       {suggestion.description && (
-        <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">{suggestion.description}</p>
+        <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">
+          {suggestion.description}
+        </p>
       )}
 
       {suggestion.source_excerpt && (
         <div className="mt-1">
           <button
-            onClick={() => setExcerptOpen(v => !v)}
+            onClick={() => setExcerptOpen((v) => !v)}
             className="text-[10px] text-stone-400 hover:text-stone-600 flex items-center gap-1 transition-colors"
           >
             <svg
@@ -151,7 +161,11 @@ function AttendeeChip({
     if (acting) return;
     setActing(true);
     try {
-      const result = await saveContact({ full_name: display, email: offerableEmail, context_slug: contextSlug });
+      const result = await saveContact({
+        full_name: display,
+        email: offerableEmail,
+        context_slug: contextSlug,
+      });
       if (result.already_exists) {
         setExistingName(result.full_name);
       }
@@ -325,16 +339,25 @@ function AttendeeAdder({
 
   function handleAdd() {
     const { name, email, error } = validateAttendeeInput(newName, newEmail, attendees);
-    if (error) { setAddError(error); return; }
+    if (error) {
+      setAddError(error);
+      return;
+    }
     setAddError('');
     setContactNote('');
 
     patch.mutate([...attendees, { name: name || undefined, email: email || undefined }]);
 
     const fullName = name || (email ? email.split('@')[0] : 'Unknown');
-    saveContact({ full_name: fullName, email, ...(contextSlug ? { context_slug: contextSlug } : {}) })
-      .then(result => {
-        setContactNote(result.already_exists ? `Contact exists: ${result.full_name}` : 'Saved to contacts');
+    saveContact({
+      full_name: fullName,
+      email,
+      ...(contextSlug ? { context_slug: contextSlug } : {}),
+    })
+      .then((result) => {
+        setContactNote(
+          result.already_exists ? `Contact exists: ${result.full_name}` : 'Saved to contacts',
+        );
         setTimeout(() => setContactNote(''), 3000);
       })
       .catch(() => {});
@@ -350,17 +373,24 @@ function AttendeeAdder({
         <div key={i} className="flex items-center justify-between gap-2 py-0.5">
           <span className="text-xs text-stone-600 truncate">
             {a.name || a.email || 'Unknown'}
-            {a.name && a.email && (
-              <span className="text-stone-400 ml-1">({a.email})</span>
-            )}
+            {a.name && a.email && <span className="text-stone-400 ml-1">({a.email})</span>}
           </span>
           <button
             onClick={() => handleRemove(i)}
             className="flex-shrink-0 text-stone-300 hover:text-red-400 transition-colors"
             aria-label="Remove attendee"
           >
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
         </div>
@@ -369,15 +399,15 @@ function AttendeeAdder({
         type="text"
         placeholder="Name"
         value={newName}
-        onChange={e => setNewName(e.target.value)}
+        onChange={(e) => setNewName(e.target.value)}
         className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
       />
       <input
         type="email"
         placeholder="Email"
         value={newEmail}
-        onChange={e => setNewEmail(e.target.value)}
-        onKeyDown={e => e.key === 'Enter' && handleAdd()}
+        onChange={(e) => setNewEmail(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
         className="w-full text-xs border border-stone-200 rounded px-2 py-1.5 focus:outline-none focus:border-stone-400"
       />
       {addError && <p className="text-[10px] text-red-500">{addError}</p>}
@@ -418,11 +448,47 @@ export function EventDetailPanel({
   const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Staged edits for the meeting's context and type flags. Reset whenever a
+  // different meeting is opened; explicit Save button commits them.
+  const [ctxSlug, setCtxSlug] = useState<string | null>(event.job_context?.slug ?? null);
+  const [oneOnOne, setOneOnOne] = useState(event.is_one_on_one);
+  const [recurring, setRecurring] = useState(event.is_recurring);
+
+  useEffect(() => {
+    setCtxSlug(event.job_context?.slug ?? null);
+    setOneOnOne(event.is_one_on_one);
+    setRecurring(event.is_recurring);
+    // Reset only when switching meetings, not on every background refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event.id]);
+
   useEffect(() => {
     return () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
     };
   }, []);
+
+  const { data: contexts = [] } = useQuery({
+    queryKey: ['job-contexts'],
+    queryFn: getJobContexts,
+  });
+
+  const settingsDirty =
+    (event.job_context?.slug ?? null) !== ctxSlug ||
+    event.is_one_on_one !== oneOnOne ||
+    event.is_recurring !== recurring;
+
+  const saveSettings = useMutation({
+    mutationFn: () =>
+      updateMeetingSettings(event.id, {
+        job_context_slug: ctxSlug,
+        is_one_on_one: oneOnOne,
+        is_recurring: recurring,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+    },
+  });
 
   function handleAttendeesUpdated(updated: typeof localAttendees) {
     setLocalAttendees(updated);
@@ -457,7 +523,16 @@ export function EventDetailPanel({
     },
   });
 
-  const trimmedNotePathQuery = notePathQuery.trim();
+  // Debounce so we hit the search endpoint once typing settles, not on every
+  // keystroke. The endpoint walks the notes tree (slow on S3), so per-keystroke
+  // requests are expensive.
+  const [debouncedNotePathQuery, setDebouncedNotePathQuery] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedNotePathQuery(notePathQuery.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [notePathQuery]);
+
+  const trimmedNotePathQuery = debouncedNotePathQuery;
   const { data: notePathMatches = [] } = useQuery({
     queryKey: ['note-search', trimmedNotePathQuery],
     queryFn: () => searchNoteFiles(trimmedNotePathQuery),
@@ -487,7 +562,8 @@ export function EventDetailPanel({
             <div className="min-w-0">
               <p className="text-sm font-semibold text-stone-900 leading-snug">{event.title}</p>
               <p className="text-xs text-stone-400 mt-0.5">
-                {startFmt}{endFmt && ` – ${endFmt}`}
+                {startFmt}
+                {endFmt && ` – ${endFmt}`}
                 {durationLabel && (
                   <>
                     <span className="ml-1.5 text-stone-300">·</span>
@@ -502,14 +578,22 @@ export function EventDetailPanel({
             className="flex-shrink-0 p-1 text-stone-400 hover:text-stone-700 transition-colors"
             aria-label="Close"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-              <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 text-sm">
-
           {/* Loading skeleton */}
           {isLoading && (
             <div className="space-y-3 animate-pulse">
@@ -520,270 +604,387 @@ export function EventDetailPanel({
             </div>
           )}
 
-          {!isLoading && (<>
+          {!isLoading && (
+            <>
+              {/* Cancelled warning */}
+              {event.is_cancelled && (
+                <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
+                  This event was cancelled.
+                </div>
+              )}
 
-          {/* Cancelled warning */}
-          {event.is_cancelled && (
-            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
-              This event was cancelled.
-            </div>
-          )}
+              {/* I wasn't there link */}
+              {event.focus_session?.status === 'completed' && (
+                <div className="flex items-center gap-2">
+                  {unattendedState === 'idle' && (
+                    <button
+                      onClick={() => unattendedMutation.mutate()}
+                      disabled={unattendedMutation.isPending}
+                      className="text-[11px] text-stone-400 hover:text-stone-600 transition-colors disabled:opacity-50"
+                    >
+                      I wasn't there
+                    </button>
+                  )}
+                  {unattendedState === 'marked' && (
+                    <>
+                      <span className="text-[11px] text-stone-500">Marked unattended</span>
+                      <span className="text-stone-300 text-[11px]">·</span>
+                      <button
+                        onClick={() => {
+                          if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+                          acceptMeeting(event.id)
+                            .then(() => {
+                              qc.invalidateQueries({
+                                queryKey: ['calendar-meeting-detail', event.id],
+                              });
+                            })
+                            .catch(() => {});
+                          setUnattendedState('idle');
+                        }}
+                        className="text-[11px] text-stone-500 hover:text-stone-800 underline transition-colors"
+                      >
+                        Undo
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
 
-          {/* I wasn't there link */}
-          {event.focus_session?.status === 'completed' && (
-            <div className="flex items-center gap-2">
-              {unattendedState === 'idle' && (
-                <button
-                  onClick={() => unattendedMutation.mutate()}
-                  disabled={unattendedMutation.isPending}
-                  className="text-[11px] text-stone-400 hover:text-stone-600 transition-colors disabled:opacity-50"
+              {/* Join meeting */}
+              {event.meeting_url && (
+                <a
+                  href={event.meeting_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#EA580C] hover:bg-[#C2400A] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
                 >
-                  I wasn't there
-                </button>
-              )}
-              {unattendedState === 'marked' && (
-                <>
-                  <span className="text-[11px] text-stone-500">Marked unattended</span>
-                  <span className="text-stone-300 text-[11px]">·</span>
-                  <button
-                    onClick={() => {
-                      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-                      acceptMeeting(event.id).then(() => {
-                        qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
-                      }).catch(() => {});
-                      setUnattendedState('idle');
-                    }}
-                    className="text-[11px] text-stone-500 hover:text-stone-800 underline transition-colors"
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   >
-                    Undo
-                  </button>
-                </>
+                    <polygon points="23 7 16 12 23 17 23 7" />
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
+                  </svg>
+                  Join meeting
+                </a>
               )}
-            </div>
-          )}
 
-          {/* Join meeting */}
-          {event.meeting_url && (
-            <a
-              href={event.meeting_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#EA580C] hover:bg-[#C2400A] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>
-              </svg>
-              Join meeting
-            </a>
-          )}
-
-          {/* Context */}
-          {event.job_context && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Context</p>
-              <span
-                className="inline-block px-2 py-0.5 rounded text-xs font-medium"
-                style={{ backgroundColor: event.job_context.color_hex + '22', color: event.job_context.color_hex }}
-              >
-                {event.job_context.name}
-              </span>
-            </div>
-          )}
-
-          {/* Location */}
-          {event.location && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">Location</p>
-              <p className="text-stone-700 text-xs">{event.location}</p>
-            </div>
-          )}
-
-          {/* Attendees */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                Attendees{event.attendees_json?.length > 0 ? ` · ${event.attendees_json.length}` : ''}
-              </p>
-              <button
-                onClick={() => setAttendeesEditOpen(v => !v)}
-                className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
-              >
-                {attendeesEditOpen ? 'Done' : 'Edit'}
-              </button>
-            </div>
-
-            {event.organizer_email && (
-              <div className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50">
-                <p className="text-xs font-medium text-stone-700 truncate">{event.organizer_email}</p>
-                <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded text-blue-700 bg-blue-50">
-                  Organizer
-                </span>
-              </div>
-            )}
-
-            {!attendeesEditOpen && (event.attendees_json ?? []).map((a, i) => {
-              const aEmail = a.email?.toLowerCase() ?? '';
-              const aName = a.name?.toLowerCase() ?? '';
-              const contact = (event.counterparties ?? []).find((c) => {
-                if (c.matched_email) {
-                  return c.matched_email === aEmail || c.matched_email === aName;
-                }
-                return aName !== '' && c.full_name.toLowerCase() === aName;
-              }) ?? null;
-              return (
-                <AttendeeChip
-                  key={i}
-                  name={a.name}
-                  email={a.email}
-                  status={a.status}
-                  contact={contact}
-                  contextSlug={event.job_context?.slug}
-                />
-              );
-            })}
-
-            {!attendeesEditOpen && !event.attendees_json?.length && !event.organizer_email && (
-              <p className="text-xs text-stone-400">No attendees synced.</p>
-            )}
-
-            {attendeesEditOpen && (
-              <AttendeeAdder
-                meetingId={event.id}
-                attendees={localAttendees}
-                contextSlug={event.job_context?.slug}
-                onUpdated={handleAttendeesUpdated}
-              />
-            )}
-          </div>
-
-          {/* Notes */}
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Notes</p>
-              <button
-                onClick={() => {
-                  setNotesOpen(v => !v);
-                  setNotesDraft('');
-                  setNotePathQuery('');
-                  setSelectedNotePath('');
-                }}
-                className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
-              >
-                {event.notes_saved_at ? 'Add more' : 'Add notes'}
-              </button>
-            </div>
-
-            {event.notes_saved_at && !notesOpen && (
-              <>
-                <p className="text-stone-700 text-xs">
-                  {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
+              {/* Context + meeting type (editable, explicit save) */}
+              <div className="space-y-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                  Context
                 </p>
-                {event.notes_file_path && (
-                  <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">
-                    {event.notes_file_path}
+                {!ctxSlug && (
+                  <p className="text-[10px] text-amber-600">
+                    No context set. Pick one so notes file in the right place.
                   </p>
                 )}
-              </>
-            )}
-
-            {notesOpen && (
-              <div className="mt-1.5 space-y-2">
-                <div className="space-y-1.5 rounded-md border border-stone-200 bg-stone-50 p-2">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Target file</p>
-                  <input
-                    value={notePathQuery}
-                    onChange={e => setNotePathQuery(e.target.value)}
-                    placeholder="Search existing note file..."
-                    className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
-                  />
-                  {selectedNotePath && (
-                    <div className="flex items-center justify-between gap-2 rounded border border-stone-200 bg-white px-2 py-1.5">
-                      <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-stone-600">{selectedNotePath}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {contexts.map((ctx) => {
+                    const active = ctxSlug === ctx.slug;
+                    return (
                       <button
-                        onClick={() => setSelectedNotePath('')}
-                        className="text-[10px] text-stone-400 hover:text-stone-700 transition-colors"
+                        key={ctx.id}
+                        onClick={() => setCtxSlug(active ? null : ctx.slug)}
+                        className={cn(
+                          'px-2.5 py-1 rounded text-xs font-medium border transition-colors',
+                          active
+                            ? 'text-white border-transparent'
+                            : 'text-stone-600 border-stone-200 hover:border-stone-300',
+                        )}
+                        style={
+                          active ? { backgroundColor: ctx.colorHex, borderColor: ctx.colorHex } : {}
+                        }
                       >
-                        Clear
+                        {ctx.name}
                       </button>
-                    </div>
-                  )}
-                  {!selectedNotePath && trimmedNotePathQuery.length >= 2 && notePathMatches.length > 0 && (
-                    <div className="max-h-32 overflow-y-auto rounded border border-stone-200 bg-white">
-                      {notePathMatches.slice(0, 8).map((path) => (
-                        <button
-                          key={path}
-                          onClick={() => {
-                            setSelectedNotePath(path);
-                            setNotePathQuery(path);
-                          }}
-                          className="block w-full truncate border-b border-stone-100 px-2 py-1.5 text-left font-mono text-[10px] text-stone-600 hover:bg-stone-50 last:border-b-0"
-                        >
-                          {path}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  {!selectedNotePath && trimmedNotePathQuery.length >= 2 && notePathMatches.length === 0 && (
-                    <p className="text-[10px] text-stone-400">No matching note files.</p>
-                  )}
-                  <p className="text-[10px] text-stone-400">
-                    Leave blank to let the backend choose a path from meeting context.
-                  </p>
+                    );
+                  })}
                 </div>
-                <textarea
-                  value={notesDraft}
-                  onChange={e => setNotesDraft(e.target.value)}
-                  placeholder="Paste meeting summary here..."
-                  rows={6}
-                  className="w-full text-xs text-stone-800 bg-stone-50 border border-stone-200 rounded-md p-2 resize-none focus:outline-none focus:ring-1 focus:ring-stone-400 font-mono"
-                />
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => saveNotes.mutate()}
-                    disabled={saveNotes.isPending || !notesDraft.trim()}
-                    className="text-[11px] font-medium px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+
+                {/* 1-on-1 toggle */}
+                <button
+                  onClick={() => setOneOnOne((v) => !v)}
+                  className="flex items-center justify-between w-full py-1.5"
+                >
+                  <div className="text-left">
+                    <p className="text-xs font-medium text-stone-700">1-on-1</p>
+                    <p className="text-[10px] text-stone-400 mt-0.5">
+                      Saves to the contact meeting log when there is a single matched attendee.
+                    </p>
+                  </div>
+                  <div
+                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${oneOnOne ? 'bg-[#EA580C]' : 'bg-stone-200'}`}
                   >
-                    {saveNotes.isPending ? 'Saving...' : 'Save notes'}
+                    <div
+                      className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${oneOnOne ? 'translate-x-4' : 'translate-x-0'}`}
+                    />
+                  </div>
+                </button>
+
+                {/* Recurring toggle */}
+                <button
+                  onClick={() => setRecurring((v) => !v)}
+                  className="flex items-center justify-between w-full py-1.5"
+                >
+                  <div className="text-left">
+                    <p className="text-xs font-medium text-stone-700">Recurring</p>
+                    <p className="text-[10px] text-stone-400 mt-0.5">
+                      All occurrences share one note file with no date in the filename.
+                    </p>
+                  </div>
+                  <div
+                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${recurring ? 'bg-[#EA580C]' : 'bg-stone-200'}`}
+                  >
+                    <div
+                      className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${recurring ? 'translate-x-4' : 'translate-x-0'}`}
+                    />
+                  </div>
+                </button>
+
+                {settingsDirty && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => saveSettings.mutate()}
+                      disabled={saveSettings.isPending}
+                      className="text-[11px] font-medium px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+                    >
+                      {saveSettings.isPending ? 'Saving...' : 'Save changes'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCtxSlug(event.job_context?.slug ?? null);
+                        setOneOnOne(event.is_one_on_one);
+                        setRecurring(event.is_recurring);
+                      }}
+                      className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
+                {saveSettings.isError && (
+                  <p className="text-[10px] text-red-500">Failed to save. Try again.</p>
+                )}
+              </div>
+
+              {/* Location */}
+              {event.location && (
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1">
+                    Location
+                  </p>
+                  <p className="text-stone-700 text-xs">{event.location}</p>
+                </div>
+              )}
+
+              {/* Attendees */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                    Attendees
+                    {event.attendees_json?.length > 0 ? ` · ${event.attendees_json.length}` : ''}
+                  </p>
+                  <button
+                    onClick={() => setAttendeesEditOpen((v) => !v)}
+                    className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
+                  >
+                    {attendeesEditOpen ? 'Done' : 'Edit'}
                   </button>
+                </div>
+
+                {event.organizer_email && (
+                  <div className="flex items-center justify-between gap-2 py-1.5 border-b border-stone-50">
+                    <p className="text-xs font-medium text-stone-700 truncate">
+                      {event.organizer_email}
+                    </p>
+                    <span className="flex-shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded text-blue-700 bg-blue-50">
+                      Organizer
+                    </span>
+                  </div>
+                )}
+
+                {!attendeesEditOpen &&
+                  (event.attendees_json ?? []).map((a, i) => {
+                    const aEmail = a.email?.toLowerCase() ?? '';
+                    const aName = a.name?.toLowerCase() ?? '';
+                    const contact =
+                      (event.counterparties ?? []).find((c) => {
+                        if (c.matched_email) {
+                          return c.matched_email === aEmail || c.matched_email === aName;
+                        }
+                        return aName !== '' && c.full_name.toLowerCase() === aName;
+                      }) ?? null;
+                    return (
+                      <AttendeeChip
+                        key={i}
+                        name={a.name}
+                        email={a.email}
+                        status={a.status}
+                        contact={contact}
+                        contextSlug={event.job_context?.slug}
+                      />
+                    );
+                  })}
+
+                {!attendeesEditOpen && !event.attendees_json?.length && !event.organizer_email && (
+                  <p className="text-xs text-stone-400">No attendees synced.</p>
+                )}
+
+                {attendeesEditOpen && (
+                  <AttendeeAdder
+                    meetingId={event.id}
+                    attendees={localAttendees}
+                    contextSlug={event.job_context?.slug}
+                    onUpdated={handleAttendeesUpdated}
+                  />
+                )}
+              </div>
+
+              {/* Notes */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                    Notes
+                  </p>
                   <button
                     onClick={() => {
-                      setNotesOpen(false);
+                      setNotesOpen((v) => !v);
                       setNotesDraft('');
                       setNotePathQuery('');
                       setSelectedNotePath('');
                     }}
-                    className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
+                    className="text-[10px] text-stone-500 hover:text-stone-800 transition-colors"
                   >
-                    Cancel
+                    {event.notes_saved_at ? 'Add more' : 'Add notes'}
                   </button>
                 </div>
-                {saveNotes.isError && (
-                  <p className="text-[10px] text-red-500">Failed to save notes.</p>
-                )}
-              </div>
-            )}
-          </div>
 
-          {/* AI suggestions */}
-          {suggestions.length > 0 && (
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
-                Action items
-                {suggestions.filter(s => s.status === 'pending').length > 0 && (
-                  <span className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold">
-                    {suggestions.filter(s => s.status === 'pending').length}
-                  </span>
+                {event.notes_saved_at && !notesOpen && (
+                  <>
+                    <p className="text-stone-700 text-xs">
+                      {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
+                    </p>
+                    {event.notes_file_path && (
+                      <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">
+                        {event.notes_file_path}
+                      </p>
+                    )}
+                  </>
                 )}
-              </p>
-              <div>
-                {suggestions.map(s => (
-                  <SuggestionItem key={s.id} suggestion={s} meetingId={event.id} />
-                ))}
+
+                {notesOpen && (
+                  <div className="mt-1.5 space-y-2">
+                    <div className="space-y-1.5 rounded-md border border-stone-200 bg-stone-50 p-2">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+                        Target file
+                      </p>
+                      <input
+                        value={notePathQuery}
+                        onChange={(e) => setNotePathQuery(e.target.value)}
+                        placeholder="Search existing note file..."
+                        className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                      />
+                      {selectedNotePath && (
+                        <div className="flex items-center justify-between gap-2 rounded border border-stone-200 bg-white px-2 py-1.5">
+                          <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-stone-600">
+                            {selectedNotePath}
+                          </p>
+                          <button
+                            onClick={() => setSelectedNotePath('')}
+                            className="text-[10px] text-stone-400 hover:text-stone-700 transition-colors"
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      )}
+                      {!selectedNotePath &&
+                        trimmedNotePathQuery.length >= 2 &&
+                        notePathMatches.length > 0 && (
+                          <div className="max-h-32 overflow-y-auto rounded border border-stone-200 bg-white">
+                            {notePathMatches.slice(0, 8).map((path) => (
+                              <button
+                                key={path}
+                                onClick={() => {
+                                  setSelectedNotePath(path);
+                                  setNotePathQuery(path);
+                                }}
+                                className="block w-full truncate border-b border-stone-100 px-2 py-1.5 text-left font-mono text-[10px] text-stone-600 hover:bg-stone-50 last:border-b-0"
+                              >
+                                {path}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      {!selectedNotePath &&
+                        trimmedNotePathQuery.length >= 2 &&
+                        notePathMatches.length === 0 && (
+                          <p className="text-[10px] text-stone-400">No matching note files.</p>
+                        )}
+                      <p className="text-[10px] text-stone-400">
+                        Leave blank to let the backend choose a path from meeting context.
+                      </p>
+                    </div>
+                    <textarea
+                      value={notesDraft}
+                      onChange={(e) => setNotesDraft(e.target.value)}
+                      placeholder="Paste meeting summary here..."
+                      rows={6}
+                      className="w-full text-xs text-stone-800 bg-stone-50 border border-stone-200 rounded-md p-2 resize-none focus:outline-none focus:ring-1 focus:ring-stone-400 font-mono"
+                    />
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => saveNotes.mutate()}
+                        disabled={saveNotes.isPending || !notesDraft.trim()}
+                        className="text-[11px] font-medium px-3 py-1 rounded bg-stone-900 text-white hover:bg-stone-700 transition-colors disabled:opacity-50"
+                      >
+                        {saveNotes.isPending ? 'Saving...' : 'Save notes'}
+                      </button>
+                      <button
+                        onClick={() => {
+                          setNotesOpen(false);
+                          setNotesDraft('');
+                          setNotePathQuery('');
+                          setSelectedNotePath('');
+                        }}
+                        className="text-[11px] text-stone-400 hover:text-stone-700 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                    {saveNotes.isError && (
+                      <p className="text-[10px] text-red-500">Failed to save notes.</p>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
+
+              {/* AI suggestions */}
+              {suggestions.length > 0 && (
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
+                    Action items
+                    {suggestions.filter((s) => s.status === 'pending').length > 0 && (
+                      <span className="ml-1.5 inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold">
+                        {suggestions.filter((s) => s.status === 'pending').length}
+                      </span>
+                    )}
+                  </p>
+                  <div>
+                    {suggestions.map((s) => (
+                      <SuggestionItem key={s.id} suggestion={s} meetingId={event.id} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
           )}
-
-          </>)}
         </div>
       </div>
     </>

@@ -523,6 +523,18 @@ class Transaction(models.Model):
     def __str__(self):
         return f"{self.direction} {self.amount_kes} KES ({self.occurred_at.date()})"
 
+    def save(self, *args, **kwargs):
+        if self.envelope_id and self.cycle_id:
+            current = (
+                Envelope.objects.filter(pk=self.envelope_id).values("cycle_id", "name").first()
+            )
+            if current and current["cycle_id"] != self.cycle_id:
+                match = Envelope.objects.filter(
+                    cycle_id=self.cycle_id, name=current["name"]
+                ).first()
+                self.envelope = match
+        super().save(*args, **kwargs)
+
 
 class Debt(models.Model):
     """Revolving, mobile, family, and bank term obligations."""

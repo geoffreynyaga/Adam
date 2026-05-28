@@ -200,6 +200,15 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
+# Browser extensions call the API from a chrome-extension:// origin. Keep local
+# development frictionless while production can tighten or override this.
+CORS_ALLOW_ALL_ORIGINS = config("CORS_ALLOW_ALL_ORIGINS", default=DEBUG, cast=bool)
+ADAM_BROWSER_EXTENSION_IDS = config(
+    "ADAM_BROWSER_EXTENSION_IDS",
+    default="",
+    cast=lambda value: {item.strip() for item in value.split(",") if item.strip()},
+)
+
 # Python Social Auth — Google OAuth2
 AUTHENTICATION_BACKENDS = [
     "social_core.backends.google.GoogleOAuth2",

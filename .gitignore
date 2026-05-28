@@ -29,6 +29,8 @@ postgres_setup.md
 static/
 media/
 
+
+plans/
 # Tailwind — binary and generated CSS
 .django_tailwind_cli/
 staticfiles/css/tailwind.css

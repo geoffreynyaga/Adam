@@ -33,6 +33,7 @@ from .serializers import (
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
+    MeetingSettingsSerializer,
     MeetingSuggestionSerializer,
     MeetingSyncRequestSerializer,
     StagedCalendarEventAttendeesSerializer,
@@ -233,6 +234,58 @@ class MeetingDetailView(generics.RetrieveAPIView):
         return Meeting.objects.filter(user=self.request.user).select_related(
             "job_context", "project", "linked_task", "focus_session"
         )
+
+
+class MeetingSettingsView(APIView):
+    """
+    PATCH /api/calendar/meetings/<pk>/settings/
+
+    Updates a confirmed meeting's job context and meeting-type flags
+    (is_one_on_one, is_recurring) without going through the notes-save flow.
+    Only the fields present in the request body are changed.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Calendar"],
+        summary="Update a meeting's job context and type flags",
+        request=MeetingSettingsSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def patch(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                "user", "job_context", "project", "linked_task"
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404 from None
+
+        serializer = MeetingSettingsSerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        update_fields: list[str] = []
+        if "job_context" in data:
+            meeting.job_context = data["job_context"]
+            update_fields.append("job_context")
+        if "is_one_on_one" in data:
+            meeting.is_one_on_one = data["is_one_on_one"]
+            update_fields.append("is_one_on_one")
+        if "is_recurring" in data:
+            meeting.is_recurring = data["is_recurring"]
+            update_fields.append("is_recurring")
+
+        if update_fields:
+            update_fields.append("updated_at")
+            meeting.save(update_fields=update_fields)
+
+        meeting = Meeting.objects.select_related(
+            "job_context", "project", "linked_task", "focus_session"
+        ).get(pk=meeting.pk)
+        return Response(MeetingDetailSerializer(meeting).data)
 
 
 class MeetingRecurrenceSuggestionsView(APIView):
