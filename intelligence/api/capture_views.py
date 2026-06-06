@@ -356,6 +356,11 @@ class ProcessCaptureView(APIView):
                 "This came from speech-to-text. Tolerate minor transcription errors, homophones, "
                 "missing punctuation, and casual spoken phrasing."
             )
+            context_lines.append(
+                "If the transcript includes 'Hey Adam', treat it as a wake phrase/address to the "
+                "assistant LLM. Do not include Adam as a collaborator or preserve that phrase in "
+                "the task title."
+            )
         if project_context:
             context_lines.append(
                 f'Project: {project_context["title"]} ({project_context["context_slug"]})'

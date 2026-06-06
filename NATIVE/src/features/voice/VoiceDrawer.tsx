@@ -7,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -19,6 +20,7 @@ import { useVoiceCapture } from './useVoiceCapture';
 import { useVoiceContext } from './VoiceContext';
 
 export function VoiceDrawer() {
+  const { height } = useWindowDimensions();
   const { showVoice, dismissVoice } = useVoiceContext();
   const { status, interim, final, error, start, stop } = useVoiceCapture();
   const autoStartedRef = useRef(false);
@@ -66,6 +68,14 @@ export function VoiceDrawer() {
     };
   }, [showVoice, start]);
 
+  useEffect(() => {
+    if (status !== 'sent') return;
+    const timeout = setTimeout(() => {
+      dismissVoice();
+    }, 900);
+    return () => clearTimeout(timeout);
+  }, [dismissVoice, status]);
+
   // Pulsing ring animation while listening.
   const pulse = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -96,9 +106,10 @@ export function VoiceDrawer() {
     : '';
 
   const transcript = final || interim;
+  const snapHeight = Math.round(height * 0.5);
 
   return (
-    <BottomSheet visible={showVoice} onClose={handleClose} snapHeight={320}>
+    <BottomSheet visible={showVoice} onClose={handleClose} snapHeight={snapHeight}>
       <View style={styles.content}>
         <Animated.View style={[styles.pulseRing, { transform: [{ scale: pulse }], opacity: status === 'listening' ? 0.2 : 0 }]} />
         <View style={[styles.micCircle, status === 'listening' && styles.micCircleActive]}>

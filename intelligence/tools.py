@@ -11,6 +11,8 @@ CREATE_TASK_TOOL = {
     "description": (
         "Create a structured task from the user's capture note. "
         "Return @handles and /slugs exactly as written - never resolve them to IDs. "
+        "If a voice capture includes the phrase 'Hey Adam', treat it as the user addressing "
+        "the assistant/LLM or as a wake phrase, not as a person, collaborator, or task content. "
         "Call this tool ONCE PER DISTINCT ACTION - emit as many calls as needed, no limit. "
         "When in doubt whether two actions are separate tasks, split them."
     ),
@@ -82,6 +84,7 @@ CREATE_TASK_TOOL = {
                     "by name, handle, alias, OR desc field. "
                     "For voice captures, names may be spoken without @mentions; only match them "
                     "to Known Contacts when confidence is high. "
+                    "Never treat 'Hey Adam' as a collaborator; that phrase refers to the assistant/LLM. "
                     "Example: desc says 'my daughter', note says 'for my daughter' - match, use that handle. "
                     "If you put @someone in the title, include @someone in collaborators too. "
                     "If no match is found in the list, return the name as written. "
