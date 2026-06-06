@@ -308,6 +308,22 @@ export interface ConfirmPayload {
   create_debt?: { name: string; kind: string } | null;
 }
 
+export interface BatchCaptureResult {
+  capture_type: 'batch' | 'bulk';
+  raw: string;
+  saved: Array<{ index: number; [key: string]: unknown }>;
+  review: Array<{ index: number; reason: string; review_item_id?: number }>;
+  duplicates: Array<{ index: number; [key: string]: unknown }>;
+  failed: Array<{ index: number | null; error: string }>;
+  summary: {
+    saved_count: number;
+    review_count: number;
+    duplicate_count: number;
+    failed_count: number;
+  };
+  spoken_response?: string;
+}
+
 interface RegulationSubstitute {
   id: number;
   name: string;
@@ -367,6 +383,12 @@ export const financeApi = {
     post('/api/finance/transactions/capture/preview/', { raw, job_context, cycle_id }),
   confirmCapture: (payload: ConfirmPayload): Promise<FinanceCaptureResult> =>
     post('/api/finance/transactions/capture/confirm/', payload),
+  batchCapture: (
+    raw: string,
+    job_context: JobContext,
+    cycle_id?: number,
+  ): Promise<BatchCaptureResult> =>
+    post('/api/finance/transactions/capture/batch/', { raw, job_context, source: 'web', cycle_id }),
   createTransaction: (data: Partial<Transaction>) => post('/api/finance/transactions/', data),
   updateTransaction: (id: number, data: Partial<Transaction>): Promise<Transaction> =>
     patch(`/api/finance/transactions/${id}/`, data),
