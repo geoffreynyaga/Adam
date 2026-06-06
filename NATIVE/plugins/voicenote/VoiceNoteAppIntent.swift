@@ -37,25 +37,23 @@ struct StartFinanceCaptureIntent: AppIntent {
 @available(iOS 16.0, *)
 struct VoiceNoteAppShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
-    [
-      AppShortcut(
-        intent: StartVoiceNoteIntent(),
-        phrases: [
-          "\(.applicationName), capture",
-          "Capture in \(.applicationName)",
-        ],
-        shortTitle: "Capture",
-        systemImageName: "mic.fill"
-      ),
-      AppShortcut(
-        intent: StartFinanceCaptureIntent(),
-        phrases: [
-          "\(.applicationName), expense",
-          "Expense in \(.applicationName)",
-        ],
-        shortTitle: "Expense",
-        systemImageName: "banknote"
-      ),
-    ]
+    AppShortcut(
+      intent: StartVoiceNoteIntent(),
+      phrases: [
+        "\(.applicationName), capture",
+        "Capture in \(.applicationName)",
+      ],
+      shortTitle: "Capture",
+      systemImageName: "mic.fill"
+    )
+    AppShortcut(
+      intent: StartFinanceCaptureIntent(),
+      phrases: [
+        "\(.applicationName), expense",
+        "Expense in \(.applicationName)",
+      ],
+      shortTitle: "Expense",
+      systemImageName: "banknote"
+    )
   }
 }
