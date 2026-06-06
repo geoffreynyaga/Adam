@@ -4,14 +4,33 @@ import { SettingsRow, SettingsSection } from './SettingsSection';
 import { GitHubConfigSection } from './GitHubConfigSection';
 import type { JobContextSetting } from '@/types';
 import { PageWrapper } from '@/components/layout/PageWrapper';
-import { getJobContexts } from '@/api/contexts.api';
-import { useQuery } from '@tanstack/react-query';
+import { getCoreSettings, getJobContexts, updateCoreSettings } from '@/api/contexts.api';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export function Settings() {
+  const queryClient = useQueryClient();
   const { data: jobContexts = [], isLoading: contextsLoading } = useQuery({
     queryKey: ['job-contexts'],
     queryFn: getJobContexts,
   });
+
+  const { data: coreSettings } = useQuery({
+    queryKey: ['core-settings'],
+    queryFn: getCoreSettings,
+  });
+
+  const saveDefaultContext = useMutation({
+    mutationFn: (contextId: number) =>
+      updateCoreSettings({ default_job_context: contextId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['core-settings'] });
+    },
+  });
+
+  const selectedContextId = saveDefaultContext.isPending
+    ? saveDefaultContext.variables
+    : coreSettings?.default_job_context_id;
+
   return (
     <PageWrapper title="Settings" subtitle="Configure your workspace.">
       <div className="max-w-2xl space-y-6">
@@ -26,7 +45,7 @@ export function Settings() {
         </SettingsSection>
 
         {/* Job contexts */}
-        <SettingsSection title="Job contexts" description="The  lenses everything is filtered through.">
+        <SettingsSection title="Job contexts" description="The lenses everything is filtered through.">
           {contextsLoading ? (
             [1, 2, 3].map(i => (
               <div key={i} className="h-10 mx-4 mb-2 rounded-lg bg-ink/5 animate-pulse" />
@@ -36,10 +55,29 @@ export function Settings() {
           ) : (
             (jobContexts as JobContextSetting[]).map(ctx => (
               <SettingsRow key={ctx.slug} label={ctx.name} description={ctx.slug}>
-                <span className="w-4 h-4 rounded-sm" style={{ backgroundColor: ctx.colorHex }} />
+                <div className="flex items-center gap-3">
+                  <span className="w-4 h-4 rounded-sm" style={{ backgroundColor: ctx.colorHex }} />
+                  <label className="relative inline-flex h-5 w-5 items-center justify-center">
+                    <input
+                      type="radio"
+                      name="default-job-context"
+                      className="peer sr-only"
+                      checked={selectedContextId === ctx.id}
+                      disabled={saveDefaultContext.isPending}
+                      onChange={() => saveDefaultContext.mutate(ctx.id)}
+                    />
+                    <span className="h-5 w-5 rounded-full border border-ink/20 bg-white transition-colors peer-checked:border-[#EA580C] peer-focus-visible:ring-2 peer-focus-visible:ring-orange-200" />
+                    <span className="pointer-events-none absolute h-2.5 w-2.5 rounded-full bg-[#EA580C] opacity-0 transition-opacity peer-checked:opacity-100" />
+                  </label>
+                </div>
               </SettingsRow>
             ))
           )}
+          {saveDefaultContext.isPending || saveDefaultContext.isSuccess ? (
+            <p className="px-5 py-2 text-xs text-mute">
+              {saveDefaultContext.isPending ? 'Saving default context...' : 'Default context saved'}
+            </p>
+          ) : null}
         </SettingsSection>
 
         {/* Integrations */}

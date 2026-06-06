@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Envelope,
@@ -19,12 +19,14 @@ import {
   Transaction,
 } from '@/api/finance';
 import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
+import { FAB } from '@/components/ui/FAB';
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { useVoiceContext } from '@/features/voice/VoiceContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -117,9 +119,9 @@ function EnvelopeRow({ env, index, last }: { env: Envelope; index: number; last?
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FinanceScreen() {
-  const insets = useSafeAreaInsets();
   const [addSheet, setAddSheet] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'out' | 'in'>('all');
+  const { openFinanceVoice } = useVoiceContext();
 
   const { data: snapshot, isLoading: snapshotLoading } = useQuery({
     queryKey: ['finance', 'runway'],
@@ -299,13 +301,12 @@ export default function FinanceScreen() {
         <View style={{ height: 100 }} />
       </ScrollView>
 
-      <TouchableOpacity
-        style={[styles.floatingAddBtn, { bottom: insets.bottom + Spacing.xl }]}
-        onPress={() => setAddSheet(true)}
-        activeOpacity={0.9}
-      >
-        <Ionicons name="add" color={Colors.white} size={24} />
-      </TouchableOpacity>
+      <FAB
+        actions={[
+          { label: 'Manual entry', icon: 'add-outline', onPress: () => setAddSheet(true) },
+          { label: 'Voice capture', icon: 'mic-outline', onPress: openFinanceVoice },
+        ]}
+      />
 
       <TransactionFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
     </SafeAreaView>
@@ -435,16 +436,4 @@ const styles = StyleSheet.create({
   txTitle: { ...Typography.bodyMedium, color: Colors.textPrimary },
   txMeta: { ...Typography.bodySmall, color: Colors.textTertiary, marginTop: 2 },
   txAmount: { ...Typography.bodyMedium, color: Colors.textPrimary },
-
-  floatingAddBtn: {
-    position: 'absolute',
-    right: Spacing.xl,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadows.accent,
-  },
 });

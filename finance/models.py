@@ -822,6 +822,54 @@ class StatementImport(models.Model):
         return f"{self.source} import {self.uploaded_at.date()}"
 
 
+class FinanceCaptureReviewItem(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CONFIRMED = "confirmed", "Confirmed"
+        DISCARDED = "discarded", "Discarded"
+
+    class Reason(models.TextChoices):
+        LOW_CONFIDENCE = "low_confidence", "Low confidence"
+        VALIDATION_ERROR = "validation_error", "Validation error"
+        POSSIBLE_DUPLICATE = "possible_duplicate", "Possible duplicate"
+        MISSING_REQUIRED_FIELD = "missing_required_field", "Missing required field"
+        BULK_REVIEW = "bulk_review", "Bulk review"
+
+    class Source(models.TextChoices):
+        VOICE = "voice", "Voice"
+        WEB = "web", "Web"
+        BULK = "bulk", "Bulk"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="finance_capture_reviews"
+    )
+    raw_batch_text = models.TextField()
+    item_text = models.TextField(blank=True)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.WEB)
+    proposed_payload = models.JSONField(default=dict)
+    reason = models.CharField(max_length=40, choices=Reason.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    ai_interaction = models.ForeignKey(
+        "intelligence.AIInteraction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="finance_capture_review_items",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "status", "-created_at"]),
+            models.Index(fields=["reason", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Finance capture review #{self.pk} ({self.reason})"
+
+
 class FinancePinConfig(models.Model):
     """PIN gate for finance pages."""
 
@@ -931,6 +979,55 @@ class FinanceAnalysis(models.Model):
         return f"{self.kind} analysis user={self.user_id} {self.context_id} {self.period_start}"
 
 
+class FinanceAnalysisDirtyPeriodStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    PROCESSED = "processed", "Processed"
+    FAILED = "failed", "Failed"
+
+
+class FinanceAnalysisDirtyPeriod(models.Model):
+    """
+    Tracks periods that need analysis regeneration after transactions are saved.
+
+    One row per (user, context, kind, period_start). Created or reset to pending
+    on each transaction save. An aggregator task processes pending rows in bulk
+    so a batch of 20 transactions triggers one analysis run, not 20.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="dirty_periods",
+    )
+    context = models.ForeignKey(
+        "core.JobContext",
+        on_delete=models.CASCADE,
+        related_name="dirty_periods",
+    )
+    kind = models.CharField(max_length=10, choices=FinanceAnalysisKind.choices)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    reason = models.CharField(max_length=50, default="transaction_saved")
+    status = models.CharField(
+        max_length=10,
+        choices=FinanceAnalysisDirtyPeriodStatus.choices,
+        default=FinanceAnalysisDirtyPeriodStatus.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("user", "context", "kind", "period_start")]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return (
+            f"dirty {self.kind} user={self.user_id} context={self.context_id} {self.period_start}"
+        )
+
+
 # Fields to drop next PR after Mood backfill verification:
 # - Transaction.mood, deprecated by locked decision 3 in opus-mood.md.
 
@@ -949,6 +1046,8 @@ __all__ = [
     "EnvelopeCategory",
     "EnvelopeRollover",
     "FinanceAnalysis",
+    "FinanceAnalysisDirtyPeriod",
+    "FinanceAnalysisDirtyPeriodStatus",
     "FinanceAnalysisKind",
     "FinanceAnalysisStatus",
     "FinanceCycle",

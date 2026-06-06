@@ -11,6 +11,13 @@ class User(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=150, blank=True)
     phone_number = PhoneNumberField(blank=True, null=True)
     expo_push_token = models.CharField(max_length=255, blank=True, default="")
+    default_job_context = models.ForeignKey(
+        "core.JobContext",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="default_users",
+    )
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)

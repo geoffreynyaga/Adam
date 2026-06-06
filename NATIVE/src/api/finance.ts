@@ -161,3 +161,27 @@ export const GetSocialContextsAPI = () =>
   get<SocialContextOption[]>(`/api/finance/social-contexts/`);
 
 export const GetRunwayAPI = () => get<RunwaySnapshot>(`/api/finance/runway/today/`);
+
+export interface BatchCaptureResult {
+  capture_type: 'batch';
+  raw: string;
+  saved: Array<{ index: number; [key: string]: unknown }>;
+  review: Array<{ index: number; reason: string; review_item_id?: number }>;
+  duplicates: Array<{ index: number; [key: string]: unknown }>;
+  failed: Array<{ index: number | null; error: string }>;
+  summary: {
+    saved_count: number;
+    review_count: number;
+    duplicate_count: number;
+    failed_count: number;
+  };
+  spoken_response?: string;
+}
+
+export const BatchFinanceCaptureAPI = (params: {
+  raw: string;
+  job_context?: string;
+  cycle_id?: number;
+  source: 'voice' | 'web' | 'bulk';
+  is_voice?: boolean;
+}) => post<BatchCaptureResult>('/api/finance/transactions/capture/batch/', params);

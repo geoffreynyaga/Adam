@@ -23,7 +23,9 @@ export type TSecureStoreKey =
   | 'pulseSeenAt'
   | 'calendarPicked'
   | 'calendarIds'
-  | 'calendarDefaultContext';
+  | 'calendarDefaultContext'
+  | 'defaultJobContextSlug'
+  | 'jobContextOptions';
 
 export async function saveToSecureStore(key: TSecureStoreKey, value: string): Promise<void> {
   if (SecureStore) {
@@ -56,6 +58,8 @@ export async function clearSecureStore(): Promise<void> {
     'userLastName',
     'userToken',
     'expoPushToken',
+    'defaultJobContextSlug',
+    'jobContextOptions',
   ];
   for (const k of keys) {
     await deleteFromSecureStore(k);
