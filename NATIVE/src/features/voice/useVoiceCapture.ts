@@ -8,6 +8,7 @@ import {
 import { CacheVoiceContextAPI } from '@/api/contexts';
 import { processVoiceCapture } from '@/api/capture';
 import { getFromSecureStore } from '@/api/utils';
+import { speakVoiceResponse } from './speakVoiceResponse';
 
 export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
 
@@ -74,7 +75,7 @@ export function useVoiceCapture(): VoiceCapture {
         jobContextOptions = undefined;
       }
 
-      await processVoiceCapture({
+      const result = await processVoiceCapture({
         raw: text,
         transcript: text,
         source: 'voice',
@@ -83,6 +84,9 @@ export function useVoiceCapture(): VoiceCapture {
         ...(jobContextOptions?.length ? { job_context_options: jobContextOptions } : {}),
       });
       setStatus('sent');
+      if (result.spoken_response) {
+        speakVoiceResponse(result.spoken_response);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Send failed');
       setStatus('failed');

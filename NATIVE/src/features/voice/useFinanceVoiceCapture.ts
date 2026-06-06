@@ -7,6 +7,7 @@ import {
 
 import { BatchCaptureResult, BatchFinanceCaptureAPI } from '@/api/finance';
 import { getFromSecureStore } from '@/api/utils';
+import { speakVoiceResponse } from './speakVoiceResponse';
 
 export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
 
@@ -51,6 +52,9 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
       });
       setResult(batchResult);
       setStatus('sent');
+      if (batchResult.spoken_response) {
+        speakVoiceResponse(batchResult.spoken_response);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Send failed');
       setStatus('failed');

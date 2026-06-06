@@ -255,6 +255,21 @@ def _resolve_collaborator(user, token: str):
     return None
 
 
+def _task_spoken_response(*, saved: int, previews: int) -> str:
+    if saved == 0 and previews == 0:
+        return "Nothing was captured. Try again."
+    if saved == 1 and previews == 0:
+        return "Saved. I added that task."
+    if saved > 1 and previews == 0:
+        return f"Saved. I added {saved} tasks."
+    if saved == 0 and previews > 0:
+        noun = "item needs" if previews == 1 else "items need"
+        return f"{previews} {noun} your review."
+    noun = "task" if saved == 1 else "tasks"
+    review_noun = "item needs" if previews == 1 else "items need"
+    return f"I added {saved} {noun}. {previews} {review_noun} your review."
+
+
 # ─── ProcessCaptureView ───────────────────────────────────────────────────────
 
 
@@ -774,15 +789,18 @@ class ProcessCaptureView(APIView):
             len(auto_completed),
             len(auto_saved),
         )
-        return Response(
-            {
-                "previews": previews,
-                "auto_completed": auto_completed,
-                "auto_saved": auto_saved,
-                "raw": raw,
-                "job_context": job_context,
-            }
-        )
+        response_data = {
+            "previews": previews,
+            "auto_completed": auto_completed,
+            "auto_saved": auto_saved,
+            "raw": raw,
+            "job_context": job_context,
+        }
+        if is_voice:
+            response_data["spoken_response"] = _task_spoken_response(
+                saved=len(auto_saved), previews=len(previews)
+            )
+        return Response(response_data)
 
 
 # ─── ConfirmCaptureView ───────────────────────────────────────────────────────

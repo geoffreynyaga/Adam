@@ -11,6 +11,15 @@ export interface VoiceCapturePayload {
   job_context_options?: string[];
 }
 
-export async function processVoiceCapture(payload: VoiceCapturePayload): Promise<unknown> {
-  return post(TASK_CAPTURE_PROCESS_PATH, payload);
+export interface VoiceCaptureResult {
+  previews: unknown[];
+  auto_completed: unknown[];
+  auto_saved: unknown[];
+  raw: string;
+  job_context: string;
+  spoken_response?: string;
+}
+
+export async function processVoiceCapture(payload: VoiceCapturePayload): Promise<VoiceCaptureResult> {
+  return post<VoiceCaptureResult>(TASK_CAPTURE_PROCESS_PATH, payload);
 }
