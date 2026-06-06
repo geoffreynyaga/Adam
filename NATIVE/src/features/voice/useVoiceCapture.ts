@@ -33,8 +33,10 @@ export function useVoiceCapture(): VoiceCapture {
   const [error, setError] = useState<string | null>(null);
 
   // Guard: a single capture session should POST exactly once, even if the
-  // recognizer emits more than one final result.
-  const sentRef = useRef(false);
+  // recognizer emits more than one final result. Starts true so that events
+  // from a concurrent finance voice session don't trigger a task POST — only
+  // reset to false inside start(), which only the task drawer calls.
+  const sentRef = useRef(true);
   const startingRef = useRef(false);
   const statusRef = useRef<CaptureStatus>('idle');
 
