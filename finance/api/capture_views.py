@@ -1,11 +1,6 @@
-import json
 import logging
-import re
-from datetime import date
 from decimal import Decimal
 
-import anthropic
-from decouple import config
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
@@ -23,7 +18,6 @@ from finance.models import (
     DebtStatus,
     Envelope,
     FinanceCycle,
-    FinancePinConfig,
     FinanceTriggerEvent,
     IncomeSource,
     LocationClass,
@@ -34,6 +28,11 @@ from finance.models import (
     TriggerKind,
 )
 from finance.services import cycle as cycle_service
+from finance.services.capture import (
+    call_dedupe_decision,
+    default_job_context_slug,
+    parse_finance_capture,
+)
 from finance.services.capture_dedupe import (
     extract_provider_reference,
     find_hard_duplicate,
@@ -41,80 +40,10 @@ from finance.services.capture_dedupe import (
     recent_transaction_candidates,
 )
 from intelligence.models import AIInteraction
-from intelligence.tools import FINANCE_CAPTURE_TOOLS
 from mood.api.serializers import MoodSerializer
 from people.models import Contact
 
 logger = logging.getLogger(__name__)
-
-
-FINANCE_DEDUPE_DECISION_TOOL = {
-    "name": "classify_finance_duplicate",
-    "description": "Decide whether a parsed finance capture duplicates one of the recent candidate transactions.",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "decision": {
-                "type": "string",
-                "enum": ["duplicate", "possible_duplicate", "new"],
-                "description": (
-                    "Use duplicate only when this is the same real-world transaction. "
-                    "Use possible_duplicate when amount/date/counterparty are close but not certain. "
-                    "Use new when it is a separate transaction."
-                ),
-            },
-            "candidate_id": {
-                "type": "integer",
-                "description": "The matching candidate id when decision is duplicate or possible_duplicate. Omit for new.",
-            },
-            "confidence": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Confidence in this duplicate decision.",
-            },
-            "rationale": {
-                "type": "string",
-                "description": "One concise sentence explaining the decision.",
-            },
-        },
-        "required": ["decision", "confidence", "rationale"],
-    },
-}
-
-
-def _friendly_anthropic_error(exc: Exception) -> str:
-    """Map Anthropic SDK exceptions to a short user-facing message.
-
-    Hides request bodies, JSON, and request ids from the UI. Logs the raw
-    exception so debugging is still possible from server logs.
-    """
-    logger.warning("anthropic_error: %s: %s", exc.__class__.__name__, exc)
-
-    if isinstance(exc, anthropic.AuthenticationError):
-        return "AI service is not configured. Check the API key."
-    if isinstance(exc, anthropic.RateLimitError):
-        return "AI rate limit reached. Try again in a moment."
-    if isinstance(exc, anthropic.APIConnectionError):
-        return "Could not reach the AI service. Check the network."
-
-    if isinstance(exc, anthropic.BadRequestError):
-        body = getattr(exc, "body", None) or {}
-        inner = body.get("error", {}) if isinstance(body, dict) else {}
-        message = (inner.get("message") or "").lower()
-        if "credit balance" in message or "billing" in message or "purchase credits" in message:
-            return "AI service is out of credits. Top up the Anthropic account to keep capturing."
-        if "context" in message and "token" in message:
-            return "That capture is too long for the AI. Trim it and try again."
-        return "AI service rejected the request. Try rephrasing the capture."
-
-    if isinstance(exc, anthropic.APIStatusError):
-        status = getattr(exc, "status_code", None)
-        if status and 500 <= status < 600:
-            return "AI service is unavailable. Try again in a moment."
-        return "AI service returned an error. Try again."
-
-    return "Could not reach the AI service."
 
 
 def _duplicate_capture_response(duplicate: dict, status: int = 409) -> Response:
@@ -171,61 +100,6 @@ def _possible_duplicate_warning(decision: dict, candidates: list[dict]) -> str:
     ).strip()
 
 
-# The above code is defining a dictionary named `TRIGGER_GUIDANCE` in Python. This dictionary maps
-# `TriggerKind` enum values to corresponding guidance messages as strings. Each enum value is
-# associated with a specific guidance message that explains when to use that trigger in a note.
-# SPATIAL_ALCOHOL_OUT# The above code is defining a dictionary named `TRIGGER_GUIDANCE` in Python. This dictionary maps
-# `TriggerKind` enum values to corresponding guidance messages as strings. Each enum value is
-# associated with a specific guidance message that explains when to use that trigger in a certain
-# context. This code is providing helpful explanations for each trigger kind to assist users in
-# understanding when to apply each trigger.
-TRIGGER_GUIDANCE = {
-    TriggerKind.SPATIAL_ALCOHOL_OUT: (
-        "Use when the note clearly combines alcohol with being away from home: "
-        "bar, club, drinks out, beer in town, pub ETC"
-    ),
-    TriggerKind.DUAL_PRESSURE: (
-        "Use only when the note itself explicitly signals pressure from both jobs or contexts at once."
-    ),
-    TriggerKind.TELESCOPING_ENVELOPE: (
-        "Use only when the note itself explicitly says an envelope is burning too fast or about to run out."
-    ),
-    TriggerKind.PHANTOM_DEBT_SETTLE: (
-        "Use only when the note itself explicitly references an old debt or promise that now needs settling soon."
-    ),
-    TriggerKind.PAYCHECK_DAY_MINUS_ONE: (
-        "Use only when the note explicitly mentions tomorrow is payday, day-before-payday pressure, or being on the last day before salary."
-    ),
-    TriggerKind.ARSENAL_FIXTURE: (
-        "Use when the note clearly references watching the Arsenal match, the game, kickoff, matchday, or a football watch plan tied to spending."
-    ),
-    TriggerKind.CASH_ADVANCE_TAX: (
-        "Use when the note clearly describes a credit-card cash advance or a card-funded cash withdrawal/send."
-    ),
-    TriggerKind.BUILDER_INACTIVE: (
-        "Use only when the note explicitly says building has stalled, side projects are inactive, or builder mode is dormant."
-    ),
-}
-
-
-class MockFinanceToolUseBlock:
-    def __init__(self, input_data, name="create_transaction"):
-        self.type = "tool_use"
-        self.name = name
-        self.input = input_data
-
-
-class MockFinanceMessage:
-    def __init__(self, tool_input):
-        if isinstance(tool_input, list):
-            self.content = [
-                MockFinanceToolUseBlock(item["input"], item.get("name", "create_transaction"))
-                for item in tool_input
-            ]
-        else:
-            self.content = [MockFinanceToolUseBlock(tool_input)]
-
-
 def _normalize(text: str) -> str:
     return " ".join("".join(ch.lower() if ch.isalnum() else " " for ch in text).split())
 
@@ -249,74 +123,6 @@ def _resolve_envelope(user, cycle, envelope_name: str | None):
             return envelope
 
     return None
-
-
-def _build_finance_context(user, job_context: str, cycle) -> str:
-    from core.notes import load_skill
-
-    today = date.today().isoformat()
-    context_lines = [
-        load_skill("expenditure_capture")
-        or "# Expenditure Capture\nParse one finance capture into one transaction tool call.",
-        f"Today: {today}",
-        f"Default job context: {job_context}",
-        "Use generic labels like Job A and Job B in examples or notes when needed. Do not invent real employer names.",
-    ]
-
-    if cycle:
-        envelopes = list(
-            Envelope.objects.filter(cycle=cycle, cycle__user=user).order_by("priority", "name")
-        )
-        if envelopes:
-            context_lines.append("Available envelopes in the current cycle:")
-            for envelope in envelopes:
-                context_lines.append(f"- {envelope.name} ({envelope.category})")
-
-    sources = list(IncomeSource.objects.filter(user=user, is_active=True).order_by("label"))
-    if sources:
-        context_lines.append(
-            "Available income_source slugs (use these exact values when direction=in):"
-        )
-        for src in sources:
-            context_lines.append(f"- {src.slug} ({src.label})")
-        context_lines.append("If direction=in but none fit, leave income_source empty.")
-
-    social_options = list(
-        SocialContextOption.objects.filter(user=user, is_active=True).order_by("label")
-    )
-    if social_options:
-        context_lines.append(
-            "Available social_context slugs (use these exact values if signalled):"
-        )
-        for opt in social_options:
-            context_lines.append(f"- {opt.slug} ({opt.label})")
-        context_lines.append(
-            "If the note does not clearly signal a social context, leave social_context empty."
-        )
-
-    context_lines.append(
-        "Available trigger kinds (only use when directly evidenced by the capture note):"
-    )
-    for trigger_kind, _guidance in TriggerKind.choices:
-        context_lines.append(f"- {trigger_kind}: {TRIGGER_GUIDANCE[trigger_kind]}")
-    context_lines.append(
-        "For system-level triggers like dual_pressure or telescoping_envelope, omit them unless the note itself explicitly says so."
-    )
-
-    active_debts = list(Debt.objects.filter(user=user, status=DebtStatus.ACTIVE).order_by("name"))
-    if active_debts:
-        context_lines.append(
-            "Active debts (set debt_id when the note is a repayment towards one of these):"
-        )
-        for debt in active_debts:
-            context_lines.append(
-                f"- id={debt.pk}  {debt.name}  ({debt.kind})  balance: {debt.current_balance_kes} KES"
-            )
-
-    context_lines.append(
-        "If the note contains multiple separate money events, do not guess. Return no tool call."
-    )
-    return "\n".join(context_lines)
 
 
 def _resolve_income_source(user, slug: str | None) -> str:
@@ -430,31 +236,6 @@ def _create_capture_trigger_events(user, tx, raw: str, trigger_kinds: list[str])
                 "note": tx.note,
             },
         )
-
-
-def _extract_finance_tool_calls(message):
-    transaction_calls = []
-    mood_calls = []
-    raw_content = []
-
-    for block in message.content:
-        block_type = getattr(block, "type", None)
-        block_name = getattr(block, "name", None)
-        raw_content.append(
-            {
-                "type": block_type or "?",
-                "name": block_name,
-                "text": getattr(block, "text", None),
-            }
-        )
-        if block_type != "tool_use" or not isinstance(getattr(block, "input", None), dict):
-            continue
-        if block_name == "create_transaction":
-            transaction_calls.append(block.input)
-        elif block_name == "create_mood":
-            mood_calls.append(block.input)
-
-    return transaction_calls, mood_calls, raw_content
 
 
 def _create_mood_from_tool_call(*, request, tx, mood_output: dict, resolved_context=None):
@@ -578,15 +359,9 @@ class TransactionCaptureView(APIView):
         raw = str(data.get("raw", "")).strip()
 
         # Context priority: explicit frontend pick > user's saved default > 'personal'
-        frontend_context = str(data.get("job_context", "")).strip()
-        if frontend_context:
-            job_context_slug = frontend_context
-        else:
-            pin_cfg = FinancePinConfig.objects.filter(user=request.user).first()
-            if pin_cfg and pin_cfg.default_context:
-                job_context_slug = pin_cfg.default_context.slug
-            else:
-                job_context_slug = "personal"
+        job_context_slug = default_job_context_slug(
+            request.user, str(data.get("job_context", "")).strip()
+        )
 
         cycle_id = data.get("cycle_id")
 
@@ -613,78 +388,28 @@ class TransactionCaptureView(APIView):
             )
             return _duplicate_capture_response(duplicate)
 
-        stable_context = _build_finance_context(request.user, job_context_slug, cycle)
-        contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
-        raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
-
-        if config("IS_CLAUDE_TESTING", default=False, cast=bool):
-            message = MockFinanceMessage(
-                {
-                    "amount_kes": 1000,
-                    "direction": "out",
-                    "note": raw,
-                    "context_slug": job_context_slug,
-                    "confidence": 0.99,
-                }
-            )
-        else:
-            try:
-                client = anthropic.Anthropic(api_key=config("ANTHROPIC_API_KEY"))
-                message = client.messages.create(
-                    model="claude-sonnet-4-6",
-                    max_tokens=1600,
-                    system=[
-                        {
-                            "type": "text",
-                            "text": stable_context,
-                            "cache_control": {"type": "ephemeral"},
-                        },
-                    ],
-                    tools=FINANCE_CAPTURE_TOOLS,  # type: ignore[arg-type]
-                    messages=[{"role": "user", "content": raw_for_claude}],
-                )
-            except (
-                anthropic.AuthenticationError,
-                anthropic.RateLimitError,
-                anthropic.APIStatusError,
-                anthropic.APIConnectionError,
-            ) as exc:
-                friendly = _friendly_anthropic_error(exc)
-                AIInteraction.objects.create(
-                    user=request.user,
-                    raw_input=raw,
-                    context=JobContext.objects.filter(slug=job_context_slug).first(),
-                    claude_output={},
-                    outcome=AIInteraction.Outcome.ERROR,
-                    error_detail={"exception": exc.__class__.__name__, "message": str(exc)},
-                )
-                if isinstance(exc, anthropic.AuthenticationError):
-                    http_status = 503
-                elif isinstance(exc, anthropic.RateLimitError):
-                    http_status = 429
-                elif isinstance(exc, anthropic.BadRequestError):
-                    http_status = 502
-                else:
-                    http_status = 502
-                return Response({"error": friendly}, status=http_status)
-
-        tool_calls, mood_tool_calls, raw_content = _extract_finance_tool_calls(message)
-
-        if len(tool_calls) != 1:
+        parse_result = parse_finance_capture(
+            user=request.user,
+            raw=raw,
+            job_context_slug=job_context_slug,
+            cycle=cycle,
+            source="web",
+        )
+        if parse_result.error:
             AIInteraction.objects.create(
                 user=request.user,
                 raw_input=raw,
                 context=JobContext.objects.filter(slug=job_context_slug).first(),
-                claude_output={"blocks": raw_content},
+                claude_output={"blocks": parse_result.raw_content}
+                if parse_result.raw_content
+                else {},
                 outcome=AIInteraction.Outcome.ERROR,
-                error_detail={
-                    "exception": "InvalidToolCallCount",
-                    "message": "Finance capture requires exactly one create_transaction tool call.",
-                    "count": len(tool_calls),
-                },
+                error_detail=parse_result.error_detail,
             )
-            return Response({"error": "Capture one finance item at a time."}, status=422)
+            return Response({"error": parse_result.error}, status=parse_result.status_code)
 
+        tool_calls = parse_result.transaction_calls
+        mood_tool_calls = parse_result.mood_calls
         claude_output = tool_calls[0]
         confidence = float(claude_output.get("confidence", 0))
         if confidence < 0.7:
@@ -805,7 +530,7 @@ class TransactionCaptureView(APIView):
         dedupe_candidates = recent_transaction_candidates(
             user=request.user, parsed_transaction=payload
         )
-        dedupe_decision, dedupe_err = _call_dedupe_decision(payload, dedupe_candidates)
+        dedupe_decision, dedupe_err = call_dedupe_decision(payload, dedupe_candidates)
         if dedupe_err:
             return Response(
                 {
@@ -900,71 +625,6 @@ class TransactionCaptureView(APIView):
 # ─── Preview / Confirm (two-phase capture for the web UI) ─────────────────────
 
 
-def _contact_hint_line(contact, mention: str | None = None) -> str:
-    """Format a single contact as a hint line for Claude."""
-    line = f'handle: {contact.handle or "none"} | name: {contact.full_name}'
-    if contact.aliases:
-        line += f" | aliases: {contact.aliases}"
-    if contact.description:
-        line += f" | desc: {contact.description.strip()}"
-    if contact.context:
-        line += f" | context: {contact.context.slug}"
-    return line
-
-
-def _extract_contact_hints(user, raw: str, job_context_slug: str = "") -> str:
-    """
-    Build a contact context block for the Claude user message.
-
-    - @mentions found: inject only those contacts with full detail.
-    - No @mentions: inject the full roster so Claude can infer who is mentioned
-      and set counterparty_handle when confidence is >=95%.
-    """
-    mentioned_handles = re.findall(r"@(\w+)", raw)
-
-    if mentioned_handles:
-        from django.db.models import Q
-
-        lines = []
-        for handle in mentioned_handles:
-            contact = Contact.objects.filter(
-                Q(created_by=user) | Q(created_by__isnull=True),
-                handle__iexact=handle,
-            ).first()
-            if not contact:
-                for c in Contact.objects.filter(
-                    Q(created_by=user) | Q(created_by__isnull=True),
-                ).exclude(aliases=""):
-                    if handle.lower() in c.parsed_aliases():
-                        contact = c
-                        break
-            if not contact:
-                continue
-            lines.append(_contact_hint_line(contact, mention=handle))
-        if not lines:
-            return ""
-        header = "[People mentioned — set counterparty_handle (exact handle, no @) if >=95% confident of match. Match on name, handle, alias, or desc:]"
-        return header + "\n" + "\n".join(lines)
-
-    # No @mentions — emit the full roster so Claude can infer
-    from django.db.models import Q
-
-    qs = (
-        Contact.objects.filter(
-            Q(created_by=user) | Q(created_by__isnull=True),
-            is_active=True,
-        )
-        .select_related("context")
-        .order_by("full_name")
-    )
-    contacts = list(qs)
-    if not contacts:
-        return ""
-    lines = [_contact_hint_line(c) for c in contacts]
-    header = "[Known contacts — set counterparty_handle (exact handle, no @) if >=95% confident the capture references one of these. Match on name, handle, alias, or desc field:]"
-    return header + "\n" + "\n".join(lines)
-
-
 def _resolve_contact_from_output(user, claude_output: dict, confidence: float):
     """
     Resolve Claude's output to a Contact record.
@@ -980,92 +640,6 @@ def _resolve_contact_from_output(user, claude_output: dict, confidence: float):
             return contact
     promissory = claude_output.get("promised_to") or claude_output.get("counterparty")
     return _resolve_contact(user, promissory)
-
-
-def _call_claude(raw: str, stable_context: str):
-    """Calls Claude and returns (transaction_output, mood_output, error_msg)."""
-    if config("IS_CLAUDE_TESTING", default=False, cast=bool):
-        return {"amount_kes": 1000, "direction": "out", "note": raw, "confidence": 0.99}, None, None
-    try:
-        client = anthropic.Anthropic(api_key=config("ANTHROPIC_API_KEY"))
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=1600,
-            system=[
-                {"type": "text", "text": stable_context, "cache_control": {"type": "ephemeral"}}
-            ],
-            tools=FINANCE_CAPTURE_TOOLS,
-            messages=[{"role": "user", "content": raw}],
-        )
-    except (
-        anthropic.AuthenticationError,
-        anthropic.RateLimitError,
-        anthropic.APIStatusError,
-        anthropic.APIConnectionError,
-    ) as exc:
-        return None, None, _friendly_anthropic_error(exc)
-
-    tool_calls, mood_tool_calls, _raw_content = _extract_finance_tool_calls(message)
-    if len(tool_calls) != 1:
-        return None, None, "Capture one finance item at a time."
-    mood_output = mood_tool_calls[0] if mood_tool_calls else None
-    return tool_calls[0], mood_output, None
-
-
-def _call_dedupe_decision(parsed_transaction: dict, candidates: list[dict]):
-    """Return (decision, error_msg) for duplicate adjudication."""
-    if not candidates:
-        return {
-            "decision": "new",
-            "confidence": 1,
-            "rationale": "No recent candidates to compare.",
-        }, None
-
-    if config("IS_CLAUDE_TESTING", default=False, cast=bool):
-        return {
-            "decision": "new",
-            "confidence": 0.8,
-            "rationale": "Test mode skips duplicate adjudication.",
-        }, None
-
-    system_prompt = (
-        "You are a conservative finance duplicate checker. Compare the parsed transaction to the "
-        "recent candidate transactions. Return duplicate only for the same real-world money movement, "
-        "especially same SMS/bank reference, exact message, or same amount plus same counterparty and "
-        "same/near-identical time. Return possible_duplicate when it may be the same transaction but "
-        "there is meaningful uncertainty. Return new for separate transactions, even if the amount is the same."
-    )
-    payload = {
-        "parsed_transaction": parsed_transaction,
-        "recent_candidates": candidates,
-    }
-
-    try:
-        client = anthropic.Anthropic(api_key=config("ANTHROPIC_API_KEY"))
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=600,
-            system=system_prompt,
-            tools=[FINANCE_DEDUPE_DECISION_TOOL],
-            messages=[{"role": "user", "content": json.dumps(payload, default=str)}],
-        )
-    except (
-        anthropic.AuthenticationError,
-        anthropic.RateLimitError,
-        anthropic.APIStatusError,
-        anthropic.APIConnectionError,
-    ) as exc:
-        return None, _friendly_anthropic_error(exc)
-
-    for block in message.content:
-        if (
-            getattr(block, "type", None) == "tool_use"
-            and getattr(block, "name", None) == "classify_finance_duplicate"
-            and isinstance(getattr(block, "input", None), dict)
-        ):
-            return block.input, None
-
-    return None, "Could not classify duplicate risk for that capture."
 
 
 def _resolve_context_from_output(claude_output, resolved_envelope, job_context_slug):
@@ -1128,14 +702,9 @@ class TransactionCapturePreviewView(APIView):
         if not raw:
             return Response({"error": "raw text is required"}, status=400)
 
-        frontend_context = str(data.get("job_context", "")).strip()
-        if frontend_context:
-            job_context_slug = frontend_context
-        else:
-            pin_cfg = FinancePinConfig.objects.filter(user=request.user).first()
-            job_context_slug = (
-                pin_cfg.default_context.slug if pin_cfg and pin_cfg.default_context else "personal"
-            )
+        job_context_slug = default_job_context_slug(
+            request.user, str(data.get("job_context", "")).strip()
+        )
 
         cycle = None
         cycle_id = data.get("cycle_id")
@@ -1158,14 +727,18 @@ class TransactionCapturePreviewView(APIView):
             )
             return _duplicate_capture_response(duplicate)
 
-        stable_context = _build_finance_context(request.user, job_context_slug, cycle)
-        contact_hints = _extract_contact_hints(request.user, raw, job_context_slug)
-        raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
-        logger.debug("finance_capture_preview: contact_hints=%r", contact_hints)
-        claude_output, mood_output, err = _call_claude(raw_for_claude, stable_context)
-        if err:
-            return Response({"error": err}, status=422)
+        parse_result = parse_finance_capture(
+            user=request.user,
+            raw=raw,
+            job_context_slug=job_context_slug,
+            cycle=cycle,
+            source="web",
+        )
+        if parse_result.error:
+            return Response({"error": parse_result.error}, status=422)
 
+        claude_output = parse_result.transaction_calls[0]
+        mood_output = parse_result.mood_calls[0] if parse_result.mood_calls else None
         logger.debug("finance_capture_preview: claude_output=%r", claude_output)
         confidence = float(claude_output.get("confidence", 0))
         if confidence < 0.7:
@@ -1273,7 +846,7 @@ class TransactionCapturePreviewView(APIView):
         dedupe_candidates = recent_transaction_candidates(
             user=request.user, parsed_transaction=tx_preview
         )
-        dedupe_decision, dedupe_err = _call_dedupe_decision(tx_preview, dedupe_candidates)
+        dedupe_decision, dedupe_err = call_dedupe_decision(tx_preview, dedupe_candidates)
         if dedupe_err:
             return Response(
                 {

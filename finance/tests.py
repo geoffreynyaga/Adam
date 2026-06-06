@@ -16,6 +16,7 @@ from finance.models import (
     TransactionStatus,
 )
 from finance.services import cycle as cycle_service
+from finance.services.capture import FinanceParseResult
 from finance.services.capture_dedupe import (
     extract_provider_reference,
     recent_transaction_candidates,
@@ -134,28 +135,29 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertTrue(candidates[0]["amount_match"])
         self.assertIn(other.pk, [candidate["id"] for candidate in candidates])
 
-    @patch("finance.api.capture_views._call_dedupe_decision")
-    @patch("finance.api.capture_views._call_claude")
-    def test_preview_surfaces_possible_duplicate_warning(self, mock_call_claude, mock_dedupe):
+    @patch("finance.api.capture_views.call_dedupe_decision")
+    @patch("finance.api.capture_views.parse_finance_capture")
+    def test_preview_surfaces_possible_duplicate_warning(self, mock_parse_capture, mock_dedupe):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
         existing = self._create_transaction(
             amount_kes=Decimal("500.00"),
             occurred_at=occurred_at,
             raw_capture_text="old related capture",
         )
-        mock_call_claude.return_value = (
-            {
-                "amount_kes": 500,
-                "direction": TransactionDirection.OUT,
-                "note": "farma 24",
-                "context_slug": self.context.slug,
-                "confidence": 0.99,
-                "occurred_at": occurred_at.isoformat(),
-                "payment_method": PaymentMethod.MPESA,
-                "counterparty": "FARMA TWENTY FOUR LIMITED",
-            },
-            None,
-            None,
+        mock_parse_capture.return_value = FinanceParseResult(
+            transaction_calls=[
+                {
+                    "amount_kes": 500,
+                    "direction": TransactionDirection.OUT,
+                    "note": "farma 24",
+                    "context_slug": self.context.slug,
+                    "confidence": 0.99,
+                    "occurred_at": occurred_at.isoformat(),
+                    "payment_method": PaymentMethod.MPESA,
+                    "counterparty": "FARMA TWENTY FOUR LIMITED",
+                }
+            ],
+            mood_calls=[],
         )
         mock_dedupe.return_value = (
             {
