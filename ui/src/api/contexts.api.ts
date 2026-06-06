@@ -1,5 +1,5 @@
 import type { JobContextSetting } from '@/types';
-import { get } from './utils';
+import { get, patch } from './utils';
 
 interface ApiJobContextSetting {
   id: number;
@@ -16,4 +16,20 @@ export async function getJobContexts(): Promise<JobContextSetting[]> {
     slug: ctx.slug,
     colorHex: ctx.color_hex,
   }));
+}
+
+export interface CoreSettings {
+  default_job_context_id: number | null;
+  default_job_context_slug: string | null;
+  default_job_context_name: string | null;
+}
+
+export async function getCoreSettings(): Promise<CoreSettings> {
+  return get('/api/core/settings/');
+}
+
+export async function updateCoreSettings(payload: {
+  default_job_context?: number | null;
+}): Promise<CoreSettings> {
+  return patch('/api/core/settings/', payload);
 }

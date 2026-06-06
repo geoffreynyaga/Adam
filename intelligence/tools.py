@@ -30,7 +30,12 @@ CREATE_TASK_TOOL = {
             },
             "job_context": {
                 "type": "string",
-                "description": "Echo the job_context slug provided in the system context exactly - never override or infer it.",
+                "description": (
+                    "Choose one slug from the available job_context_options in the system context. "
+                    "Prefer the provided default job_context when the note is ambiguous, but override it "
+                    "when the note clearly belongs to a different context. Examples: family, daughter, "
+                    "cooking, personal errands, or home tasks should use a personal context if available."
+                ),
             },
             "priority": {
                 "type": "integer",
@@ -75,6 +80,8 @@ CREATE_TASK_TOOL = {
                     "RULE: for every person mentioned in the text or title, "
                     "check the Known Contacts list and use their exact handle if you match them "
                     "by name, handle, alias, OR desc field. "
+                    "For voice captures, names may be spoken without @mentions; only match them "
+                    "to Known Contacts when confidence is high. "
                     "Example: desc says 'my daughter', note says 'for my daughter' - match, use that handle. "
                     "If you put @someone in the title, include @someone in collaborators too. "
                     "If no match is found in the list, return the name as written. "
@@ -86,7 +93,9 @@ CREATE_TASK_TOOL = {
                 "description": (
                     "The /slug from the text, without the leading slash. "
                     "Example: if user wrote '/tender-q2', return 'tender-q2'. "
-                    "Omit field entirely if no /slug in text."
+                    "For voice captures, if the user speaks a project name without /slug syntax, "
+                    "match it to a Known Project slug only when confidence is high. "
+                    "Omit field entirely if no project is clearly referenced."
                 ),
             },
             "ai_description": {

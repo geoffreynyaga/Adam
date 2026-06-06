@@ -1,3 +1,4 @@
+import { CacheVoiceContextAPI } from './contexts';
 import { get, post, saveToSecureStore, clearSecureStore } from './utils';
 
 export interface LoginPayload {
@@ -23,6 +24,11 @@ export const LoginAPI = async (data: LoginPayload): Promise<LoginResponse> => {
   await saveToSecureStore('userFirstName', res.user.first_name);
   await saveToSecureStore('userLastName', res.user.last_name);
   await saveToSecureStore('userID', String(res.user.id));
+  try {
+    await CacheVoiceContextAPI();
+  } catch {
+    // Non-fatal: voice capture can still ask the backend to infer context.
+  }
   return res;
 };
 

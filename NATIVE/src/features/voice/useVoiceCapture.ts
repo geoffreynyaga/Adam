@@ -1,20 +1,15 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   ExpoSpeechRecognitionModule,
   useSpeechRecognitionEvent,
 } from 'expo-speech-recognition';
 
+import { CacheVoiceContextAPI } from '@/api/contexts';
+import { processVoiceCapture } from '@/api/capture';
 import { getFromSecureStore } from '@/api/utils';
 
-// ─── Config ────────────────────────────────────────────────────────────────
-// Base URL comes from the env var so we never hardcode it. Set
-// EXPO_PUBLIC_API_URL in NATIVE/.env (see notes). The transcript is POSTed to
-// API_BASE + CAPTURE_PATH. Change CAPTURE_PATH to your real DRF route.
-const API_BASE = process.env.EXPO_PUBLIC_API_URL;
-const CAPTURE_PATH = '/api/intelligence/capture/';
-
-export type CaptureStatus = 'idle' | 'listening' | 'sending' | 'sent' | 'failed';
+export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
 
 interface VoiceCapture {
   status: CaptureStatus;
@@ -40,26 +35,51 @@ export function useVoiceCapture(): VoiceCapture {
   // Guard: a single capture session should POST exactly once, even if the
   // recognizer emits more than one final result.
   const sentRef = useRef(false);
+  const startingRef = useRef(false);
+  const statusRef = useRef<CaptureStatus>('idle');
+
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   async function sendTranscript(text: string) {
-    if (!API_BASE) {
-      setError('EXPO_PUBLIC_API_URL is not set');
-      setStatus('failed');
-      return;
-    }
     setStatus('sending');
     try {
-      const token = await getFromSecureStore('userToken');
-      const res = await fetch(`${API_BASE}${CAPTURE_PATH}`, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Token ${token}` } : {}),
-        },
-        body: JSON.stringify({ transcript: text, source: 'voice' }),
+      let [defaultJobContext, storedOptions] = await Promise.all([
+        getFromSecureStore('defaultJobContextSlug'),
+        getFromSecureStore('jobContextOptions'),
+      ]);
+
+      if (!defaultJobContext || !storedOptions) {
+        try {
+          await CacheVoiceContextAPI();
+          [defaultJobContext, storedOptions] = await Promise.all([
+            getFromSecureStore('defaultJobContextSlug'),
+            getFromSecureStore('jobContextOptions'),
+          ]);
+        } catch {
+          // Backend can still infer context from the capture text.
+        }
+      }
+
+      let jobContextOptions: string[] | undefined;
+      try {
+        const parsed = storedOptions ? JSON.parse(storedOptions) : null;
+        if (Array.isArray(parsed)) {
+          jobContextOptions = parsed.filter((value) => typeof value === 'string');
+        }
+      } catch {
+        jobContextOptions = undefined;
+      }
+
+      await processVoiceCapture({
+        raw: text,
+        transcript: text,
+        source: 'voice',
+        is_voice: true,
+        ...(defaultJobContext ? { job_context: defaultJobContext } : {}),
+        ...(jobContextOptions?.length ? { job_context_options: jobContextOptions } : {}),
       });
-      if (!res.ok) throw new Error(`POST failed (${res.status})`);
       setStatus('sent');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Send failed');
@@ -68,19 +88,46 @@ export function useVoiceCapture(): VoiceCapture {
   }
 
   const start = useCallback(async () => {
+    if (
+      startingRef.current ||
+      statusRef.current === 'starting' ||
+      statusRef.current === 'listening'
+    ) {
+      return;
+    }
+
+    startingRef.current = true;
+    setStatus('starting');
     setError(null);
     setInterim('');
     setFinal('');
     sentRef.current = false;
 
-    const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-    if (!perm.granted) {
-      setError('Microphone / speech permission denied');
-      setStatus('failed');
-      return;
-    }
-
     try {
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        setError('Speech recognition is not available. Check Siri & Dictation in Settings.');
+        setStatus('failed');
+        return;
+      }
+
+      const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!perm.granted) {
+        setError(
+          perm.restricted
+            ? 'Speech recognition is restricted on this iPhone.'
+            : 'Microphone / speech permission denied.'
+        );
+        setStatus('failed');
+        return;
+      }
+
+      const recognizerState = await ExpoSpeechRecognitionModule.getStateAsync();
+      if (recognizerState !== 'inactive') {
+        setError('Speech recognition is already starting. Try again in a moment.');
+        setStatus('failed');
+        return;
+      }
+
       ExpoSpeechRecognitionModule.start({
         lang: 'en-US',
         interimResults: true,
@@ -88,10 +135,11 @@ export function useVoiceCapture(): VoiceCapture {
         // result. Suits "say one note, it sends".
         continuous: false,
       });
-      setStatus('listening');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start recognition');
       setStatus('failed');
+    } finally {
+      startingRef.current = false;
     }
   }, []);
 
@@ -114,15 +162,24 @@ export function useVoiceCapture(): VoiceCapture {
     }
   });
 
+  useSpeechRecognitionEvent('start', () => {
+    setStatus('listening');
+  });
+
   useSpeechRecognitionEvent('error', (event) => {
-    setError(event.message ?? event.error ?? 'Recognition error');
+    const message =
+      event.error === 'no-speech' ? 'No speech detected. Try again.'
+      : event.error === 'interrupted' ? 'Speech capture was interrupted. Try again after Siri finishes opening the app.'
+      : event.message ?? event.error ?? 'Recognition error';
+
+    setError(message);
     setStatus('failed');
   });
 
   useSpeechRecognitionEvent('end', () => {
     // Recognizer stopped. If we never reached a result, drop back to idle;
     // otherwise leave the sending/sent/failed status untouched.
-    setStatus((s) => (s === 'listening' ? 'idle' : s));
+    setStatus((s) => (s === 'starting' || s === 'listening' ? 'idle' : s));
   });
 
   return { status, interim, final, error, start, stop };

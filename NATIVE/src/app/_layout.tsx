@@ -12,6 +12,9 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useFonts } from 'expo-font';
+import { VoiceProvider } from '@/features/voice/VoiceContext';
+import { VoiceDrawer } from '@/features/voice/VoiceDrawer';
+import { useCachedVoiceContext } from '@/features/voice/useCachedVoiceContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,6 +28,8 @@ const queryClient = new QueryClient({
 });
 
 export default function RootLayout() {
+  useCachedVoiceContext();
+
   const [fontsLoaded, fontError] = useFonts({
     'Inter-Regular': Inter_400Regular,
     'Inter-Medium': Inter_500Medium,
@@ -44,14 +49,17 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="notifications" options={{ headerShown: false }} />
-        <Stack.Screen name="settings" options={{ headerShown: false }} />
-        <Stack.Screen name="+not-found" />
-      </Stack>
-      <StatusBar style="dark" />
+      <VoiceProvider>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="notifications" options={{ headerShown: false }} />
+          <Stack.Screen name="settings" options={{ headerShown: false }} />
+          <Stack.Screen name="+not-found" />
+        </Stack>
+        <VoiceDrawer />
+        <StatusBar style="dark" />
+      </VoiceProvider>
     </QueryClientProvider>
   );
 }

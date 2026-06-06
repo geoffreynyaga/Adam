@@ -4,6 +4,7 @@ Capture views — AI-powered quick-capture pipeline.
   POST /api/tasks/capture/process/
     Receives raw text + job_context, calls Claude, returns a structured preview.
     High-confidence completed captures are saved immediately as completed tasks.
+    Voice captures are saved immediately because the native flow has no review UI.
 
   POST /api/tasks/capture/confirm/
     Saves the (possibly edited) preview as a Task, logs the AIInteraction diff.
@@ -201,6 +202,30 @@ def _extract_task_contact_hints(user, raw: str) -> str:
     return header + "\n" + "\n".join(_contact_hint_line(c) for c in contacts)
 
 
+def _extract_task_project_hints(user) -> str:
+    projects = list(
+        Project.objects.filter(created_by=user, status="active")
+        .select_related("context")
+        .order_by("title")[:40]
+    )
+    if not projects:
+        return ""
+
+    lines = []
+    for project in projects:
+        line = f"slug: {project.slug} | title: {project.title}"
+        if project.context:
+            line += f" | context: {project.context.slug}"
+        if project.description:
+            line += f" | desc: {_truncate(project.description.strip(), 160)}"
+        lines.append(line)
+
+    return (
+        "[Known projects — for voice captures, set project_slug only when the spoken text "
+        "matches a project title/slug/description with high confidence:]\n" + "\n".join(lines)
+    )
+
+
 def _resolve_collaborator(user, token: str):
     """
     Resolve a single collaborator token (@handle or name) to a Contact.
@@ -255,7 +280,22 @@ class ProcessCaptureView(APIView):
     def post(self, request):
         data = request.data
         raw = data.get("raw", "").strip()
+        is_voice = bool(data.get("is_voice") or data.get("source") == "voice")
         job_context = data.get("job_context", "").strip()
+        requested_options = data.get("job_context_options") or []
+        requested_option_slugs = [
+            str(slug).strip()
+            for slug in requested_options
+            if isinstance(slug, str) and str(slug).strip()
+        ]
+        context_options = list(JobContext.objects.all().order_by("name"))
+        context_slugs = [ctx.slug for ctx in context_options]
+        context_slug_set = set(context_slugs)
+        prompt_context_slugs = [
+            slug for slug in requested_option_slugs if slug in context_slug_set
+        ] or context_slugs
+        default_context = getattr(request.user, "default_job_context", None)
+        default_context_slug = default_context.slug if default_context else ""
 
         logger.info(
             "capture.process: received request len=%d job_context=%s user=%s",
@@ -267,7 +307,11 @@ class ProcessCaptureView(APIView):
         if not raw:
             return Response({"error": "raw text is required"}, status=400)
         if not job_context:
-            return Response({"error": "job_context is required"}, status=400)
+            job_context = default_context_slug
+        if job_context and job_context not in context_slugs:
+            job_context = default_context_slug
+        if not job_context and context_slugs:
+            job_context = context_slugs[0]
 
         # ── 1. Project context ─────────────────────────────────────────────
         project_slug = _extract_slug(raw)
@@ -296,7 +340,22 @@ class ProcessCaptureView(APIView):
 
         # ── 2. Build Claude context ────────────────────────────────────────
         today = date.today().isoformat()
-        context_lines = [f"Today: {today}", f"Job context: {job_context}"]
+        context_lines = [
+            f"Today: {today}",
+            f"Capture source: {'voice' if is_voice else 'text'}",
+            f"Default job context: {job_context or 'none'}",
+            "Available job_context_options: "
+            + (", ".join(prompt_context_slugs) if prompt_context_slugs else "none configured"),
+            (
+                "Use the default job_context when the note is ambiguous. "
+                "Override it only when the note clearly belongs to another available context."
+            ),
+        ]
+        if is_voice:
+            context_lines.append(
+                "This came from speech-to-text. Tolerate minor transcription errors, homophones, "
+                "missing punctuation, and casual spoken phrasing."
+            )
         if project_context:
             context_lines.append(
                 f'Project: {project_context["title"]} ({project_context["context_slug"]})'
@@ -310,7 +369,15 @@ class ProcessCaptureView(APIView):
         context_text = "\n".join(context_lines)
 
         contact_hints = _extract_task_contact_hints(request.user, raw)
-        raw_for_claude = f"{raw}\n\n{contact_hints}" if contact_hints else raw
+        hint_blocks = [
+            block
+            for block in [
+                contact_hints,
+                _extract_task_project_hints(request.user) if is_voice else "",
+            ]
+            if block
+        ]
+        raw_for_claude = f"{raw}\n\n" + "\n\n".join(hint_blocks) if hint_blocks else raw
         logger.debug("capture.process: contact_hints=%r", contact_hints)
 
         # ── 3. Call Claude ─────────────────────────────────────────────────
@@ -548,6 +615,7 @@ class ProcessCaptureView(APIView):
         # ── 5. Resolve handles + slug ──────────────────────────────────────
         previews = []
         auto_completed = []
+        auto_saved = []
         for tool_output in tool_calls:
             collaborator_ids = []
             unresolved_handles = []
@@ -606,9 +674,16 @@ class ProcessCaptureView(APIView):
             elif capture_status == TaskStatus.COMPLETED and raw_completion_hint:
                 completion_signal = completion_signal or raw_completion_hint["completion_signal"]
                 confidence = max(confidence, raw_completion_hint["confidence"])
+
+            chosen_context_slug = str(tool_output.get("job_context") or "").strip()
+            if chosen_context_slug not in context_slugs:
+                chosen_context_slug = job_context
+            if not chosen_context_slug and context_slugs:
+                chosen_context_slug = context_slugs[0]
+
             task_payload = {
                 "title": _truncate(tool_output.get("title", ""), 255),
-                "context_slug": tool_output.get("job_context", job_context),
+                "context_slug": chosen_context_slug or None,
                 "priority": tool_output.get("priority", 3),
                 "deadline": tool_output.get("deadline"),
                 "estimated_minutes": tool_output.get("estimated_minutes", 30),
@@ -652,6 +727,31 @@ class ProcessCaptureView(APIView):
                 )
                 continue
 
+            if is_voice:
+                serializer = TaskCreateSerializer(data=task_payload, context={"request": request})
+                serializer.is_valid(raise_exception=True)
+                task = serializer.save(created_by=request.user, source="manual", ai_generated=True)
+                confirmed = dict(task_payload)
+                _log_capture_interaction(
+                    user=request.user,
+                    raw_input=raw,
+                    job_context=job_context,
+                    claude_output=tool_output,
+                    confirmed_payload=confirmed,
+                    outcome=AIInteraction.Outcome.CONFIRMED,
+                )
+                auto_saved.append(
+                    {
+                        "task": TaskListSerializer(task).data,
+                        "warnings": {
+                            "unresolved_handles": unresolved_handles,
+                            "unresolved_project": unresolved_project,
+                        },
+                    }
+                )
+                logger.info("capture.process: voice-saved task pk=%d", task.pk)
+                continue
+
             previews.append(
                 {
                     "claude_output": tool_output,
@@ -664,14 +764,16 @@ class ProcessCaptureView(APIView):
             )
 
         logger.info(
-            "capture.process: returning %d preview(s), %d auto-completed",
+            "capture.process: returning %d preview(s), %d auto-completed, %d auto-saved",
             len(previews),
             len(auto_completed),
+            len(auto_saved),
         )
         return Response(
             {
                 "previews": previews,
                 "auto_completed": auto_completed,
+                "auto_saved": auto_saved,
                 "raw": raw,
                 "job_context": job_context,
             }
