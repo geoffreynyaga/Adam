@@ -41,21 +41,19 @@ struct VoiceNoteAppShortcuts: AppShortcutsProvider {
       AppShortcut(
         intent: StartVoiceNoteIntent(),
         phrases: [
-          "Capture in \(.applicationName)",
-          "Start listening in \(.applicationName)",
-          "Take a voice note in \(.applicationName)",
+          "\(.applicationName), listen",
+          "Listen in \(.applicationName)",
         ],
-        shortTitle: "Start voice note",
+        shortTitle: "Listen",
         systemImageName: "mic.fill"
       ),
       AppShortcut(
         intent: StartFinanceCaptureIntent(),
         phrases: [
-          "Log money in \(.applicationName)",
-          "Capture finance in \(.applicationName)",
-          "Add an expense in \(.applicationName)",
+          "\(.applicationName), expense",
+          "Expense in \(.applicationName)",
         ],
-        shortTitle: "Log money",
+        shortTitle: "Expense",
         systemImageName: "banknote"
       ),
     ]
