@@ -23,9 +23,10 @@ interface FinanceVoiceCapture {
   reset: () => void;
 }
 
-// How long the recognizer can hear no new words before we auto-stop. Long
-// enough to allow natural pauses between multiple money events in one breath.
-const SILENCE_STOP_MS = 1800;
+// Safety auto-stop after the user goes quiet. Generous so natural pauses
+// between listed money events ("200 on Uber, ... 150 on groceries") do not cut
+// the session short. The user can also tap Done to stop immediately.
+const SILENCE_STOP_MS = 3500;
 
 export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   const [status, setStatus] = useState<CaptureStatus>('idle');

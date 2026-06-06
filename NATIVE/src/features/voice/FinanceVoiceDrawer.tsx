@@ -199,6 +199,11 @@ export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
         <Text style={styles.statusLabel}>{statusLabel}</Text>
         {transcript ? <Text style={styles.transcript}>{transcript}</Text> : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
+        {listening ? (
+          <TouchableOpacity style={styles.doneButton} onPress={stop}>
+            <Text style={styles.doneText}>Done talking</Text>
+          </TouchableOpacity>
+        ) : null}
         {status === 'sent' || status === 'failed' ? (
           <TouchableOpacity style={styles.doneButton} onPress={handleClose}>
             <Text style={styles.doneText}>Done</Text>

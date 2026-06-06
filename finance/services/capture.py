@@ -193,7 +193,12 @@ def build_finance_context(
 
     if allow_multiple:
         context_lines.append(
-            "Call create_transaction once per distinct money event. Preserve shared date, payment method, and context where clearly stated."
+            "MULTI-CAPTURE MODE OVERRIDE: This note may contain SEVERAL distinct money events. "
+            "Ignore the single-transaction framing above. Emit one separate create_transaction "
+            "tool call for EACH distinct money event in the note. Do not merge them and do not skip "
+            "any. For example, 'Spent 600 on ice cream, 200 on groceries, and put 100k into "
+            "investment' must produce THREE create_transaction calls: 600 out, 200 out, 100000 out. "
+            "Preserve shared date, payment method, and context across the events where clearly stated."
         )
     else:
         context_lines.append(
