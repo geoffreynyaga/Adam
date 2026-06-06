@@ -1,10 +1,54 @@
 import json
+import re
 from typing import Any
 
 from finance.models import FinanceCaptureReviewItem
 from finance.services import capture_preview, capture_save
 
 AUTO_SAVE_CONFIDENCE = 0.90
+BULK_CHAR_THRESHOLD = 2000
+BULK_EVENT_THRESHOLD = 10
+
+_MONEY_LINE_RE = re.compile(r"\d")
+
+
+def is_bulk_capture(raw: str) -> bool:
+    """Return True if raw text exceeds bulk thresholds.
+
+    Uses character count and a line-based heuristic (lines containing digits)
+    as a cheap proxy for "likely money events" before calling Claude.
+    """
+    if len(raw) > BULK_CHAR_THRESHOLD:
+        return True
+    lines_with_digits = sum(1 for line in raw.splitlines() if _MONEY_LINE_RE.search(line))
+    return lines_with_digits > BULK_EVENT_THRESHOLD
+
+
+def queue_bulk_for_review(*, user, raw: str, source: str) -> dict[str, Any]:
+    """Queue an oversized capture as a single bulk_review item without parsing."""
+    review_source = (
+        source
+        if source in FinanceCaptureReviewItem.Source.values
+        else FinanceCaptureReviewItem.Source.WEB
+    )
+    item = FinanceCaptureReviewItem.objects.create(
+        user=user,
+        raw_batch_text=raw,
+        item_text=raw[:500],
+        source=review_source,
+        proposed_payload={"raw": raw},
+        reason=FinanceCaptureReviewItem.Reason.BULK_REVIEW,
+    )
+    return {
+        "capture_type": "bulk",
+        "raw": raw,
+        "saved": [],
+        "review": [{"index": 0, "reason": "bulk_review", "review_item_id": item.pk}],
+        "duplicates": [],
+        "failed": [],
+        "summary": {"saved_count": 0, "review_count": 1, "duplicate_count": 0, "failed_count": 0},
+        "spoken_response": "That looked like a large batch. I set it aside for review.",
+    }
 
 
 def _item_raw(raw: str, claude_output: dict, index: int) -> str:

@@ -144,6 +144,14 @@ class TransactionCaptureBatchView(APIView):
         if not cycle:
             cycle = cycle_service.open_cycle(request.user)
 
+        if capture_batch.is_bulk_capture(raw):
+            payload = capture_batch.queue_bulk_for_review(
+                user=request.user,
+                raw=raw,
+                source=source,
+            )
+            return Response(payload)
+
         parse_result = parse_finance_capture(
             user=request.user,
             raw=raw,
