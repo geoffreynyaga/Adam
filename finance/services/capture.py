@@ -1,4 +1,3 @@
-import json
 import logging
 import re
 from dataclasses import dataclass, field
@@ -23,41 +22,6 @@ from intelligence.tools import FINANCE_CAPTURE_TOOLS
 from people.models import Contact
 
 logger = logging.getLogger(__name__)
-
-
-FINANCE_DEDUPE_DECISION_TOOL = {
-    "name": "classify_finance_duplicate",
-    "description": "Decide whether a parsed finance capture duplicates one of the recent candidate transactions.",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "decision": {
-                "type": "string",
-                "enum": ["duplicate", "possible_duplicate", "new"],
-                "description": (
-                    "Use duplicate only when this is the same real-world transaction. "
-                    "Use possible_duplicate when amount/date/counterparty are close but not certain. "
-                    "Use new when it is a separate transaction."
-                ),
-            },
-            "candidate_id": {
-                "type": "integer",
-                "description": "The matching candidate id when decision is duplicate or possible_duplicate. Omit for new.",
-            },
-            "confidence": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "Confidence in this duplicate decision.",
-            },
-            "rationale": {
-                "type": "string",
-                "description": "One concise sentence explaining the decision.",
-            },
-        },
-        "required": ["decision", "confidence", "rationale"],
-    },
-}
 
 
 TRIGGER_GUIDANCE = {
@@ -393,59 +357,3 @@ def parse_finance_capture(
         mood_calls=mood_calls,
         raw_content=raw_content,
     )
-
-
-def call_dedupe_decision(parsed_transaction: dict, candidates: list[dict]):
-    """Return (decision, error_msg) for duplicate adjudication."""
-    if not candidates:
-        return {
-            "decision": "new",
-            "confidence": 1,
-            "rationale": "No recent candidates to compare.",
-        }, None
-
-    if config("IS_CLAUDE_TESTING", default=False, cast=bool):
-        return {
-            "decision": "new",
-            "confidence": 0.8,
-            "rationale": "Test mode skips duplicate adjudication.",
-        }, None
-
-    system_prompt = (
-        "You are a conservative finance duplicate checker. Compare the parsed transaction to the "
-        "recent candidate transactions. Return duplicate only for the same real-world money movement, "
-        "especially same SMS/bank reference, exact message, or same amount plus same counterparty and "
-        "same/near-identical time. Return possible_duplicate when it may be the same transaction but "
-        "there is meaningful uncertainty. Return new for separate transactions, even if the amount is the same."
-    )
-    payload = {
-        "parsed_transaction": parsed_transaction,
-        "recent_candidates": candidates,
-    }
-
-    try:
-        client = anthropic.Anthropic(api_key=config("ANTHROPIC_API_KEY"))
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
-            max_tokens=600,
-            system=system_prompt,
-            tools=[FINANCE_DEDUPE_DECISION_TOOL],
-            messages=[{"role": "user", "content": json.dumps(payload, default=str)}],
-        )
-    except (
-        anthropic.AuthenticationError,
-        anthropic.RateLimitError,
-        anthropic.APIStatusError,
-        anthropic.APIConnectionError,
-    ) as exc:
-        return None, friendly_anthropic_error(exc)
-
-    for block in message.content:
-        if (
-            getattr(block, "type", None) == "tool_use"
-            and getattr(block, "name", None) == "classify_finance_duplicate"
-            and isinstance(getattr(block, "input", None), dict)
-        ):
-            return block.input, None
-
-    return None, "Could not classify duplicate risk for that capture."

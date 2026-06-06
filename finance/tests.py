@@ -135,7 +135,7 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertTrue(candidates[0]["amount_match"])
         self.assertIn(other.pk, [candidate["id"] for candidate in candidates])
 
-    @patch("finance.api.capture_views.call_dedupe_decision")
+    @patch("finance.services.capture_preview.call_dedupe_decision")
     @patch("finance.api.capture_views.parse_finance_capture")
     def test_preview_surfaces_possible_duplicate_warning(self, mock_parse_capture, mock_dedupe):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
