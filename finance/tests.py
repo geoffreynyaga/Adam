@@ -183,3 +183,132 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertEqual(response.data["duplicate_check"]["state"], "possible_duplicate")
         self.assertEqual(response.data["duplicate_check"]["candidate"]["id"], existing.pk)
         self.assertIn("Possible duplicate", response.data["warnings"][0])
+
+    @patch("finance.services.capture_preview.call_dedupe_decision")
+    @patch("finance.services.capture_save.call_dedupe_decision")
+    @patch("finance.api.capture_views.parse_finance_capture")
+    def test_batch_capture_saves_confident_items_and_reviews_uncertain(
+        self, mock_parse_capture, mock_save_dedupe, mock_preview_dedupe
+    ):
+        occurred_at = timezone.now().replace(second=0, microsecond=0)
+        mock_parse_capture.return_value = FinanceParseResult(
+            transaction_calls=[
+                {
+                    "amount_kes": 600,
+                    "direction": TransactionDirection.OUT,
+                    "note": "ice cream",
+                    "context_slug": self.context.slug,
+                    "confidence": 0.95,
+                    "occurred_at": occurred_at.isoformat(),
+                    "payment_method": PaymentMethod.MPESA,
+                    "counterparty": "Ice Cream Shop",
+                },
+                {
+                    "amount_kes": 200,
+                    "direction": TransactionDirection.OUT,
+                    "note": "groceries",
+                    "context_slug": self.context.slug,
+                    "confidence": 0.91,
+                    "occurred_at": occurred_at.isoformat(),
+                    "payment_method": PaymentMethod.MPESA,
+                    "counterparty": "Grocer",
+                },
+                {
+                    "amount_kes": 100000,
+                    "direction": TransactionDirection.OUT,
+                    "note": "investment",
+                    "context_slug": self.context.slug,
+                    "confidence": 0.85,
+                    "occurred_at": occurred_at.isoformat(),
+                    "payment_method": PaymentMethod.BANK_TRANSFER,
+                    "counterparty": "Broker",
+                },
+            ],
+            mood_calls=[],
+        )
+        mock_save_dedupe.return_value = (
+            {"decision": "new", "confidence": 0.9, "rationale": "Different transaction."},
+            None,
+        )
+        mock_preview_dedupe.return_value = (
+            {"decision": "new", "confidence": 0.9, "rationale": "Different transaction."},
+            None,
+        )
+
+        response = self.client.post(
+            "/api/finance/transactions/capture/batch/",
+            {
+                "raw": "Spent 600 on ice cream, 200 groceries, 100k investment",
+                "job_context": self.context.slug,
+                "source": "voice",
+                "is_voice": True,
+                "cycle_id": self.cycle.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["capture_type"], "batch")
+        self.assertEqual(response.data["summary"]["saved_count"], 2)
+        self.assertEqual(response.data["summary"]["review_count"], 1)
+        self.assertEqual(response.data["review"][0]["reason"], "low_confidence")
+        self.assertIn("spoken_response", response.data)
+        self.assertEqual(Transaction.objects.count(), 2)
+        self.assertNotIn("spoken_response", response.data["saved"][0])
+        mock_parse_capture.assert_called_once()
+        self.assertTrue(mock_parse_capture.call_args.kwargs["allow_multiple"])
+
+    @patch("finance.services.capture_save.call_dedupe_decision")
+    @patch("finance.api.capture_views.parse_finance_capture")
+    def test_batch_capture_routes_possible_duplicates_to_review(
+        self, mock_parse_capture, mock_dedupe
+    ):
+        occurred_at = timezone.now().replace(second=0, microsecond=0)
+        existing = self._create_transaction(
+            amount_kes=Decimal("500.00"),
+            occurred_at=occurred_at,
+            raw_capture_text="old related capture",
+        )
+        mock_parse_capture.return_value = FinanceParseResult(
+            transaction_calls=[
+                {
+                    "amount_kes": 500,
+                    "direction": TransactionDirection.OUT,
+                    "note": "farma 24",
+                    "context_slug": self.context.slug,
+                    "confidence": 0.96,
+                    "occurred_at": occurred_at.isoformat(),
+                    "payment_method": PaymentMethod.MPESA,
+                    "counterparty": "FARMA TWENTY FOUR LIMITED",
+                }
+            ],
+            mood_calls=[],
+        )
+        mock_dedupe.return_value = (
+            {
+                "decision": "possible_duplicate",
+                "candidate_id": existing.pk,
+                "confidence": 0.74,
+                "rationale": "Same amount and merchant on the same day.",
+            },
+            None,
+        )
+
+        response = self.client.post(
+            "/api/finance/transactions/capture/batch/",
+            {
+                "raw": "paid 500 to FARMA TWENTY FOUR LIMITED",
+                "job_context": self.context.slug,
+                "source": "voice",
+                "is_voice": True,
+                "cycle_id": self.cycle.pk,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["summary"]["saved_count"], 0)
+        self.assertEqual(response.data["summary"]["review_count"], 1)
+        self.assertEqual(response.data["summary"]["duplicate_count"], 0)
+        self.assertEqual(response.data["review"][0]["reason"], "possible_duplicate")
+        self.assertEqual(Transaction.objects.count(), 1)

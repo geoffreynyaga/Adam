@@ -164,8 +164,10 @@ def save_finance_tool_output(
     cycle,
     job_context_slug: str,
     source: str,
+    raw_capture_text: str | None = None,
 ) -> tuple[dict, int]:
     user = request.user
+    stored_raw = raw_capture_text or raw
     confidence = float(claude_output.get("confidence", 0))
     if confidence < 0.7:
         AIInteraction.objects.create(
@@ -248,7 +250,7 @@ def save_finance_tool_output(
 
     duplicate = find_hard_duplicate(
         user=user,
-        raw=raw,
+        raw=stored_raw,
         provider_reference=provider_reference,
     )
     if duplicate:
@@ -335,7 +337,7 @@ def save_finance_tool_output(
         cycle=cycle,
         source="capture",
         confidence=confidence,
-        raw_capture_text=raw,
+        raw_capture_text=stored_raw,
         is_reviewed=False,
     )
     capture_res.create_capture_trigger_events(user, tx, raw, trigger_kinds)

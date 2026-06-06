@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .capture_views import (
+    TransactionCaptureBatchView,
     TransactionCaptureConfirmView,
     TransactionCapturePreviewView,
     TransactionCaptureView,
@@ -69,6 +70,11 @@ urlpatterns = [
         "transactions/capture/",
         TransactionCaptureView.as_view(),
         name="finance-transaction-capture",
+    ),
+    path(
+        "transactions/capture/batch/",
+        TransactionCaptureBatchView.as_view(),
+        name="finance-transaction-capture-batch",
     ),
     path(
         "transactions/capture/preview/",

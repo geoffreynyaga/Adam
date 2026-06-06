@@ -1,0 +1,242 @@
+from typing import Any
+
+from finance.services import capture_preview, capture_save
+
+AUTO_SAVE_CONFIDENCE = 0.90
+
+
+def _item_raw(raw: str, claude_output: dict, index: int) -> str:
+    note = str(claude_output.get("note") or "").strip()
+    if note:
+        return f"{note} (batch item {index + 1})"
+
+    amount = claude_output.get("amount_kes")
+    counterparty = str(claude_output.get("counterparty") or "").strip()
+    parts = [str(part) for part in (amount, counterparty) if part not in (None, "")]
+    if parts:
+        return f"{' '.join(parts)} (batch item {index + 1})"
+
+    return f"{raw} (batch item {index + 1})"
+
+
+def _review_item(
+    *,
+    index: int,
+    reason: str,
+    claude_output: dict,
+    payload: dict | None = None,
+    status_code: int | None = None,
+) -> dict[str, Any]:
+    item = {
+        "index": index,
+        "reason": reason,
+        "proposed_payload": claude_output,
+    }
+    if payload:
+        item["preview"] = payload
+    if status_code:
+        item["status_code"] = status_code
+    return item
+
+
+def _duplicate_item(*, index: int, payload: dict, claude_output: dict) -> dict[str, Any]:
+    return {
+        "index": index,
+        "proposed_payload": claude_output,
+        "duplicate_check": payload.get("duplicate_check", {}),
+        "error": payload.get("error", "Duplicate transaction."),
+    }
+
+
+def _failed_item(
+    *,
+    index: int | None,
+    error: str,
+    claude_output: dict | None = None,
+    payload: dict | None = None,
+    status_code: int | None = None,
+) -> dict[str, Any]:
+    item = {"index": index, "error": error}
+    if claude_output:
+        item["proposed_payload"] = claude_output
+    if payload:
+        item["debug"] = payload.get("debug", payload)
+    if status_code:
+        item["status_code"] = status_code
+    return item
+
+
+def _has_usable_payload(claude_output: dict) -> bool:
+    return any(
+        claude_output.get(key) not in (None, "")
+        for key in ("amount_kes", "counterparty", "note", "promised_to")
+    )
+
+
+def _spoken_response(summary: dict[str, int]) -> str:
+    saved = summary["saved_count"]
+    review = summary["review_count"]
+    duplicates = summary["duplicate_count"]
+    failed = summary["failed_count"]
+
+    parts = []
+    if saved:
+        noun = "transaction" if saved == 1 else "transactions"
+        parts.append(f"I saved {saved} {noun}.")
+    else:
+        parts.append("I did not save any transactions.")
+
+    if review:
+        noun = "item" if review == 1 else "items"
+        parts.append(f"{review} {noun} need review.")
+    if duplicates:
+        noun = "duplicate" if duplicates == 1 else "duplicates"
+        parts.append(f"I found {duplicates} {noun}.")
+    if failed:
+        noun = "item" if failed == 1 else "items"
+        parts.append(f"{failed} {noun} could not be captured.")
+
+    return " ".join(parts)
+
+
+def _summarize(result: dict) -> dict[str, int]:
+    return {
+        "saved_count": len(result["saved"]),
+        "review_count": len(result["review"]),
+        "duplicate_count": len(result["duplicates"]),
+        "failed_count": len(result["failed"]),
+    }
+
+
+def process_finance_batch_capture(
+    *,
+    request,
+    raw: str,
+    transaction_calls: list[dict],
+    mood_calls: list[dict],
+    cycle,
+    job_context_slug: str,
+    source: str,
+) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "capture_type": "batch",
+        "raw": raw,
+        "saved": [],
+        "review": [],
+        "duplicates": [],
+        "failed": [],
+    }
+
+    if not transaction_calls:
+        result["failed"].append(
+            _failed_item(index=None, error="No finance events were found in that capture.")
+        )
+        result["summary"] = _summarize(result)
+        if source == "voice":
+            result["spoken_response"] = _spoken_response(result["summary"])
+        return result
+
+    for index, claude_output in enumerate(transaction_calls):
+        confidence = float(claude_output.get("confidence", 0))
+        mood_for_item = [mood_calls[index]] if index < len(mood_calls) else []
+
+        if confidence < AUTO_SAVE_CONFIDENCE:
+            preview_payload = None
+            preview_status = None
+            if confidence >= 0.7:
+                preview_payload, preview_status = capture_preview.build_finance_preview_item(
+                    user=request.user,
+                    raw=raw,
+                    claude_output=claude_output,
+                    mood_output=mood_for_item[0] if mood_for_item else None,
+                    cycle=cycle,
+                    job_context_slug=job_context_slug,
+                )
+                if preview_status == 409 and not preview_payload.get("review_required"):
+                    result["duplicates"].append(
+                        _duplicate_item(
+                            index=index,
+                            payload=preview_payload,
+                            claude_output=claude_output,
+                        )
+                    )
+                    continue
+
+            reason = "low_confidence"
+            if (
+                preview_payload
+                and preview_payload.get("duplicate_check", {}).get("state") == "possible_duplicate"
+            ):
+                reason = "possible_duplicate"
+
+            result["review"].append(
+                _review_item(
+                    index=index,
+                    reason=reason,
+                    claude_output=claude_output,
+                    payload=preview_payload,
+                    status_code=preview_status,
+                )
+            )
+            continue
+
+        payload, status_code = capture_save.save_finance_tool_output(
+            request=request,
+            raw=raw,
+            raw_capture_text=_item_raw(raw, claude_output, index),
+            claude_output=claude_output,
+            mood_tool_calls=mood_for_item,
+            cycle=cycle,
+            job_context_slug=job_context_slug,
+            source=source,
+        )
+
+        if status_code == 201:
+            payload = {key: value for key, value in payload.items() if key != "spoken_response"}
+            result["saved"].append({"index": index, **payload})
+            continue
+
+        if status_code == 409 and payload.get("review_required"):
+            result["review"].append(
+                _review_item(
+                    index=index,
+                    reason=payload.get("review_reason", "possible_duplicate"),
+                    claude_output=claude_output,
+                    payload=payload,
+                    status_code=status_code,
+                )
+            )
+            continue
+
+        if status_code == 409:
+            result["duplicates"].append(
+                _duplicate_item(index=index, payload=payload, claude_output=claude_output)
+            )
+            continue
+
+        if status_code == 422 and _has_usable_payload(claude_output):
+            result["review"].append(
+                _review_item(
+                    index=index,
+                    reason="validation_error",
+                    claude_output=claude_output,
+                    payload=payload,
+                    status_code=status_code,
+                )
+            )
+            continue
+
+        result["failed"].append(
+            _failed_item(
+                index=index,
+                error=payload.get("error", "Could not capture that finance item."),
+                claude_output=claude_output,
+                payload=payload,
+                status_code=status_code,
+            )
+        )
+
+    result["summary"] = _summarize(result)
+    if source == "voice":
+        result["spoken_response"] = _spoken_response(result["summary"])
+    return result
