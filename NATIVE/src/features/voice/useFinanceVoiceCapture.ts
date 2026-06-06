@@ -17,10 +17,15 @@ interface FinanceVoiceCapture {
   final: string;
   error: string | null;
   result: BatchCaptureResult | null;
+  speaking: boolean;
   start: () => Promise<void>;
   stop: () => void;
   reset: () => void;
 }
+
+// How long the recognizer can hear no new words before we auto-stop. Long
+// enough to allow natural pauses between multiple money events in one breath.
+const SILENCE_STOP_MS = 1800;
 
 export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   const [status, setStatus] = useState<CaptureStatus>('idle');
@@ -28,16 +33,34 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   const [final, setFinal] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BatchCaptureResult | null>(null);
+  const [speaking, setSpeaking] = useState(false);
 
   // Starts true — only reset to false inside start(). Prevents events from a
   // concurrent task voice session from triggering a finance POST.
   const sentRef = useRef(true);
   const startingRef = useRef(false);
   const statusRef = useRef<CaptureStatus>('idle');
+  // Best transcript seen so far this session; sent on 'end' rather than on
+  // isFinal so continuous mode can capture several events before submitting.
+  const latestTranscript = useRef('');
+  const silenceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     statusRef.current = status;
   }, [status]);
+
+  function clearSilenceTimer() {
+    if (silenceTimer.current) {
+      clearTimeout(silenceTimer.current);
+      silenceTimer.current = null;
+    }
+  }
+
+  // True only between start() and submit — used to ignore speech events that
+  // belong to a concurrent task voice session sharing the global emitter.
+  function isActiveSession() {
+    return statusRef.current === 'starting' || statusRef.current === 'listening';
+  }
 
   async function sendTranscript(text: string) {
     setStatus('sending');
@@ -53,7 +76,9 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
       setResult(batchResult);
       setStatus('sent');
       if (batchResult.spoken_response) {
-        speakVoiceResponse(batchResult.spoken_response);
+        setSpeaking(true);
+        await speakVoiceResponse(batchResult.spoken_response);
+        setSpeaking(false);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Send failed');
@@ -76,6 +101,8 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
     setInterim('');
     setFinal('');
     setResult(null);
+    setSpeaking(false);
+    latestTranscript.current = '';
     sentRef.current = false;
 
     try {
@@ -106,7 +133,9 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
       ExpoSpeechRecognitionModule.start({
         lang: 'en-US',
         interimResults: true,
-        continuous: false,
+        // Continuous so several money events spoken in one breath are captured;
+        // a silence timer auto-stops after the user finishes talking.
+        continuous: true,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not start recognition');
@@ -117,38 +146,52 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   }, [cycleId]);
 
   const stop = useCallback(() => {
+    clearSilenceTimer();
     ExpoSpeechRecognitionModule.stop();
   }, []);
 
   const reset = useCallback(() => {
+    clearSilenceTimer();
     setStatus('idle');
     setInterim('');
     setFinal('');
     setError(null);
     setResult(null);
+    setSpeaking(false);
+    latestTranscript.current = '';
     sentRef.current = true;
   }, []);
 
+  useEffect(() => clearSilenceTimer, []);
+
   useSpeechRecognitionEvent('result', (event) => {
+    if (!isActiveSession()) return;
     const transcript = event.results?.[0]?.transcript ?? '';
+    if (transcript) {
+      latestTranscript.current = transcript;
+    }
     if (event.isFinal) {
       setFinal(transcript);
       setInterim('');
-      const clean = transcript.trim();
-      if (clean && !sentRef.current) {
-        sentRef.current = true;
-        sendTranscript(clean);
-      }
     } else {
       setInterim(transcript);
     }
+    // Restart the silence countdown on every result. When the user stops
+    // talking for SILENCE_STOP_MS we stop the recognizer, which fires 'end'.
+    clearSilenceTimer();
+    silenceTimer.current = setTimeout(() => {
+      ExpoSpeechRecognitionModule.stop();
+    }, SILENCE_STOP_MS);
   });
 
   useSpeechRecognitionEvent('start', () => {
+    if (!isActiveSession()) return;
     setStatus('listening');
   });
 
   useSpeechRecognitionEvent('error', (event) => {
+    if (!isActiveSession()) return;
+    clearSilenceTimer();
     const message =
       event.error === 'no-speech'
         ? 'No speech detected. Try again.'
@@ -161,8 +204,16 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   });
 
   useSpeechRecognitionEvent('end', () => {
-    setStatus((s) => (s === 'starting' || s === 'listening' ? 'idle' : s));
+    clearSilenceTimer();
+    if (!isActiveSession()) return;
+    const clean = latestTranscript.current.trim();
+    if (clean && !sentRef.current) {
+      sentRef.current = true;
+      sendTranscript(clean);
+    } else {
+      setStatus('idle');
+    }
   });
 
-  return { status, interim, final, error, result, start, stop, reset };
+  return { status, interim, final, error, result, speaking, start, stop, reset };
 }

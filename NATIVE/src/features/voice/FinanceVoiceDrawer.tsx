@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 
-import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
@@ -53,7 +52,7 @@ function buildSummary(result: BatchCaptureResult): string {
 export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
   const { height } = useWindowDimensions();
   const qc = useQueryClient();
-  const { status, interim, final, error, result, start, stop, reset } =
+  const { status, interim, final, error, result, speaking, start, stop, reset } =
     useFinanceVoiceCapture(cycleId);
   const autoStartedRef = useRef(false);
 
@@ -99,40 +98,55 @@ export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
     };
   }, [visible, start]);
 
+  // Refresh finance data as soon as the batch lands.
   useEffect(() => {
     if (status !== 'sent') return;
     qc.invalidateQueries({ queryKey: ['finance'] });
+  }, [status, qc]);
+
+  // Hold the drawer open until the spoken response has finished, then close.
+  // `speaking` is false when there was no spoken_response or TTS already ended.
+  useEffect(() => {
+    if (status !== 'sent' || speaking) return;
     const timeout = setTimeout(() => {
       reset();
       onClose();
-    }, 2000);
+    }, 800);
     return () => clearTimeout(timeout);
-  }, [status, qc, reset, onClose]);
+  }, [status, speaking, reset, onClose]);
 
-  const pulse = useRef(new Animated.Value(1)).current;
+  // Three concentric ripples expanding outward while listening.
+  const ripples = useRef([
+    new Animated.Value(0),
+    new Animated.Value(0),
+    new Animated.Value(0),
+  ]).current;
+
   useEffect(() => {
-    if (status === 'listening') {
+    if (status !== 'listening') {
+      ripples.forEach((r) => {
+        r.stopAnimation();
+        r.setValue(0);
+      });
+      return;
+    }
+
+    const loops = ripples.map((r, i) =>
       Animated.loop(
         Animated.sequence([
-          Animated.timing(pulse, {
-            toValue: 1.3,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
-            useNativeDriver: true,
-          }),
-          Animated.timing(pulse, {
+          Animated.delay(i * 600),
+          Animated.timing(r, {
             toValue: 1,
-            duration: 700,
-            easing: Easing.inOut(Easing.ease),
+            duration: 1800,
+            easing: Easing.out(Easing.ease),
             useNativeDriver: true,
           }),
         ]),
-      ).start();
-    } else {
-      pulse.stopAnimation();
-      pulse.setValue(1);
-    }
-  }, [status, pulse]);
+      ),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [status, ripples]);
 
   const handleClose = useCallback(() => {
     if (status === 'listening') stop();
@@ -153,27 +167,34 @@ export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
               ? 'Could not capture'
               : '';
 
-  const transcript = final || interim;
+  // Only show the live transcript while capturing. Once we are sending or done
+  // we clear it and let the status label carry the saving/summary state.
+  const capturing = status === 'starting' || status === 'listening';
+  const transcript = capturing ? interim || final : '';
+  const listening = status === 'listening';
   const snapHeight = Math.round(height * 0.5);
 
   return (
     <BottomSheet visible={visible} onClose={handleClose} snapHeight={snapHeight}>
       <View style={styles.content}>
-        <Animated.View
-          style={[
-            styles.pulseRing,
-            {
-              transform: [{ scale: pulse }],
-              opacity: status === 'listening' ? 0.2 : 0,
-            },
-          ]}
-        />
-        <View style={[styles.micCircle, status === 'listening' && styles.micCircleActive]}>
-          <Ionicons
-            name={status === 'listening' ? 'mic' : 'mic-outline'}
-            size={36}
-            color={status === 'listening' ? Colors.white : Colors.textTertiary}
-          />
+        <View style={styles.rippleWrap}>
+          {ripples.map((r, i) => (
+            <Animated.View
+              key={i}
+              style={[
+                styles.ripple,
+                {
+                  opacity: listening
+                    ? r.interpolate({ inputRange: [0, 1], outputRange: [0.35, 0] })
+                    : 0,
+                  transform: [
+                    { scale: r.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] }) },
+                  ],
+                },
+              ]}
+            />
+          ))}
+          <View style={[styles.centerDot, listening && styles.centerDotActive]} />
         </View>
         <Text style={styles.statusLabel}>{statusLabel}</Text>
         {transcript ? <Text style={styles.transcript}>{transcript}</Text> : null}
@@ -188,6 +209,8 @@ export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
   );
 }
 
+const RIPPLE_SIZE = 140;
+
 const styles = StyleSheet.create({
   content: {
     alignItems: 'center',
@@ -195,22 +218,26 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xxxl,
     gap: Spacing.lg,
   },
-  pulseRing: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: Colors.accent,
-  },
-  micCircle: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: Colors.surfaceElevated,
+  rippleWrap: {
+    width: RIPPLE_SIZE,
+    height: RIPPLE_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  micCircleActive: {
+  ripple: {
+    position: 'absolute',
+    width: RIPPLE_SIZE,
+    height: RIPPLE_SIZE,
+    borderRadius: RIPPLE_SIZE / 2,
+    backgroundColor: Colors.accent,
+  },
+  centerDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.textTertiary,
+  },
+  centerDotActive: {
     backgroundColor: Colors.accent,
   },
   statusLabel: {
