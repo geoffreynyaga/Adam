@@ -26,6 +26,14 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "18.0"
+          }
+        }
+      ],
       "expo-router",
       "expo-font",
       "expo-secure-store",
@@ -45,7 +53,15 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Adam uses the microphone to capture your voice notes.",
+          "speechRecognitionPermission": "Adam transcribes your speech so you can capture notes hands-free."
+        }
+      ],
+      "./plugins/withVoiceNoteAppIntent"
     ],
     "experiments": {
       "typedRoutes": true,
