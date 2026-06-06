@@ -21,6 +21,7 @@ from finance.models import (
     Envelope,
     FinanceAnalysis,
     FinanceAnalysisStatus,
+    FinanceCaptureReviewItem,
     FinanceGoal,
     FinancePinConfig,
     FinancialCommitment,
@@ -32,6 +33,7 @@ from finance.models import (
     StatementImport,
     Transaction,
 )
+from finance.services import capture_review
 from finance.services import cooldown as cooldown_service
 from finance.services import cycle as cycle_service
 from finance.services.runway import compute_snapshot
@@ -40,6 +42,7 @@ from .serializers import (
     DebtSerializer,
     EnvelopeSerializer,
     FinanceAnalysisSerializer,
+    FinanceCaptureReviewItemSerializer,
     FinanceCycleSerializer,
     FinanceGoalSerializer,
     FinanceSettingsSerializer,
@@ -148,6 +151,56 @@ class FinanceSettingsView(APIView):
                 "default_payment_method": pin_cfg.default_payment_method,
             }
         )
+
+
+class FinanceCaptureReviewListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        if not _check_pin(request):
+            return Response({"detail": "Finance locked."}, status=status.HTTP_403_FORBIDDEN)
+
+        items = capture_review.pending_review_items(request.user)
+        return Response(FinanceCaptureReviewItemSerializer(items, many=True).data)
+
+
+class FinanceCaptureReviewConfirmView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        if not _check_pin(request):
+            return Response({"detail": "Finance locked."}, status=status.HTTP_403_FORBIDDEN)
+
+        review_item = FinanceCaptureReviewItem.objects.filter(pk=pk, user=request.user).first()
+        if not review_item:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        cycle = cycle_service.current_cycle(request.user)
+        if not cycle:
+            cycle = cycle_service.open_cycle(request.user)
+
+        payload, status_code = capture_review.confirm_review_item(
+            request=request,
+            review_item=review_item,
+            data=request.data,
+            cycle=cycle,
+        )
+        return Response(payload, status=status_code)
+
+
+class FinanceCaptureReviewDiscardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: int) -> Response:
+        if not _check_pin(request):
+            return Response({"detail": "Finance locked."}, status=status.HTTP_403_FORBIDDEN)
+
+        review_item = FinanceCaptureReviewItem.objects.filter(pk=pk, user=request.user).first()
+        if not review_item:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        payload, status_code = capture_review.discard_review_item(review_item)
+        return Response(payload, status=status_code)
 
 
 class CurrentCycleView(APIView):

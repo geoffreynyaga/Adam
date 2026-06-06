@@ -9,6 +9,7 @@ from rest_framework.test import APIClient
 
 from core.models import JobContext
 from finance.models import (
+    FinanceCaptureReviewItem,
     LocationClass,
     PaymentMethod,
     Transaction,
@@ -252,11 +253,28 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertEqual(response.data["summary"]["saved_count"], 2)
         self.assertEqual(response.data["summary"]["review_count"], 1)
         self.assertEqual(response.data["review"][0]["reason"], "low_confidence")
+        review_item_id = response.data["review"][0]["review_item_id"]
         self.assertIn("spoken_response", response.data)
         self.assertEqual(Transaction.objects.count(), 2)
+        self.assertEqual(FinanceCaptureReviewItem.objects.count(), 1)
         self.assertNotIn("spoken_response", response.data["saved"][0])
         mock_parse_capture.assert_called_once()
         self.assertTrue(mock_parse_capture.call_args.kwargs["allow_multiple"])
+
+        list_response = self.client.get("/api/finance/capture-review/")
+        self.assertEqual(list_response.status_code, 200)
+        self.assertEqual(len(list_response.data), 1)
+        self.assertEqual(list_response.data[0]["id"], review_item_id)
+
+        confirm_response = self.client.post(
+            f"/api/finance/capture-review/{review_item_id}/confirm/",
+            {},
+            format="json",
+        )
+        self.assertEqual(confirm_response.status_code, 201)
+        self.assertEqual(Transaction.objects.count(), 3)
+        review_item = FinanceCaptureReviewItem.objects.get(pk=review_item_id)
+        self.assertEqual(review_item.status, FinanceCaptureReviewItem.Status.CONFIRMED)
 
     @patch("finance.services.capture_save.call_dedupe_decision")
     @patch("finance.api.capture_views.parse_finance_capture")
@@ -311,4 +329,16 @@ class FinanceCaptureHardDedupeTests(TestCase):
         self.assertEqual(response.data["summary"]["review_count"], 1)
         self.assertEqual(response.data["summary"]["duplicate_count"], 0)
         self.assertEqual(response.data["review"][0]["reason"], "possible_duplicate")
+        review_item_id = response.data["review"][0]["review_item_id"]
+        self.assertEqual(FinanceCaptureReviewItem.objects.count(), 1)
+        self.assertEqual(Transaction.objects.count(), 1)
+
+        discard_response = self.client.post(
+            f"/api/finance/capture-review/{review_item_id}/discard/",
+            {},
+            format="json",
+        )
+        self.assertEqual(discard_response.status_code, 200)
+        review_item = FinanceCaptureReviewItem.objects.get(pk=review_item_id)
+        self.assertEqual(review_item.status, FinanceCaptureReviewItem.Status.DISCARDED)
         self.assertEqual(Transaction.objects.count(), 1)

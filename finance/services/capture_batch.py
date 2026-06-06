@@ -1,5 +1,7 @@
+import json
 from typing import Any
 
+from finance.models import FinanceCaptureReviewItem
 from finance.services import capture_preview, capture_save
 
 AUTO_SAVE_CONFIDENCE = 0.90
@@ -37,6 +39,35 @@ def _review_item(
     if status_code:
         item["status_code"] = status_code
     return item
+
+
+def _json_safe(value):
+    return json.loads(json.dumps(value, default=str))
+
+
+def _review_source(source: str) -> str:
+    if source in FinanceCaptureReviewItem.Source.values:
+        return source
+    return FinanceCaptureReviewItem.Source.WEB
+
+
+def _enqueue_review_item(
+    *,
+    user,
+    raw: str,
+    source: str,
+    item_text: str,
+    item: dict[str, Any],
+) -> dict[str, Any]:
+    review = FinanceCaptureReviewItem.objects.create(
+        user=user,
+        raw_batch_text=raw,
+        item_text=item_text,
+        source=_review_source(source),
+        proposed_payload=_json_safe(item),
+        reason=item["reason"],
+    )
+    return {**item, "review_item_id": review.pk}
 
 
 def _duplicate_item(*, index: int, payload: dict, claude_output: dict) -> dict[str, Any]:
@@ -139,6 +170,7 @@ def process_finance_batch_capture(
     for index, claude_output in enumerate(transaction_calls):
         confidence = float(claude_output.get("confidence", 0))
         mood_for_item = [mood_calls[index]] if index < len(mood_calls) else []
+        item_raw = _item_raw(raw, claude_output, index)
 
         if confidence < AUTO_SAVE_CONFIDENCE:
             preview_payload = None
@@ -170,12 +202,18 @@ def process_finance_batch_capture(
                 reason = "possible_duplicate"
 
             result["review"].append(
-                _review_item(
-                    index=index,
-                    reason=reason,
-                    claude_output=claude_output,
-                    payload=preview_payload,
-                    status_code=preview_status,
+                _enqueue_review_item(
+                    user=request.user,
+                    raw=raw,
+                    source=source,
+                    item_text=item_raw,
+                    item=_review_item(
+                        index=index,
+                        reason=reason,
+                        claude_output=claude_output,
+                        payload=preview_payload,
+                        status_code=preview_status,
+                    ),
                 )
             )
             continue
@@ -183,7 +221,7 @@ def process_finance_batch_capture(
         payload, status_code = capture_save.save_finance_tool_output(
             request=request,
             raw=raw,
-            raw_capture_text=_item_raw(raw, claude_output, index),
+            raw_capture_text=item_raw,
             claude_output=claude_output,
             mood_tool_calls=mood_for_item,
             cycle=cycle,
@@ -198,12 +236,18 @@ def process_finance_batch_capture(
 
         if status_code == 409 and payload.get("review_required"):
             result["review"].append(
-                _review_item(
-                    index=index,
-                    reason=payload.get("review_reason", "possible_duplicate"),
-                    claude_output=claude_output,
-                    payload=payload,
-                    status_code=status_code,
+                _enqueue_review_item(
+                    user=request.user,
+                    raw=raw,
+                    source=source,
+                    item_text=item_raw,
+                    item=_review_item(
+                        index=index,
+                        reason=payload.get("review_reason", "possible_duplicate"),
+                        claude_output=claude_output,
+                        payload=payload,
+                        status_code=status_code,
+                    ),
                 )
             )
             continue
@@ -216,12 +260,18 @@ def process_finance_batch_capture(
 
         if status_code == 422 and _has_usable_payload(claude_output):
             result["review"].append(
-                _review_item(
-                    index=index,
-                    reason="validation_error",
-                    claude_output=claude_output,
-                    payload=payload,
-                    status_code=status_code,
+                _enqueue_review_item(
+                    user=request.user,
+                    raw=raw,
+                    source=source,
+                    item_text=item_raw,
+                    item=_review_item(
+                        index=index,
+                        reason="validation_error",
+                        claude_output=claude_output,
+                        payload=payload,
+                        status_code=status_code,
+                    ),
                 )
             )
             continue

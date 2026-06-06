@@ -6,6 +6,7 @@ from finance.models import (
     Debt,
     Envelope,
     FinanceAnalysis,
+    FinanceCaptureReviewItem,
     FinanceCycle,
     FinanceGoal,
     FinancePinConfig,
@@ -331,6 +332,24 @@ class FinanceGoalSerializer(serializers.ModelSerializer):
             "status",
         ]
         read_only_fields = ["id"]
+
+
+class FinanceCaptureReviewItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FinanceCaptureReviewItem
+        fields = [
+            "id",
+            "raw_batch_text",
+            "item_text",
+            "source",
+            "proposed_payload",
+            "reason",
+            "status",
+            "ai_interaction",
+            "created_at",
+            "reviewed_at",
+        ]
+        read_only_fields = fields
 
 
 class PinUnlockSerializer(serializers.Serializer):

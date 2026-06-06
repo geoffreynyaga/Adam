@@ -5,6 +5,7 @@ from .models import (
     Debt,
     Envelope,
     FinanceAnalysis,
+    FinanceCaptureReviewItem,
     FinanceCycle,
     FinanceGoal,
     FinancePinConfig,
@@ -137,6 +138,14 @@ class PreSpentLedgerAdmin(admin.ModelAdmin):
         "cooldown_state",
     ]
     list_filter = ["context_tag", "cooldown_state", "alcohol_involved"]
+
+
+@admin.register(FinanceCaptureReviewItem)
+class FinanceCaptureReviewItemAdmin(admin.ModelAdmin):
+    list_display = ["user", "reason", "status", "source", "created_at", "reviewed_at"]
+    list_filter = ["reason", "status", "source"]
+    search_fields = ["raw_batch_text", "item_text"]
+    readonly_fields = ["created_at", "reviewed_at"]
 
 
 @admin.register(InterContextTransfer)

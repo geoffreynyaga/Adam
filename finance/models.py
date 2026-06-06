@@ -822,6 +822,54 @@ class StatementImport(models.Model):
         return f"{self.source} import {self.uploaded_at.date()}"
 
 
+class FinanceCaptureReviewItem(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CONFIRMED = "confirmed", "Confirmed"
+        DISCARDED = "discarded", "Discarded"
+
+    class Reason(models.TextChoices):
+        LOW_CONFIDENCE = "low_confidence", "Low confidence"
+        VALIDATION_ERROR = "validation_error", "Validation error"
+        POSSIBLE_DUPLICATE = "possible_duplicate", "Possible duplicate"
+        MISSING_REQUIRED_FIELD = "missing_required_field", "Missing required field"
+        BULK_REVIEW = "bulk_review", "Bulk review"
+
+    class Source(models.TextChoices):
+        VOICE = "voice", "Voice"
+        WEB = "web", "Web"
+        BULK = "bulk", "Bulk"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="finance_capture_reviews"
+    )
+    raw_batch_text = models.TextField()
+    item_text = models.TextField(blank=True)
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.WEB)
+    proposed_payload = models.JSONField(default=dict)
+    reason = models.CharField(max_length=40, choices=Reason.choices)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
+    ai_interaction = models.ForeignKey(
+        "intelligence.AIInteraction",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="finance_capture_review_items",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "status", "-created_at"]),
+            models.Index(fields=["reason", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Finance capture review #{self.pk} ({self.reason})"
+
+
 class FinancePinConfig(models.Model):
     """PIN gate for finance pages."""
 

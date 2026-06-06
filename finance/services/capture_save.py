@@ -305,14 +305,19 @@ def save_finance_tool_output(
                 "candidates": dedupe_candidates,
             },
         )
-        payload = dedupe_decision_payload(dedupe_decision, dedupe_candidates)
-        payload["review_required"] = True
-        payload["review_reason"] = "possible_duplicate"
-        payload["error"] = (
+        response_payload = dedupe_decision_payload(dedupe_decision, dedupe_candidates)
+        response_payload["review_required"] = True
+        response_payload["review_reason"] = "possible_duplicate"
+        response_payload["raw"] = raw
+        response_payload["is_prespent"] = False
+        response_payload["confidence"] = confidence
+        response_payload["trigger_kinds"] = trigger_kinds
+        response_payload["proposed_transaction"] = payload
+        response_payload["error"] = (
             dedupe_decision.get("rationale")
             or "That may duplicate a recent transaction. Review it before saving."
         )
-        return payload, 409
+        return response_payload, 409
 
     serializer = TransactionCreateSerializer(data=payload)
     if not serializer.is_valid():
@@ -331,6 +336,11 @@ def save_finance_tool_output(
         return {
             "error": "Claude returned an invalid finance transaction.",
             "debug": {"errors": serializer.errors},
+            "raw": raw,
+            "is_prespent": False,
+            "confidence": confidence,
+            "trigger_kinds": trigger_kinds,
+            "proposed_transaction": payload,
         }, 422
 
     tx = serializer.save(
