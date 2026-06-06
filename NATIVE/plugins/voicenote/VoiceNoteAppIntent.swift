@@ -41,10 +41,10 @@ struct VoiceNoteAppShortcuts: AppShortcutsProvider {
       AppShortcut(
         intent: StartVoiceNoteIntent(),
         phrases: [
-          "\(.applicationName), listen",
-          "Listen in \(.applicationName)",
+          "\(.applicationName), capture",
+          "Capture in \(.applicationName)",
         ],
-        shortTitle: "Listen",
+        shortTitle: "Capture",
         systemImageName: "mic.fill"
       ),
       AppShortcut(
