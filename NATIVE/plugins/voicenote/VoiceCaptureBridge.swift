@@ -1,7 +1,7 @@
 import Foundation
 import React
 
-private let kVoicePendingKey = "pendingVoiceCapture"
+private let kVoiceModePendingKey = "pendingVoiceCaptureMode"
 
 // RCTEventEmitter bridge between the App Intent (native) and VoiceContext (JS).
 // Two delivery paths for reliability:
@@ -29,22 +29,23 @@ class VoiceCaptureBridge: RCTEventEmitter {
 
   @objc private func handleVoiceRequested() {
     if hasListeners {
-      UserDefaults.standard.removeObject(forKey: kVoicePendingKey)
-      sendEvent(withName: "voiceCaptureRequested", body: nil)
+      let mode = UserDefaults.standard.string(forKey: kVoiceModePendingKey) ?? "task"
+      UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
+      sendEvent(withName: "voiceCaptureRequested", body: ["mode": mode])
     }
   }
 
-  // Called from JS on mount as a backup. Clears the flag and returns whether
-  // a voice capture was pending that the notification path may have missed.
+  // Called from JS on mount as a backup. Returns the pending mode string
+  // ("task" | "finance") or nil if nothing is pending.
   @objc func checkAndClearFlag(
     _ resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
-    let pending = UserDefaults.standard.bool(forKey: kVoicePendingKey)
-    if pending {
-      UserDefaults.standard.removeObject(forKey: kVoicePendingKey)
+    let mode = UserDefaults.standard.string(forKey: kVoiceModePendingKey)
+    if mode != nil {
+      UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
     }
-    resolve(pending)
+    resolve(mode)
   }
 
   override func supportedEvents() -> [String]! {

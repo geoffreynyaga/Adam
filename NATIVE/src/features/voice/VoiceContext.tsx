@@ -9,49 +9,79 @@ const bridgeEmitter = VoiceCaptureBridge ? new NativeEventEmitter(VoiceCaptureBr
 interface VoiceContextValue {
   showVoice: boolean;
   dismissVoice: () => void;
+  showFinanceVoice: boolean;
+  openFinanceVoice: () => void;
+  dismissFinanceVoice: () => void;
 }
 
 const VoiceContext = createContext<VoiceContextValue>({
   showVoice: false,
   dismissVoice: () => {},
+  showFinanceVoice: false,
+  openFinanceVoice: () => {},
+  dismissFinanceVoice: () => {},
 });
 
 export function VoiceProvider({ children }: { children: React.ReactNode }) {
   const [showVoice, setShowVoice] = useState(false);
-  const openRef = useRef(false);
+  const [showFinanceVoice, setShowFinanceVoice] = useState(false);
+  const taskOpenRef = useRef(false);
+  const financeOpenRef = useRef(false);
 
-  function trigger() {
-    if (!openRef.current) {
-      openRef.current = true;
-      setShowVoice(true);
+  function triggerByMode(mode: string | null) {
+    if (mode === 'finance') {
+      if (!financeOpenRef.current) {
+        financeOpenRef.current = true;
+        setShowFinanceVoice(true);
+      }
+    } else {
+      if (!taskOpenRef.current) {
+        taskOpenRef.current = true;
+        setShowVoice(true);
+      }
     }
   }
 
   useEffect(() => {
-    // Primary path: native event emitted by VoiceCaptureBridge when
-    // NSNotification fires from inside StartVoiceNoteIntent.perform().
-    // Covers warm starts and normal cold starts.
-    const sub = bridgeEmitter?.addListener('voiceCaptureRequested', () => {
-      console.log('[VoiceContext] voiceCaptureRequested event received');
-      trigger();
-    });
+    // Primary path: native event with mode field from VoiceCaptureBridge.
+    const sub = bridgeEmitter?.addListener(
+      'voiceCaptureRequested',
+      (event: { mode?: string } | null) => {
+        triggerByMode(event?.mode ?? null);
+      },
+    );
 
-    // Backup path: check the UserDefaults flag at mount. Covers the cold-start
-    // window where NSNotification fires before JS is ready to observe it.
+    // Backup path: check UserDefaults flag at mount for cold-start window.
     VoiceCaptureBridge?.checkAndClearFlag()
-      .then((pending: boolean) => { if (pending) trigger(); })
+      .then((mode: string | null) => {
+        if (mode) triggerByMode(mode);
+      })
       .catch(() => {});
 
     return () => sub?.remove();
   }, []);
 
   const dismissVoice = useCallback(() => {
-    openRef.current = false;
+    taskOpenRef.current = false;
     setShowVoice(false);
   }, []);
 
+  const openFinanceVoice = useCallback(() => {
+    if (!financeOpenRef.current) {
+      financeOpenRef.current = true;
+      setShowFinanceVoice(true);
+    }
+  }, []);
+
+  const dismissFinanceVoice = useCallback(() => {
+    financeOpenRef.current = false;
+    setShowFinanceVoice(false);
+  }, []);
+
   return (
-    <VoiceContext.Provider value={{ showVoice, dismissVoice }}>
+    <VoiceContext.Provider
+      value={{ showVoice, dismissVoice, showFinanceVoice, openFinanceVoice, dismissFinanceVoice }}
+    >
       {children}
     </VoiceContext.Provider>
   );

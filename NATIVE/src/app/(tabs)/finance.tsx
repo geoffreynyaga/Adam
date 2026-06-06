@@ -26,7 +26,7 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import { FinanceVoiceDrawer } from '@/features/voice/FinanceVoiceDrawer';
+import { useVoiceContext } from '@/features/voice/VoiceContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -120,8 +120,8 @@ function EnvelopeRow({ env, index, last }: { env: Envelope; index: number; last?
 
 export default function FinanceScreen() {
   const [addSheet, setAddSheet] = useState(false);
-  const [voiceDrawerOpen, setVoiceDrawerOpen] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'out' | 'in'>('all');
+  const { openFinanceVoice } = useVoiceContext();
 
   const { data: snapshot, isLoading: snapshotLoading } = useQuery({
     queryKey: ['finance', 'runway'],
@@ -304,16 +304,11 @@ export default function FinanceScreen() {
       <FAB
         actions={[
           { label: 'Manual entry', icon: 'add-outline', onPress: () => setAddSheet(true) },
-          { label: 'Voice capture', icon: 'mic-outline', onPress: () => setVoiceDrawerOpen(true) },
+          { label: 'Voice capture', icon: 'mic-outline', onPress: openFinanceVoice },
         ]}
       />
 
       <TransactionFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
-      <FinanceVoiceDrawer
-        visible={voiceDrawerOpen}
-        onClose={() => setVoiceDrawerOpen(false)}
-        cycleId={cycle?.id}
-      />
     </SafeAreaView>
   );
 }

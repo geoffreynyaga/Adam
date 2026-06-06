@@ -2,13 +2,12 @@ import AppIntents
 import Foundation
 
 let kVoiceCaptureNotification = Notification.Name("VoiceCaptureRequested")
-private let kVoicePendingKey = "pendingVoiceCapture"
+private let kVoiceModePendingKey = "pendingVoiceCaptureMode"
 
-// iOS-only. Registers the Siri phrase "Start a voice note in <app>".
-// On invoke: writes a UserDefaults flag and posts NSNotification so the
-// React Native bridge (VoiceCaptureBridge) can emit to JS.
-// No OpenURLIntent — iOS does not reliably call application:openURL:options:
-// when an app opens its own custom URL scheme via App Intents.
+// Writes a mode string to UserDefaults and fires an NSNotification so the
+// React Native bridge can deliver the event to JS. openAppWhenRun brings
+// the app to the foreground before JS picks up the event.
+
 @available(iOS 16.0, *)
 struct StartVoiceNoteIntent: AppIntent {
   static var title: LocalizedStringResource = "Start a voice note"
@@ -16,7 +15,20 @@ struct StartVoiceNoteIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult {
-    UserDefaults.standard.set(true, forKey: kVoicePendingKey)
+    UserDefaults.standard.set("task", forKey: kVoiceModePendingKey)
+    NotificationCenter.default.post(name: kVoiceCaptureNotification, object: nil)
+    return .result()
+  }
+}
+
+@available(iOS 16.0, *)
+struct StartFinanceCaptureIntent: AppIntent {
+  static var title: LocalizedStringResource = "Log money"
+  static var openAppWhenRun: Bool = true
+
+  @MainActor
+  func perform() async throws -> some IntentResult {
+    UserDefaults.standard.set("finance", forKey: kVoiceModePendingKey)
     NotificationCenter.default.post(name: kVoiceCaptureNotification, object: nil)
     return .result()
   }
@@ -25,15 +37,27 @@ struct StartVoiceNoteIntent: AppIntent {
 @available(iOS 16.0, *)
 struct VoiceNoteAppShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
-    AppShortcut(
-      intent: StartVoiceNoteIntent(),
-      phrases: [
-        "Start a voice note in \(.applicationName)",
-        "Take a voice note in \(.applicationName)",
-        "New voice note in \(.applicationName)",
-      ],
-      shortTitle: "Start voice note",
-      systemImageName: "mic.fill"
-    )
+    [
+      AppShortcut(
+        intent: StartVoiceNoteIntent(),
+        phrases: [
+          "Capture in \(.applicationName)",
+          "Start listening in \(.applicationName)",
+          "Take a voice note in \(.applicationName)",
+        ],
+        shortTitle: "Start voice note",
+        systemImageName: "mic.fill"
+      ),
+      AppShortcut(
+        intent: StartFinanceCaptureIntent(),
+        phrases: [
+          "Log money in \(.applicationName)",
+          "Capture finance in \(.applicationName)",
+          "Add an expense in \(.applicationName)",
+        ],
+        shortTitle: "Log money",
+        systemImageName: "banknote"
+      ),
+    ]
   }
 }

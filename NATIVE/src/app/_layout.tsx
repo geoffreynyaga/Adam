@@ -12,11 +12,17 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { useFonts } from 'expo-font';
-import { VoiceProvider } from '@/features/voice/VoiceContext';
+import { VoiceProvider, useVoiceContext } from '@/features/voice/VoiceContext';
 import { VoiceDrawer } from '@/features/voice/VoiceDrawer';
+import { FinanceVoiceDrawer } from '@/features/voice/FinanceVoiceDrawer';
 import { useCachedVoiceContext } from '@/features/voice/useCachedVoiceContext';
 
 SplashScreen.preventAutoHideAsync();
+
+function RootFinanceVoiceDrawer() {
+  const { showFinanceVoice, dismissFinanceVoice } = useVoiceContext();
+  return <FinanceVoiceDrawer visible={showFinanceVoice} onClose={dismissFinanceVoice} />;
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -58,6 +64,7 @@ export default function RootLayout() {
           <Stack.Screen name="+not-found" />
         </Stack>
         <VoiceDrawer />
+        <RootFinanceVoiceDrawer />
         <StatusBar style="dark" />
       </VoiceProvider>
     </QueryClientProvider>
