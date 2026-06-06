@@ -25,6 +25,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.capture_logging import log_capture_io
 from core.models import JobContext
 from intelligence.models import AIInteraction
 from intelligence.tools import ALL_TOOLS
@@ -586,6 +587,21 @@ class ProcessCaptureView(APIView):
                 tool_calls.append(block.input)
 
         logger.info("capture.process: Claude returned %d tool_use block(s)", len(tool_calls))
+
+        log_capture_io(
+            "task",
+            user=request.user,
+            source="voice" if is_voice else "text",
+            raw=raw,
+            output={"tasks": tool_calls},
+            extra={
+                "stop_reason": getattr(message, "stop_reason", None),
+                "raw_content": [
+                    {"type": getattr(b, "type", "?"), "text": getattr(b, "text", None)}
+                    for b in message.content
+                ],
+            },
+        )
 
         if not tool_calls:
             # Log the full Claude response so we can see what it returned instead of tool calls

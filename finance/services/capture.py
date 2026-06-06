@@ -7,6 +7,7 @@ from typing import Any
 import anthropic
 from decouple import config
 
+from core.capture_logging import log_capture_io
 from core.notes import load_skill
 from finance.models import (
     Debt,
@@ -343,6 +344,14 @@ def parse_finance_capture(
             )
 
     transaction_calls, mood_calls, raw_content = extract_finance_tool_calls(message)
+    log_capture_io(
+        "finance",
+        user=user,
+        source=source,
+        raw=raw,
+        output={"transactions": transaction_calls, "moods": mood_calls},
+        extra={"allow_multiple": allow_multiple, "raw_content": raw_content},
+    )
     if not allow_multiple and len(transaction_calls) != 1:
         return FinanceParseResult(
             transaction_calls=transaction_calls,
