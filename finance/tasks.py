@@ -29,6 +29,8 @@ from core.notes import context_prefix, write_note
 from finance.models import (
     CycleStatus,
     FinanceAnalysis,
+    FinanceAnalysisDirtyPeriod,
+    FinanceAnalysisDirtyPeriodStatus,
     FinanceAnalysisKind,
     FinanceAnalysisStatus,
     FinanceCycle,
@@ -583,6 +585,60 @@ def dispatch_weekly_analyses_for_cycle(cycle_id: int):
     logger.info(
         "finance: dispatched %d end-of-cycle weekly analyses for cycle=%d", len(contexts), cycle_id
     )
+
+
+# ─── Dirty-period aggregator ────────────────────────────────────────────────
+
+
+@shared_task(name="finance.process_dirty_periods")
+def process_dirty_periods():
+    """Process pending dirty periods and enqueue one analysis task per period.
+
+    Called 30 minutes after dirty marking (via cache-deduped apply_async) and
+    also nightly by Celery Beat as a reconciliation sweep. Marking a row as
+    processed before enqueuing is intentional: if the analysis task itself
+    fails it retries independently; re-marking here would need a transaction
+    and is unnecessary.
+    """
+    pending = (
+        FinanceAnalysisDirtyPeriod.objects.filter(status=FinanceAnalysisDirtyPeriodStatus.PENDING)
+        .select_related("user", "context")
+        .order_by("created_at")
+    )
+
+    dispatched = 0
+    for dp in pending:
+        FinanceAnalysisDirtyPeriod.objects.filter(pk=dp.pk).update(
+            status=FinanceAnalysisDirtyPeriodStatus.PROCESSED
+        )
+
+        if dp.kind == FinanceAnalysisKind.DAILY:
+            run_daily_analysis.delay(dp.user_id, dp.context_id, dp.period_start.isoformat())
+        elif dp.kind == FinanceAnalysisKind.WEEKLY:
+            run_weekly_analysis.delay(
+                dp.user_id,
+                dp.context_id,
+                dp.period_start.isoformat(),
+                dp.period_end.isoformat(),
+            )
+        elif dp.kind == FinanceAnalysisKind.MONTHLY:
+            cycle = FinanceCycle.objects.filter(
+                user_id=dp.user_id,
+                cycle_start_date=dp.period_start,
+            ).first()
+            if cycle:
+                run_monthly_analysis.delay(dp.user_id, dp.context_id, cycle.pk)
+            else:
+                logger.warning(
+                    "finance: dirty monthly period user=%d context=%d start=%s — no matching cycle",
+                    dp.user_id,
+                    dp.context_id,
+                    dp.period_start,
+                )
+
+        dispatched += 1
+
+    logger.info("finance: process_dirty_periods dispatched %d analyses", dispatched)
 
 
 # ─── Manual retry (called from the retry API view) ──────────────────────────

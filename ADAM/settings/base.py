@@ -302,6 +302,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "finance.rollover_cycle",
         "schedule": crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
     },
+    "finance-process-dirty-periods": {
+        "task": "finance.process_dirty_periods",
+        "schedule": crontab(hour=21, minute=20),  # 00:20 EAT nightly — reconciliation sweep
+    },
     "complete-meeting-sessions": {
         "task": "focus.complete_meeting_sessions",
         "schedule": crontab(minute="*/5"),  # every 5 minutes
