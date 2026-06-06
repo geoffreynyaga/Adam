@@ -1,7 +1,10 @@
 import Foundation
 import React
+import WidgetKit
 
 private let kVoiceModePendingKey = "pendingVoiceCaptureMode"
+private let kWidgetAppGroupId = "group.com.geoffreynyaga.adam"
+private let kWidgetStorageKey = "todayTasks"
 
 // RCTEventEmitter bridge between the App Intent (native) and VoiceContext (JS).
 // Two delivery paths for reliability:
@@ -46,6 +49,16 @@ class VoiceCaptureBridge: RCTEventEmitter {
       UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
     }
     resolve(mode)
+  }
+
+  // Called from JS with the today-tasks JSON. Writes it into the App Group
+  // container the widget reads, then forces the widget to refresh now.
+  @objc func writeWidgetData(_ json: String) {
+    let defaults = UserDefaults(suiteName: kWidgetAppGroupId)
+    defaults?.set(json, forKey: kWidgetStorageKey)
+    if #available(iOS 14.0, *) {
+      WidgetCenter.shared.reloadAllTimelines()
+    }
   }
 
   override func supportedEvents() -> [String]! {

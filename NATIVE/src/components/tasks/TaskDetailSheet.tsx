@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { getDeferPresets, pickedDateToIso } from '@/lib/deferDates';
+import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
 
 interface TaskDetailSheetProps {
   task: Task | null;
@@ -91,6 +92,7 @@ export function TaskDetailSheet({
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'completed'] });
+      void refreshTodayTasksWidget().catch(() => {});
       onClose();
     },
     onError: (mutationError) => {
@@ -103,6 +105,7 @@ export function TaskDetailSheet({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      void refreshTodayTasksWidget().catch(() => {});
       onClose();
     },
     onError: (mutationError) => {
@@ -117,6 +120,7 @@ export function TaskDetailSheet({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      void refreshTodayTasksWidget().catch(() => {});
       onClose();
     },
     onError: (mutationError) => {
@@ -129,6 +133,7 @@ export function TaskDetailSheet({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
+      void refreshTodayTasksWidget().catch(() => {});
       onClose();
     },
     onError: (mutationError) => {

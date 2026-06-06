@@ -16,6 +16,7 @@ import { VoiceProvider, useVoiceContext } from '@/features/voice/VoiceContext';
 import { VoiceDrawer } from '@/features/voice/VoiceDrawer';
 import { FinanceVoiceDrawer } from '@/features/voice/FinanceVoiceDrawer';
 import { useCachedVoiceContext } from '@/features/voice/useCachedVoiceContext';
+import { TodayTasksWidgetSync } from '@/features/widgets/TodayTasksWidgetSync';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -55,6 +56,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <TodayTasksWidgetSync />
       <VoiceProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
