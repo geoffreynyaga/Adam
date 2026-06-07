@@ -272,6 +272,31 @@ export interface CapturePreview {
   };
 }
 
+export type CaptureReviewReason =
+  | 'low_confidence'
+  | 'validation_error'
+  | 'possible_duplicate'
+  | 'missing_required_field'
+  | 'bulk_review';
+
+export interface FinanceCaptureReviewItem {
+  id: number;
+  item_text: string;
+  raw_batch_text: string;
+  source: 'voice' | 'web' | 'bulk';
+  reason: CaptureReviewReason;
+  status: 'pending' | 'confirmed' | 'discarded';
+  proposed_payload: {
+    index?: number;
+    reason?: string;
+    preview?: CapturePreview;
+    proposed_payload?: Record<string, unknown>;
+    status_code?: number;
+  };
+  created_at: string;
+  reviewed_at: string | null;
+}
+
 export interface ConfirmPayload {
   raw: string;
   is_prespent: boolean;
@@ -281,6 +306,22 @@ export interface ConfirmPayload {
   mood?: CapturePreview['mood'];
   prespent?: CapturePreview['prespent'];
   create_debt?: { name: string; kind: string } | null;
+}
+
+export interface BatchCaptureResult {
+  capture_type: 'batch' | 'bulk';
+  raw: string;
+  saved: Array<{ index: number; [key: string]: unknown }>;
+  review: Array<{ index: number; reason: string; review_item_id?: number }>;
+  duplicates: Array<{ index: number; [key: string]: unknown }>;
+  failed: Array<{ index: number | null; error: string }>;
+  summary: {
+    saved_count: number;
+    review_count: number;
+    duplicate_count: number;
+    failed_count: number;
+  };
+  spoken_response?: string;
 }
 
 interface RegulationSubstitute {
@@ -328,12 +369,26 @@ export const financeApi = {
 
   getTransactions: (cycleId?: number): Promise<Transaction[]> =>
     get(`/api/finance/transactions/${cycleId ? `?cycle=${cycleId}` : ''}`),
-  captureTransaction: (raw: string, job_context: JobContext, cycle_id?: number): Promise<FinanceCaptureResult> =>
+  captureTransaction: (
+    raw: string,
+    job_context: JobContext,
+    cycle_id?: number,
+  ): Promise<FinanceCaptureResult> =>
     post('/api/finance/transactions/capture/', { raw, job_context, cycle_id }),
-  previewCapture: (raw: string, job_context: JobContext, cycle_id?: number): Promise<CapturePreview> =>
+  previewCapture: (
+    raw: string,
+    job_context: JobContext,
+    cycle_id?: number,
+  ): Promise<CapturePreview> =>
     post('/api/finance/transactions/capture/preview/', { raw, job_context, cycle_id }),
   confirmCapture: (payload: ConfirmPayload): Promise<FinanceCaptureResult> =>
     post('/api/finance/transactions/capture/confirm/', payload),
+  batchCapture: (
+    raw: string,
+    job_context: JobContext,
+    cycle_id?: number,
+  ): Promise<BatchCaptureResult> =>
+    post('/api/finance/transactions/capture/batch/', { raw, job_context, source: 'web', cycle_id }),
   createTransaction: (data: Partial<Transaction>) => post('/api/finance/transactions/', data),
   updateTransaction: (id: number, data: Partial<Transaction>): Promise<Transaction> =>
     patch(`/api/finance/transactions/${id}/`, data),
@@ -349,22 +404,28 @@ export const financeApi = {
   getCommitments: (): Promise<FinancialCommitment[]> => get('/api/finance/commitments/'),
   createCommitment: (data: Partial<FinancialCommitment>): Promise<FinancialCommitment> =>
     post('/api/finance/commitments/', data),
-  updateCommitment: (id: number, data: Partial<FinancialCommitment>): Promise<FinancialCommitment> =>
-    patch(`/api/finance/commitments/${id}/`, data),
+  updateCommitment: (
+    id: number,
+    data: Partial<FinancialCommitment>,
+  ): Promise<FinancialCommitment> => patch(`/api/finance/commitments/${id}/`, data),
   cancelCommitment: (id: number) => del(`/api/finance/commitments/${id}/`),
 
   getIncomeSources: (): Promise<IncomeSourceOption[]> => get('/api/finance/income-sources/'),
   createIncomeSource: (data: Partial<IncomeSourceOption>): Promise<IncomeSourceOption> =>
     post('/api/finance/income-sources/', data),
-  updateIncomeSource: (id: number, data: Partial<IncomeSourceOption>): Promise<IncomeSourceOption> =>
-    patch(`/api/finance/income-sources/${id}/`, data),
+  updateIncomeSource: (
+    id: number,
+    data: Partial<IncomeSourceOption>,
+  ): Promise<IncomeSourceOption> => patch(`/api/finance/income-sources/${id}/`, data),
   deactivateIncomeSource: (id: number) => del(`/api/finance/income-sources/${id}/`),
 
   getSocialContexts: (): Promise<SocialContextOption[]> => get('/api/finance/social-contexts/'),
   createSocialContext: (data: Partial<SocialContextOption>): Promise<SocialContextOption> =>
     post('/api/finance/social-contexts/', data),
-  updateSocialContext: (id: number, data: Partial<SocialContextOption>): Promise<SocialContextOption> =>
-    patch(`/api/finance/social-contexts/${id}/`, data),
+  updateSocialContext: (
+    id: number,
+    data: Partial<SocialContextOption>,
+  ): Promise<SocialContextOption> => patch(`/api/finance/social-contexts/${id}/`, data),
   deactivateSocialContext: (id: number) => del(`/api/finance/social-contexts/${id}/`),
   seedDefaultSocialContexts: (): Promise<{ created: number; options: SocialContextOption[] }> =>
     post('/api/finance/social-contexts/seed-defaults/', {}),
@@ -384,10 +445,20 @@ export const financeApi = {
 
   getSubstitutes: (): Promise<RegulationSubstitute[]> => get('/api/finance/substitutes/'),
 
-  getSettings: (): Promise<{ default_context: number | null; default_payment_method: string }> => get('/api/finance/settings/'),
-  updateSettings: (data: { default_context?: number | null; default_payment_method?: string }) => patch('/api/finance/settings/', data),
+  getSettings: (): Promise<{ default_context: number | null; default_payment_method: string }> =>
+    get('/api/finance/settings/'),
+  updateSettings: (data: { default_context?: number | null; default_payment_method?: string }) =>
+    patch('/api/finance/settings/', data),
 
-  getAnalyses: (opts?: { kind?: FinanceAnalysisKind; days?: number }): Promise<FinanceAnalysis[]> => {
+  listCaptureReview: (): Promise<FinanceCaptureReviewItem[]> => get('/api/finance/capture-review/'),
+  confirmCaptureReview: (id: number, payload: ConfirmPayload | Record<string, never>) =>
+    post(`/api/finance/capture-review/${id}/confirm/`, payload),
+  discardCaptureReview: (id: number) => post(`/api/finance/capture-review/${id}/discard/`, {}),
+
+  getAnalyses: (opts?: {
+    kind?: FinanceAnalysisKind;
+    days?: number;
+  }): Promise<FinanceAnalysis[]> => {
     const params = new URLSearchParams();
     if (opts?.kind) params.set('kind', opts.kind);
     if (opts?.days) params.set('days', String(opts.days));

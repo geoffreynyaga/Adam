@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .capture_views import (
+    TransactionCaptureBatchView,
     TransactionCaptureConfirmView,
     TransactionCapturePreviewView,
     TransactionCaptureView,
@@ -16,6 +17,9 @@ from .views import (
     EnvelopeListView,
     FinanceAnalysisListView,
     FinanceAnalysisRetryView,
+    FinanceCaptureReviewConfirmView,
+    FinanceCaptureReviewDiscardView,
+    FinanceCaptureReviewListView,
     FinanceGoalListView,
     FinanceSettingsView,
     IncomeSourceDetailView,
@@ -42,6 +46,21 @@ urlpatterns = [
     path("pin/unlock/", PinUnlockView.as_view(), name="finance-pin-unlock"),
     path("pin/set/", PinSetView.as_view(), name="finance-pin-set"),
     path("settings/", FinanceSettingsView.as_view(), name="finance-settings"),
+    path(
+        "capture-review/",
+        FinanceCaptureReviewListView.as_view(),
+        name="finance-capture-review-list",
+    ),
+    path(
+        "capture-review/<int:pk>/confirm/",
+        FinanceCaptureReviewConfirmView.as_view(),
+        name="finance-capture-review-confirm",
+    ),
+    path(
+        "capture-review/<int:pk>/discard/",
+        FinanceCaptureReviewDiscardView.as_view(),
+        name="finance-capture-review-discard",
+    ),
     path("cycles/current/", CurrentCycleView.as_view(), name="finance-cycle-current"),
     path("cycles/close/", CloseCycleView.as_view(), name="finance-cycle-close"),
     path("envelopes/", EnvelopeListView.as_view(), name="finance-envelopes"),
@@ -69,6 +88,11 @@ urlpatterns = [
         "transactions/capture/",
         TransactionCaptureView.as_view(),
         name="finance-transaction-capture",
+    ),
+    path(
+        "transactions/capture/batch/",
+        TransactionCaptureBatchView.as_view(),
+        name="finance-transaction-capture-batch",
     ),
     path(
         "transactions/capture/preview/",

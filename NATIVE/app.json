@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "NATIVE",
+    "name": "Adam",
     "slug": "NATIVE",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.geoffreynyaga.adam"
+      "bundleIdentifier": "com.geoffreynyaga.adam",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.geoffreynyaga.adam"]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -26,6 +29,14 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "deploymentTarget": "16.0"
+          }
+        }
+      ],
       "expo-router",
       "expo-font",
       "expo-secure-store",
@@ -45,7 +56,21 @@
           }
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Adam uses the microphone to capture your voice notes.",
+          "speechRecognitionPermission": "Adam transcribes your speech so you can capture notes hands-free."
+        }
+      ],
+      "./plugins/withVoiceNoteAppIntent",
+      [
+        "@bacons/apple-targets",
+        {
+          "appleTeamId": "3UNQD8PJPM"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

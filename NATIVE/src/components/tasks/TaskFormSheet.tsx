@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 
 
 import { GetContactsAPI, type Contact } from '@/api/people';
 import { CreateTaskAPI, GetProjectsAPI, type ApiProject } from '@/api/tasks';
+import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
 import { GetJobContextsAPI, type JobContext } from '@/api/contexts';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Button } from '@/components/ui/Button';
@@ -360,6 +361,7 @@ export function TaskFormSheet({ visible, onClose }: TaskFormSheetProps) {
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'completed'] });
+      void refreshTodayTasksWidget().catch(() => {});
     },
     onError: (mutationError) => {
       setError(mutationError instanceof Error ? mutationError.message : 'Could not save task.');

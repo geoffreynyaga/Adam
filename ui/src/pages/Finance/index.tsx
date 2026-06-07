@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { AnalysisAccordion } from './AnalysisAccordion';
 import { Button } from '@/components/ui/Button';
+import { CaptureReviewQueue } from './CaptureReviewQueue';
 import { CooldownSurface } from './CooldownSurface';
 import { EnvelopeGrid } from './EnvelopeGrid';
 import { EnvelopeWatchlist } from './EnvelopeWatchlist';
@@ -96,6 +97,14 @@ export function Finance() {
     refetchOnWindowFocus: false,
   });
 
+  const { data: reviewItems = [] } = useQuery({
+    queryKey: ['finance', 'capture-review'],
+    queryFn: financeApi.listCaptureReview,
+    enabled: unlocked,
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
+
   if (!unlocked) {
     return (
       <PageWrapper title="Finance" subtitle="Runway first. Balance second.">
@@ -188,6 +197,8 @@ export function Finance() {
             {/* Center lane: input and interpretation */}
             <div className="min-w-0 space-y-5">
               <TransactionQuickAdd cycleId={cycle.id} onCreated={onChanged} />
+
+              <CaptureReviewQueue items={reviewItems} onChanged={onChanged} />
 
               <AnalysisAccordion />
 

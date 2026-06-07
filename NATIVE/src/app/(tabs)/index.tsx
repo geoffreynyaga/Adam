@@ -23,6 +23,7 @@ import { TaskFormSheet } from '@/components/tasks/TaskFormSheet';
 import { FAB, type FABAction } from '@/components/ui/FAB';
 import { Colors, Radius, Shadows, Spacing, Typography } from '@/constants/theme';
 import { CALENDAR_EVENTS, INBOX_ITEMS, NOTIFICATIONS } from '@/data/mock';
+import { localDateKey } from '@/lib/dateKey';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = [
@@ -96,7 +97,7 @@ export default function HomeScreen() {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
   const now = new Date();
-  const isoToday = now.toISOString().slice(0, 10);
+  const isoToday = localDateKey(now);
   const dateLabel = `${DAYS[now.getDay()]}, ${MONTHS[now.getMonth()]} ${now.getDate()}`;
 
   useEffect(() => {

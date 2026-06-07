@@ -36,6 +36,8 @@ LOGGING = {
     "formatters": {
         "console": {"format": "%(name)-12s %(levelname)-8s %(message)s"},
         "file": {"format": "%(asctime)s %(name)-12s %(levelname)-8s %(message)s"},
+        # The capture message is already a JSON record; just prefix a timestamp.
+        "capture": {"format": "%(asctime)s %(message)s"},
     },
     "handlers": {
         "console": {"level": "DEBUG", "class": "logging.StreamHandler"},
@@ -49,9 +51,28 @@ LOGGING = {
             "backupCount": 30,  # keep 30 days of logs
             "utc": True,
         },
+        "capturefile": {
+            "level": "INFO",
+            "class": "logging.handlers.TimedRotatingFileHandler",
+            "formatter": "capture",
+            "filename": os.path.join(BASE_DIR, "logs/capture.log"),
+            "when": "midnight",
+            "interval": 1,
+            "backupCount": 60,  # keep 60 days of capture input/output audit
+            "utc": True,
+        },
     },
     "root": {"level": "INFO", "handlers": ["console", "logfile"]},
-    "loggers": {"": {"level": "DEBUG", "handlers": ["console", "logfile"]}},
+    "loggers": {
+        "": {"level": "DEBUG", "handlers": ["console", "logfile"]},
+        # Capture audit trail: raw input + Claude output for finance and task
+        # captures. propagate=False keeps it out of the noisy general logfile.
+        "capture": {
+            "level": "INFO",
+            "handlers": ["capturefile", "console"],
+            "propagate": False,
+        },
+    },
 }
 
 # AWS settings

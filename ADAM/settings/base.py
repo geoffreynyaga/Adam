@@ -167,6 +167,7 @@ STATICFILES_DIRS = [BASE_DIR / "staticfiles", BASE_DIR / "ui/static"]
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+LOCALHOST_NOTE_FLAGGING = DEBUG
 
 # Tailwind CLI — output into static/ so collectstatic picks it up
 TAILWIND_CLI_DIST_CSS = "css/tailwind.css"  # relative to STATICFILES_DIRS[0]
@@ -266,6 +267,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "intelligence.tasks.classify_note_sources",
         "schedule": crontab(hour=4, minute=0),  # 7am EAT (UTC+3)
     },
+    "cleanup-localhost-notes": {
+        "task": "core.cleanup_localhost_notes",
+        "schedule": crontab(minute=30, hour="*/6"),
+        "kwargs": {"max_age_hours": 24},
+    },
     "daily-tracker-logs": {
         "task": "intelligence.tasks.generate_daily_logs",
         "schedule": crontab(
@@ -295,6 +301,10 @@ CELERY_BEAT_SCHEDULE = {
     "finance-rollover-cycle": {
         "task": "finance.rollover_cycle",
         "schedule": crontab(hour=21, minute=5, day_of_month=25),  # 00:05 EAT on the 25th
+    },
+    "finance-process-dirty-periods": {
+        "task": "finance.process_dirty_periods",
+        "schedule": crontab(hour=21, minute=20),  # 00:20 EAT nightly — reconciliation sweep
     },
     "complete-meeting-sessions": {
         "task": "focus.complete_meeting_sessions",

@@ -1,4 +1,4 @@
-import { get } from './utils';
+import { get, saveToSecureStore } from './utils';
 
 export interface JobContext {
   id: number;
@@ -17,4 +17,28 @@ export const GetJobContextsAPI = async (): Promise<JobContext[]> => {
     slug: ctx.slug,
     colorHex: ctx.color_hex,
   }));
+};
+
+export interface CoreSettings {
+  default_job_context_id: number | null;
+  default_job_context_slug: string | null;
+  default_job_context_name: string | null;
+}
+
+export const GetCoreSettingsAPI = async (): Promise<CoreSettings> =>
+  get<CoreSettings>('/api/core/settings/');
+
+export const CacheVoiceContextAPI = async (): Promise<void> => {
+  const [settings, contexts] = await Promise.all([
+    GetCoreSettingsAPI(),
+    GetJobContextsAPI(),
+  ]);
+
+  if (settings.default_job_context_slug) {
+    await saveToSecureStore('defaultJobContextSlug', settings.default_job_context_slug);
+  }
+  await saveToSecureStore(
+    'jobContextOptions',
+    JSON.stringify(contexts.map((ctx) => ctx.slug))
+  );
 };

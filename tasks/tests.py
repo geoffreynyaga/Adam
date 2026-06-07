@@ -294,6 +294,28 @@ class CaptureAutoDoneTest(APITestCase):
         self.assertEqual(len(res.data["previews"]), 1)
         self.assertFalse(Task.objects.filter(created_by=self.user).exists())
 
+    def test_voice_future_capture_is_saved_without_preview(self):
+        with patch("intelligence.api.capture_views.config", side_effect=self._testing_config):
+            res = self.client.post(
+                self.url,
+                {
+                    "raw": "close the PR for project docs",
+                    "job_context": self.context.slug,
+                    "is_voice": True,
+                    "source": "voice",
+                },
+                format="json",
+            )
+
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(res.data["previews"], [])
+        self.assertEqual(res.data["auto_completed"], [])
+        self.assertEqual(len(res.data["auto_saved"]), 1)
+
+        task = Task.objects.get(created_by=self.user)
+        self.assertEqual(task.status, "active")
+        self.assertEqual(task.title, "Captured: close the PR for project docs")
+
 
 class SubTaskCreateTest(APITestCase):
     def setUp(self):

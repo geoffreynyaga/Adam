@@ -6,6 +6,7 @@ Never use pathlib.Path or open() directly -- default_storage routes
 correctly to S3 in production and the local filesystem in dev.
 """
 
+from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.utils.text import slugify
@@ -79,6 +80,26 @@ def recurring_meeting_path(user, context, title: str) -> str:
     return f"{context_prefix(user, context)}/meetings/{title_slug}.md"
 
 
+def localhost_note_path(relative_path: str) -> str:
+    """
+    Return the local/dev-safe storage path for a note write/read.
+
+    Localhost note mirrors are intentionally flagged so they cannot be mistaken
+    for production vault files if they escape into shared storage.
+    """
+    if not getattr(settings, "LOCALHOST_NOTE_FLAGGING", False):
+        return relative_path
+    if not relative_path.startswith("notes/"):
+        return relative_path
+    if not relative_path.endswith(".md"):
+        return relative_path
+    if relative_path.endswith(".localhost.md"):
+        return relative_path
+
+    stem = relative_path[:-3]
+    return f"{stem}.localhost.md"
+
+
 def write_note(relative_path: str, content: str, overwrite: bool = False) -> str:
     """
     Write markdown content to storage.
@@ -94,6 +115,7 @@ def write_note(relative_path: str, content: str, overwrite: bool = False) -> str
 
     Returns the path as saved.
     """
+    relative_path = localhost_note_path(relative_path)
     if default_storage.exists(relative_path):
         if not overwrite:
             return relative_path
@@ -107,6 +129,7 @@ def read_note(relative_path: str) -> str | None:
     Read a note by storage-relative path.
     Returns None if the file does not exist.
     """
+    relative_path = localhost_note_path(relative_path)
     if not default_storage.exists(relative_path):
         return None
     with default_storage.open(relative_path) as f:
