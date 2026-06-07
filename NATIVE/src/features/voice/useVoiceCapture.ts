@@ -8,6 +8,7 @@ import {
 import { CacheVoiceContextAPI } from '@/api/contexts';
 import { processVoiceCapture } from '@/api/capture';
 import { getFromSecureStore } from '@/api/utils';
+import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
 import { speakVoiceResponse } from './speakVoiceResponse';
 
 export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
@@ -83,6 +84,7 @@ export function useVoiceCapture(): VoiceCapture {
         ...(defaultJobContext ? { job_context: defaultJobContext } : {}),
         ...(jobContextOptions?.length ? { job_context_options: jobContextOptions } : {}),
       });
+      void refreshTodayTasksWidget().catch(() => {});
       setStatus('sent');
       if (result.spoken_response) {
         speakVoiceResponse(result.spoken_response);

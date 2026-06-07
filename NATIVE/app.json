@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.geoffreynyaga.adam"
+      "bundleIdentifier": "com.geoffreynyaga.adam",
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.com.geoffreynyaga.adam"]
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -61,7 +64,13 @@
           "speechRecognitionPermission": "Adam transcribes your speech so you can capture notes hands-free."
         }
       ],
-      "./plugins/withVoiceNoteAppIntent"
+      "./plugins/withVoiceNoteAppIntent",
+      [
+        "@bacons/apple-targets",
+        {
+          "appleTeamId": "3UNQD8PJPM"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

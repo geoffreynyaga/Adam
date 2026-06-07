@@ -18,6 +18,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
+import { localDateKey } from '@/lib/dateKey';
 
 function isSameDate(dateTime: string | undefined, isoDate: string) {
   return !!dateTime && dateTime.slice(0, 10) === isoDate;
@@ -230,7 +232,7 @@ export default function TasksScreen() {
   const [detailSheet, setDetailSheet] = useState<Task | null>(null);
   const [recentlyCompletedId, setRecentlyCompletedId] = useState<string | null>(null);
 
-  const isoToday = new Date().toISOString().slice(0, 10);
+  const isoToday = localDateKey();
 
   const { data: activeTasks = [], isLoading: loadingActive } = useQuery({
     queryKey: ['tasks', 'active'],
@@ -266,6 +268,7 @@ export default function TasksScreen() {
       queryClient.invalidateQueries({ queryKey: ['tasks', 'active'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'stale'] });
       queryClient.invalidateQueries({ queryKey: ['tasks', 'completed'] });
+      void refreshTodayTasksWidget().catch(() => {});
       setTimeout(() => setRecentlyCompletedId((current) => (current === updatedTask.id ? null : current)), 1400);
     },
   });

@@ -1,6 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_URL } from './config';
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 // ─── Secure store with AsyncStorage fallback ───────────────────────────────
 // expo-secure-store requires a native dev/production build.
 // In Expo Go it is not available, so we fall back to AsyncStorage.
@@ -84,15 +94,28 @@ async function handleResponse<T>(res: Response): Promise<T> {
   if (res.status === 204) return null as T;
   const contentType = res.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
-    throw new Error(`Request failed (${res.status})`);
+    throw new ApiError(res.status, `Request failed (${res.status})`);
   }
   const json = await res.json();
   if (!res.ok) {
     const message =
       json?.detail ?? json?.error ?? json?.message ?? `Request failed (${res.status})`;
-    throw new Error(message);
+    throw new ApiError(res.status, message);
   }
   return json as T;
+}
+
+export function isAuthError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.status === 401 || error.status === 403;
+  }
+
+  if (error instanceof Error) {
+    const normalized = error.message.trim().toLowerCase();
+    return normalized.includes('invalid token') || normalized.includes('authentication credentials');
+  }
+
+  return false;
 }
 
 export async function get<T = unknown>(path: string): Promise<T> {
