@@ -155,56 +155,37 @@ struct SmallHomeView: View {
   let tasks: [WidgetTask]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 8) {
       Text("Due today")
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(.secondary)
 
-      if let topTask = tasks.first {
-        VStack(alignment: .leading, spacing: 10) {
-          HStack(alignment: .top) {
-            Circle()
-              .fill(Color(hex: topTask.colorHex))
-              .frame(width: 10, height: 10)
-
-            Spacer(minLength: 0)
-
-            Text("P\(topTask.priority)")
-              .font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(Color(hex: topTask.colorHex))
-              .padding(.horizontal, 8)
-              .padding(.vertical, 4)
-              .background(Color(hex: topTask.colorHex).opacity(0.14))
-              .clipShape(Capsule())
-          }
-
-          Text(topTask.title)
-            .font(.system(size: 16, weight: .semibold))
-            .lineLimit(4)
-            .fixedSize(horizontal: false, vertical: true)
-
-          Spacer(minLength: 0)
-
-          VStack(alignment: .leading, spacing: 4) {
-            Text("\(tasks.count)")
-              .font(.system(size: 24, weight: .bold))
-            Text(tasks.count == 1 ? "task due" : "tasks due")
-              .font(.system(size: 12))
-              .foregroundStyle(.secondary)
-          }
-
-          if topTask.isBoss {
-            Label("Boss task", systemImage: "star.fill")
-              .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(.yellow)
-          }
-        }
-      } else {
+      if tasks.isEmpty {
         Spacer()
         Text("Nothing due today")
           .font(.system(size: 14))
           .foregroundStyle(.secondary)
         Spacer()
+      } else {
+        ForEach(tasks.prefix(3)) { task in
+          HStack(spacing: 6) {
+            Text(task.title)
+              .font(.system(size: 14, weight: .medium))
+              .lineLimit(1)
+            if task.isBoss {
+              Image(systemName: "star.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(.yellow)
+            }
+          }
+        }
+
+        Spacer()
+
+        Text(tasks.count == 1 ? "1 task due" : "\(tasks.count) tasks due")
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
       }
     }
   }
