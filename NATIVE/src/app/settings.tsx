@@ -1,7 +1,13 @@
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Stack, useRouter } from 'expo-router';
+import {
+  authenticateBiometric,
+  getBiometricCapability,
+  isBiometricLockEnabled,
+  setBiometricLockEnabled,
+} from '@/lib/biometrics';
 
 import { Ionicons } from '@expo/vector-icons';
 import { LogoutAPI } from '@/api/accounts';
@@ -17,6 +23,56 @@ const SETTINGS_ROWS = [
 export default function SettingsScreen() {
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState('Biometrics');
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricBusy, setBiometricBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const [capability, enabled] = await Promise.all([
+        getBiometricCapability(),
+        isBiometricLockEnabled(),
+      ]);
+      setBiometricAvailable(capability.hasHardware);
+      setBiometricLabel(capability.label);
+      setBiometricEnabled(enabled);
+    })();
+  }, []);
+
+  async function enableBiometric() {
+    const capability = await getBiometricCapability();
+    if (!capability.hasHardware) {
+      Alert.alert('Not supported', 'This device has no biometric hardware.');
+      return;
+    }
+    if (!capability.isEnrolled) {
+      Alert.alert(
+        `Set up ${capability.label}`,
+        `Add ${capability.label} in your device settings before enabling the lock.`,
+      );
+      return;
+    }
+    if (!(await authenticateBiometric(`Confirm ${capability.label}`))) return;
+    await setBiometricLockEnabled(true);
+    setBiometricEnabled(true);
+  }
+
+  async function disableBiometric() {
+    if (!(await authenticateBiometric('Confirm to turn off the lock'))) return;
+    await setBiometricLockEnabled(false);
+    setBiometricEnabled(false);
+  }
+
+  async function handleBiometricToggle(next: boolean) {
+    if (biometricBusy) return;
+    setBiometricBusy(true);
+    try {
+      await (next ? enableBiometric() : disableBiometric());
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -43,6 +99,24 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.rowLabel}>{`Unlock with ${biometricLabel}`}</Text>
+            <Text style={styles.rowValue}>
+              {biometricAvailable
+                ? 'Use it to sign in on the login screen'
+                : 'No biometric hardware on this device'}
+            </Text>
+          </View>
+          <Switch
+            value={biometricEnabled}
+            onValueChange={handleBiometricToggle}
+            disabled={!biometricAvailable || biometricBusy}
+            trackColor={{ false: Colors.border, true: Colors.accent }}
+            thumbColor={Colors.white}
+          />
+        </View>
+
         {SETTINGS_ROWS.map((row) => (
           <View key={row.label} style={styles.row}>
             <Text style={styles.rowLabel}>{row.label}</Text>
@@ -107,6 +181,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.white,
     padding: Spacing.xl,
     marginTop: Spacing.md,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.lg,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    backgroundColor: Colors.white,
+    padding: Spacing.xl,
+    marginTop: Spacing.md,
+  },
+  switchText: {
+    flex: 1,
   },
   rowLabel: {
     ...Typography.bodyMedium,

@@ -6,6 +6,7 @@ import {
   post,
   saveToSecureStore,
 } from './utils';
+import { setLoggedIn } from '@/lib/authState';
 
 export interface LoginPayload {
   email: string;
@@ -30,6 +31,7 @@ export const LoginAPI = async (data: LoginPayload): Promise<LoginResponse> => {
   await saveToSecureStore('userFirstName', res.user.first_name);
   await saveToSecureStore('userLastName', res.user.last_name);
   await saveToSecureStore('userID', String(res.user.id));
+  await setLoggedIn(true);
   try {
     await CacheVoiceContextAPI();
   } catch {
@@ -39,11 +41,10 @@ export const LoginAPI = async (data: LoginPayload): Promise<LoginResponse> => {
 };
 
 export const LogoutAPI = async (): Promise<void> => {
-  try {
-    await post(`/api/accounts/logout/`, {});
-  } finally {
-    await clearSecureStore();
-  }
+  // Soft logout: flip the UI auth flag but keep userToken in secure storage so
+  // the Siri voice capture shortcut keeps working after app closure / restart.
+  // The token is only cleared on a real auth failure (see ValidateStoredSession).
+  await setLoggedIn(false);
 };
 
 export const GetMeAPI = () =>
