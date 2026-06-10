@@ -86,6 +86,7 @@ interface CaptureBarProps {
   commands: CommandOption[];
   /** Empty-state hint shown when / has no matches, e.g. "No projects yet". */
   emptyCommandHint: string;
+  normalizeText?: (text: string) => string;
   onSend: (raw: string, jobContext: string | null) => Promise<void>;
   onVoice: () => void;
   onManual: () => void;
@@ -96,6 +97,7 @@ export function CaptureBar({
   mentions,
   commands,
   emptyCommandHint,
+  normalizeText,
   onSend,
   onVoice,
   onManual,
@@ -113,6 +115,17 @@ export function CaptureBar({
   const commandItems = trigger?.type === 'command' ? filterCommands(commands, trigger.query) : [];
   const showSuggestions =
     !!trigger && (trigger.type === 'mention' ? mentionItems.length > 0 : true);
+
+  function handleTextChange(nextText: string) {
+    const normalizedText = normalizeText?.(nextText) ?? nextText;
+    setText(normalizedText);
+
+    if (normalizedText !== nextText) {
+      const caret = normalizedText.length;
+      setCursor(caret);
+      setSelection({ start: caret, end: caret });
+    }
+  }
 
   function insertToken(tokenBody: string) {
     if (!trigger) return;
@@ -164,7 +177,7 @@ export function CaptureBar({
         <TextInput
           style={styles.input}
           value={text}
-          onChangeText={setText}
+          onChangeText={handleTextChange}
           selection={selection}
           onSelectionChange={(e) => {
             const { start } = e.nativeEvent.selection;

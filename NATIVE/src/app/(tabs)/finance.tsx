@@ -32,6 +32,7 @@ import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { normalizeFinanceCaptureText } from '@/features/finance/normalize-finance-capture-text';
 import { useVoiceContext } from '@/features/voice/VoiceContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -341,6 +342,7 @@ export default function FinanceScreen() {
           mentions={mentions}
           commands={commands}
           emptyCommandHint="No envelopes in the current cycle yet."
+          normalizeText={normalizeFinanceCaptureText}
           onSend={handleCapture}
           onVoice={openFinanceVoice}
           onManual={() => setAddSheet(true)}
