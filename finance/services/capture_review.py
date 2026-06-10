@@ -1,4 +1,4 @@
-from django.utils import timezone
+from django.db import transaction
 
 from finance.models import FinanceCaptureReviewItem
 from finance.services import capture_save
@@ -7,14 +7,16 @@ from finance.services import capture_save
 def _payload_from_review_item(review_item: FinanceCaptureReviewItem) -> dict | None:
     stored = dict(review_item.proposed_payload or {})
     preview = stored.get("preview") if isinstance(stored.get("preview"), dict) else {}
+    item_raw = stored.get("raw") or review_item.item_text or review_item.raw_batch_text
 
     if preview.get("transaction") or preview.get("prespent"):
+        preview.setdefault("raw", item_raw)
         return preview
 
     proposed_transaction = preview.get("proposed_transaction") or stored.get("proposed_transaction")
     if proposed_transaction:
         return {
-            "raw": preview.get("raw") or stored.get("raw") or review_item.raw_batch_text,
+            "raw": preview.get("raw") or item_raw,
             "is_prespent": False,
             "confidence": preview.get("confidence") or stored.get("confidence") or 1.0,
             "trigger_kinds": preview.get("trigger_kinds") or stored.get("trigger_kinds") or [],
@@ -41,17 +43,17 @@ def confirm_review_item(*, request, review_item: FinanceCaptureReviewItem, data:
             "detail": "Review item needs an edited transaction or prespent payload before confirm."
         }, 422
 
-    payload.setdefault("raw", review_item.raw_batch_text)
-    result, status_code = capture_save.save_confirmed_finance_capture(
-        request=request,
-        data=payload,
-        cycle=cycle,
-    )
-    if status_code == 201:
-        review_item.status = FinanceCaptureReviewItem.Status.CONFIRMED
-        review_item.reviewed_at = timezone.now()
-        review_item.save(update_fields=["status", "reviewed_at"])
-        result["review_item_id"] = review_item.pk
+    payload.setdefault("raw", review_item.item_text or review_item.raw_batch_text)
+    review_item_id = review_item.pk
+    with transaction.atomic():
+        result, status_code = capture_save.save_confirmed_finance_capture(
+            request=request,
+            data=payload,
+            cycle=cycle,
+        )
+        if status_code == 201:
+            review_item.delete()
+            result["review_item_id"] = review_item_id
 
     return result, status_code
 
@@ -60,7 +62,6 @@ def discard_review_item(review_item: FinanceCaptureReviewItem):
     if review_item.status != FinanceCaptureReviewItem.Status.PENDING:
         return {"detail": "Review item is no longer pending."}, 409
 
-    review_item.status = FinanceCaptureReviewItem.Status.DISCARDED
-    review_item.reviewed_at = timezone.now()
-    review_item.save(update_fields=["status", "reviewed_at"])
-    return {"discarded": True, "review_item_id": review_item.pk}, 200
+    review_item_id = review_item.pk
+    review_item.delete()
+    return {"discarded": True, "review_item_id": review_item_id}, 200

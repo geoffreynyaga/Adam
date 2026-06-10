@@ -69,6 +69,7 @@ def _review_item(
     *,
     index: int,
     reason: str,
+    raw: str,
     claude_output: dict,
     payload: dict | None = None,
     status_code: int | None = None,
@@ -76,10 +77,11 @@ def _review_item(
     item = {
         "index": index,
         "reason": reason,
+        "raw": raw,
         "proposed_payload": claude_output,
     }
     if payload:
-        item["preview"] = payload
+        item["preview"] = {"raw": raw, **payload}
     if status_code:
         item["status_code"] = status_code
     return item
@@ -254,6 +256,7 @@ def process_finance_batch_capture(
                     item=_review_item(
                         index=index,
                         reason=reason,
+                        raw=item_raw,
                         claude_output=claude_output,
                         payload=preview_payload,
                         status_code=preview_status,
@@ -288,6 +291,7 @@ def process_finance_batch_capture(
                     item=_review_item(
                         index=index,
                         reason=payload.get("review_reason", "possible_duplicate"),
+                        raw=item_raw,
                         claude_output=claude_output,
                         payload=payload,
                         status_code=status_code,
@@ -312,6 +316,7 @@ def process_finance_batch_capture(
                     item=_review_item(
                         index=index,
                         reason="validation_error",
+                        raw=item_raw,
                         claude_output=claude_output,
                         payload=payload,
                         status_code=status_code,
