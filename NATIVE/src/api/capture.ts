@@ -23,3 +23,25 @@ export interface VoiceCaptureResult {
 export async function processVoiceCapture(payload: VoiceCapturePayload): Promise<VoiceCaptureResult> {
   return post<VoiceCaptureResult>(TASK_CAPTURE_PROCESS_PATH, payload);
 }
+
+export interface TextCaptureResult {
+  previews: unknown[];
+  auto_completed?: unknown[];
+  auto_saved?: unknown[];
+  raw: string;
+  job_context: string;
+}
+
+/**
+ * Text capture from the mobile capture bar. Mirrors the web
+ * processCapture(raw, job_context) call against the same endpoint.
+ */
+export async function processTextCapture(
+  raw: string,
+  jobContext: string | null,
+): Promise<TextCaptureResult> {
+  return post<TextCaptureResult>(TASK_CAPTURE_PROCESS_PATH, {
+    raw,
+    job_context: jobContext ?? 'personal',
+  });
+}

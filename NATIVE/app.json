@@ -8,21 +8,32 @@
     "scheme": "native",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.geoffreynyaga.adam",
+      "bundleIdentifier": "com.afosi.adam",
       "entitlements": {
-        "com.apple.security.application-groups": ["group.com.geoffreynyaga.adam"]
+        "com.apple.security.application-groups": [
+          "group.com.afosi.adam"
+        ]
+      },
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Adam transcribes your speech so you can capture notes hands-free.",
+        "NSMicrophoneUsageDescription": "Adam uses the microphone to capture your voice notes.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#FDFDFD",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.geoffreynyaga.adam"
+      "package": "com.geoffreynyaga.adamai",
+      "permissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "output": "static",
@@ -41,6 +52,12 @@
       "expo-font",
       "expo-secure-store",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Adam uses Face ID to unlock the app."
+        }
+      ],
+      [
         "expo-calendar",
         {
           "calendarPermission": "Adam reads your calendar so you can capture meeting notes inline. It never adds or modifies events."
@@ -49,11 +66,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "android": {
-            "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
-          }
+          "backgroundColor": "#FDFDFD",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 220
         }
       ],
       "@react-native-community/datetimepicker",
@@ -68,13 +83,42 @@
       [
         "@bacons/apple-targets",
         {
-          "appleTeamId": "3UNQD8PJPM"
+          "appleTeamId": "365BL78M2N"
         }
       ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "bundleIdentifier": "com.afosi.adam.widget",
+                  "targetName": "AdamTasksWidget",
+                  "entitlements": {
+                    "com.apple.security.application-groups": [
+                      "group.com.afosi.adam"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "2d0c3c62-4bb0-4fb0-90e0-9bf4942080dc"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/2d0c3c62-4bb0-4fb0-90e0-9bf4942080dc"
     }
   }
 }

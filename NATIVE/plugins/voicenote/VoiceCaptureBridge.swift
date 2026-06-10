@@ -3,7 +3,7 @@ import React
 import WidgetKit
 
 private let kVoiceModePendingKey = "pendingVoiceCaptureMode"
-private let kWidgetAppGroupId = "group.com.geoffreynyaga.adam"
+private let kWidgetAppGroupId = "group.com.afosi.adam"
 private let kWidgetStorageKey = "todayTasks"
 
 // RCTEventEmitter bridge between the App Intent (native) and VoiceContext (JS).
