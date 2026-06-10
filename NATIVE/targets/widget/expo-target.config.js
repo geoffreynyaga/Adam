@@ -5,6 +5,6 @@ module.exports = {
   deploymentTarget: '16.0',
   // Shared container so the RN app can hand task data to the widget process.
   entitlements: {
-    'com.apple.security.application-groups': ['group.com.geoffreynyaga.adam'],
+    'com.apple.security.application-groups': ['group.com.afosi.adam'],
   },
 };

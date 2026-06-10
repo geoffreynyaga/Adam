@@ -1,8 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useMemo, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,20 +15,24 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
+  BatchFinanceCaptureAPI,
   Envelope,
   GetCurrentCycleAPI,
   GetRunwayAPI,
   GetTransactionsAPI,
   Transaction,
 } from '@/api/finance';
+import { GetContactsAPI } from '@/api/people';
+import { buildEnvelopeCommands, buildMentionOptions } from '@/lib/captureSources';
 import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
-import { FAB } from '@/components/ui/FAB';
+import { CaptureBar } from '@/components/capture/CaptureBar';
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { normalizeFinanceCaptureText } from '@/features/finance/normalize-finance-capture-text';
 import { useVoiceContext } from '@/features/voice/VoiceContext';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -119,9 +126,20 @@ function EnvelopeRow({ env, index, last }: { env: Envelope; index: number; last?
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function FinanceScreen() {
+  const queryClient = useQueryClient();
   const [addSheet, setAddSheet] = useState(false);
   const [filterType, setFilterType] = useState<'all' | 'out' | 'in'>('all');
   const { openFinanceVoice } = useVoiceContext();
+
+  useFocusEffect(
+    React.useCallback(() => {
+      queryClient.refetchQueries({ queryKey: ['finance'], type: 'active' });
+      queryClient.refetchQueries({ queryKey: ['contacts'], type: 'active' });
+    }, [queryClient])
+  );
+
+  const { data: contacts = [] } = useQuery({ queryKey: ['contacts'], queryFn: GetContactsAPI });
+  const mentions = useMemo(() => buildMentionOptions(contacts), [contacts]);
 
   const { data: snapshot, isLoading: snapshotLoading } = useQuery({
     queryKey: ['finance', 'runway'],
@@ -145,6 +163,18 @@ export default function FinanceScreen() {
   const pressureEnvelopes = envelopes.filter(
     (e) => parseFloat(e.spent_kes) / parseFloat(e.allocated_kes) > 0.8,
   );
+
+  const commands = useMemo(() => buildEnvelopeCommands(envelopes), [envelopes]);
+
+  async function handleCapture(raw: string, jobContext: string | null) {
+    await BatchFinanceCaptureAPI({
+      raw,
+      job_context: jobContext ?? undefined,
+      cycle_id: cycle?.id,
+      source: 'web',
+    });
+    queryClient.invalidateQueries({ queryKey: ['finance'] });
+  }
 
   const filteredTx = filterType === 'all'
     ? transactions
@@ -175,11 +205,17 @@ export default function FinanceScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 0}
       >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View>
@@ -298,15 +334,20 @@ export default function FinanceScreen() {
           </AnimatedEntrance>
         )}
 
-        <View style={{ height: 100 }} />
-      </ScrollView>
+          <View style={{ height: Spacing.lg }} />
+        </ScrollView>
 
-      <FAB
-        actions={[
-          { label: 'Manual entry', icon: 'add-outline', onPress: () => setAddSheet(true) },
-          { label: 'Voice capture', icon: 'mic-outline', onPress: openFinanceVoice },
-        ]}
-      />
+        <CaptureBar
+          placeholder="Log a spend or income. Try: 1,200 fuel @sally /transport"
+          mentions={mentions}
+          commands={commands}
+          emptyCommandHint="No envelopes in the current cycle yet."
+          normalizeText={normalizeFinanceCaptureText}
+          onSend={handleCapture}
+          onVoice={openFinanceVoice}
+          onManual={() => setAddSheet(true)}
+        />
+      </KeyboardAvoidingView>
 
       <TransactionFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
     </SafeAreaView>
@@ -315,6 +356,7 @@ export default function FinanceScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.surface },
+  flex: { flex: 1 },
   scroll: { flex: 1 },
   content: { paddingHorizontal: Spacing.screen, paddingTop: Spacing.lg },
   loadingRow: { alignItems: 'center', paddingVertical: Spacing.xxl },

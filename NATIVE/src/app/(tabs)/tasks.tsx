@@ -1,22 +1,29 @@
 import * as Haptics from 'expo-haptics';
 
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
+import { CaptureBar } from '@/components/capture/CaptureBar';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { TaskFormSheet } from '@/components/tasks/TaskFormSheet';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { useVoiceContext } from '@/features/voice/VoiceContext';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
-import { GetTasksAPI, type Task, UpdateTaskAPI } from '@/api/tasks';
+import { GetProjectsAPI, GetTasksAPI, type Task, UpdateTaskAPI } from '@/api/tasks';
+import { GetContactsAPI } from '@/api/people';
+import { processTextCapture } from '@/api/capture';
+import { buildMentionOptions, buildProjectCommands } from '@/lib/captureSources';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
 import { localDateKey } from '@/lib/dateKey';
@@ -38,6 +45,19 @@ function getPriorityTone(priority: Task['priority']) {
   return Colors.priorityLow;
 }
 
+// Academic Chaos tier labels, mirrors ui/src/lib/taskThemes.ts
+const PRIORITY_LABELS: Record<number, string> = {
+  1: 'Einstein',
+  2: 'Professor',
+  3: 'Masters',
+  4: 'Undergrad',
+  5: 'Kindergarten',
+};
+
+function getPriorityLabel(priority: Task['priority']) {
+  return PRIORITY_LABELS[priority] ?? `P${priority}`;
+}
+
 function sortByDeadline(tasks: Task[]) {
   return [...tasks].sort((a, b) => {
     if (!a.deadline && !b.deadline) return a.priority - b.priority;
@@ -52,11 +72,13 @@ function TaskRow({
   onOpen,
   onComplete,
   disabled = false,
+  stale = false,
 }: {
   task: Task;
   onOpen: (task: Task) => void;
   onComplete: (task: Task) => void;
   disabled?: boolean;
+  stale?: boolean;
 }) {
   return (
     <TouchableOpacity
@@ -64,15 +86,6 @@ function TaskRow({
       activeOpacity={0.84}
       onPress={() => onOpen(task)}
     >
-      <TouchableOpacity
-        style={styles.completeButton}
-        onPress={() => onComplete(task)}
-        disabled={disabled}
-        activeOpacity={0.82}
-      >
-        <View style={[styles.taskDot, { backgroundColor: task.contextColorHex }]} />
-      </TouchableOpacity>
-
       <View style={styles.taskMain}>
         <Text style={styles.taskTitle} numberOfLines={2}>
           {task.title}
@@ -81,18 +94,23 @@ function TaskRow({
           <Text style={styles.taskMeta}>{task.estimatedMinutes || 0} min</Text>
           <Text style={styles.taskMeta}>·</Text>
           <Text style={styles.taskMeta}>{formatDeadline(task.deadline)}</Text>
-          {task.project?.title ? (
-            <>
-              <Text style={styles.taskMeta}>·</Text>
-              <Text style={styles.taskMeta} numberOfLines={1}>
-                {task.project.title}
-              </Text>
-            </>
-          ) : null}
         </View>
+        {task.project?.title ? (
+          <View style={styles.taskProjectRow}>
+            <Text style={styles.taskProjectArrow}>↳</Text>
+            <Text style={styles.taskProjectText} numberOfLines={1}>
+              {task.project.title}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.rowRight}>
+        {stale && (
+          <View style={styles.staleChip}>
+            <Text style={styles.staleChipText}>Stale</Text>
+          </View>
+        )}
         {task.villainLevel === 'boss' && (
           <View style={styles.bossBadge}>
             <Text style={styles.bossBadgeText}>Boss</Text>
@@ -100,7 +118,7 @@ function TaskRow({
         )}
         <View style={[styles.priorityChip, { backgroundColor: `${getPriorityTone(task.priority)}18` }]}>
           <Text style={[styles.priorityText, { color: getPriorityTone(task.priority) }]}>
-            P{task.priority}
+            {getPriorityLabel(task.priority)}
           </Text>
         </View>
       </View>
@@ -108,7 +126,7 @@ function TaskRow({
   );
 }
 
-function UpcomingTable({
+function TaskStack({
   tasks,
   onOpen,
   onComplete,
@@ -122,57 +140,18 @@ function UpcomingTable({
   stale?: boolean;
 }) {
   return (
-    <View style={styles.tableWrap}>
-      <View style={styles.tableHead}>
-        <Text style={[styles.tableHeadText, styles.taskColumn]}>Task</Text>
-        <Text style={styles.tableHeadText}>Due</Text>
-        <Text style={styles.tableHeadText}>Mins</Text>
-        <Text style={styles.tableHeadText}>State</Text>
-      </View>
+    <View style={styles.stackList}>
       {tasks.map((task, index) => (
-        <TouchableOpacity
-          key={task.id}
-          style={[
-            styles.tableRow,
-            stale ? styles.tableRowStale : undefined,
-            index < tasks.length - 1 && styles.rowDivider,
-          ]}
-          activeOpacity={0.82}
-          onPress={() => onOpen(task)}
-        >
-          <TouchableOpacity
-            style={styles.tableCheck}
-            onPress={() => onComplete(task)}
+        <View key={task.id}>
+          <TaskRow
+            task={task}
+            onOpen={onOpen}
+            onComplete={onComplete}
             disabled={disabled}
-            activeOpacity={0.82}
-          >
-            <View style={[styles.taskDot, { backgroundColor: task.contextColorHex }]} />
-          </TouchableOpacity>
-          <Text style={[styles.tableTaskText, styles.taskColumn]} numberOfLines={1}>
-            {task.title}
-          </Text>
-          <Text style={styles.tableBodyText}>
-            {task.deadline ? task.deadline.slice(5, 10).replace('-', '/') : 'Later'}
-          </Text>
-          <Text style={styles.tableBodyText}>{task.estimatedMinutes || 0}</Text>
-          <View style={styles.tableStateCell}>
-            <View
-              style={[
-                styles.stateBadge,
-                stale ? styles.stateBadgeStale : styles.stateBadgeUpcoming,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.stateBadgeText,
-                  stale ? styles.stateBadgeTextStale : styles.stateBadgeTextUpcoming,
-                ]}
-              >
-                {stale ? 'Stale' : task.villainLevel === 'boss' ? 'Boss' : 'Queued'}
-              </Text>
-            </View>
-          </View>
-        </TouchableOpacity>
+            stale={stale}
+          />
+          {index < tasks.length - 1 && <View style={styles.rowDivider} />}
+        </View>
       ))}
     </View>
   );
@@ -226,8 +205,8 @@ function AnimatedCompletedRow({
 }
 
 export default function TasksScreen() {
-  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
+  const { openVoice } = useVoiceContext();
   const [addSheet, setAddSheet] = useState(false);
   const [detailSheet, setDetailSheet] = useState<Task | null>(null);
   const [recentlyCompletedId, setRecentlyCompletedId] = useState<string | null>(null);
@@ -248,6 +227,17 @@ export default function TasksScreen() {
     queryKey: ['tasks', 'completed'],
     queryFn: () => GetTasksAPI('completed'),
   });
+
+  const { data: contacts = [] } = useQuery({ queryKey: ['contacts'], queryFn: GetContactsAPI });
+  const { data: projects = [] } = useQuery({ queryKey: ['projects'], queryFn: GetProjectsAPI });
+
+  const mentions = useMemo(() => buildMentionOptions(contacts), [contacts]);
+  const commands = useMemo(() => buildProjectCommands(projects), [projects]);
+
+  async function handleCapture(raw: string, jobContext: string | null) {
+    await processTextCapture(raw, jobContext);
+    queryClient.invalidateQueries({ queryKey: ['tasks'] });
+  }
 
   const todayTasks = useMemo(
     () => sortByDeadline(activeTasks.filter((task) => isSameDate(task.deadline, isoToday))),
@@ -286,11 +276,17 @@ export default function TasksScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 84 : 0}
       >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
             <View>
@@ -309,7 +305,7 @@ export default function TasksScreen() {
               <Text style={styles.sectionNote}>
                 Clear these before you trust the rest of the list.
               </Text>
-              <UpcomingTable
+              <TaskStack
                 tasks={staleTasks}
                 onOpen={openTask}
                 onComplete={completeTask}
@@ -328,19 +324,12 @@ export default function TasksScreen() {
             ) : todayTasks.length === 0 ? (
               <Text style={styles.emptyText}>Nothing due today. Keep the slate clean.</Text>
             ) : (
-              <View style={styles.stackList}>
-                {todayTasks.map((task, index) => (
-                  <View key={task.id}>
-                    <TaskRow
-                      task={task}
-                      onOpen={openTask}
-                      onComplete={completeTask}
-                      disabled={completionMutation.isPending}
-                    />
-                    {index < todayTasks.length - 1 && <View style={styles.rowDivider} />}
-                  </View>
-                ))}
-              </View>
+              <TaskStack
+                tasks={todayTasks}
+                onOpen={openTask}
+                onComplete={completeTask}
+                disabled={completionMutation.isPending}
+              />
             )}
           </View>
         </AnimatedEntrance>
@@ -353,7 +342,7 @@ export default function TasksScreen() {
             ) : upcomingTasks.length === 0 ? (
               <Text style={styles.emptyText}>No upcoming tasks queued.</Text>
             ) : (
-              <UpcomingTable
+              <TaskStack
                 tasks={upcomingTasks}
                 onOpen={openTask}
                 onComplete={completeTask}
@@ -384,16 +373,19 @@ export default function TasksScreen() {
           </View>
         </AnimatedEntrance>
 
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
+          <View style={styles.bottomSpacer} />
+        </ScrollView>
 
-      <TouchableOpacity
-        style={[styles.floatingAddBtn, { bottom: insets.bottom + Spacing.xl }]}
-        onPress={() => setAddSheet(true)}
-        activeOpacity={0.9}
-      >
-        <Ionicons name="add" color={Colors.white} size={24} />
-      </TouchableOpacity>
+        <CaptureBar
+          placeholder="Capture a task. Use @people or /projects."
+          mentions={mentions}
+          commands={commands}
+          emptyCommandHint="No projects yet — create one from Tasks."
+          onSend={handleCapture}
+          onVoice={openVoice}
+          onManual={() => setAddSheet(true)}
+        />
+      </KeyboardAvoidingView>
 
       <TaskFormSheet visible={addSheet} onClose={() => setAddSheet(false)} />
 
@@ -406,6 +398,9 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: Colors.surface,
+  },
+  flex: {
+    flex: 1,
   },
   scroll: {
     flex: 1,
@@ -453,16 +448,6 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     backgroundColor: Colors.white,
   },
-  completeButton: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  taskDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-  },
   taskMain: {
     flex: 1,
   },
@@ -480,6 +465,21 @@ const styles = StyleSheet.create({
     ...Typography.bodySmall,
     color: Colors.textTertiary,
   },
+  taskProjectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 3,
+  },
+  taskProjectArrow: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+  },
+  taskProjectText: {
+    ...Typography.bodySmall,
+    color: Colors.textTertiary,
+    flex: 1,
+  },
   rowRight: {
     alignItems: 'flex-end',
     gap: 6,
@@ -494,6 +494,17 @@ const styles = StyleSheet.create({
     ...Typography.labelSmall,
     color: Colors.accent,
   },
+  staleChip: {
+    borderRadius: Radius.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderWidth: 1,
+    borderColor: '#F2C078',
+  },
+  staleChipText: {
+    ...Typography.labelSmall,
+    color: Colors.warning,
+  },
   priorityChip: {
     borderRadius: Radius.full,
     paddingHorizontal: 8,
@@ -501,80 +512,6 @@ const styles = StyleSheet.create({
   },
   priorityText: {
     ...Typography.labelSmall,
-  },
-  tableWrap: {
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    overflow: 'hidden',
-    backgroundColor: Colors.white,
-  },
-  tableHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.surfaceElevated,
-  },
-  tableHeadText: {
-    ...Typography.labelCaps,
-    color: Colors.textTertiary,
-    flex: 0.7,
-  },
-  taskColumn: {
-    flex: 1.8,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
-    backgroundColor: Colors.white,
-    gap: Spacing.sm,
-  },
-  tableRowStale: {
-    backgroundColor: Colors.warningLight,
-  },
-  tableCheck: {
-    width: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tableTaskText: {
-    ...Typography.body,
-    color: Colors.textPrimary,
-  },
-  tableBodyText: {
-    ...Typography.bodySmall,
-    color: Colors.textSecondary,
-    flex: 0.7,
-  },
-  tableStateCell: {
-    flex: 0.9,
-    alignItems: 'flex-start',
-  },
-  stateBadge: {
-    borderRadius: Radius.full,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-  },
-  stateBadgeUpcoming: {
-    borderColor: Colors.border,
-    backgroundColor: Colors.white,
-  },
-  stateBadgeStale: {
-    borderColor: '#F2C078',
-    backgroundColor: '#FFF7E8',
-  },
-  stateBadgeText: {
-    ...Typography.labelSmall,
-  },
-  stateBadgeTextUpcoming: {
-    color: Colors.textSecondary,
-  },
-  stateBadgeTextStale: {
-    color: Colors.warning,
   },
   completedList: {
     borderRadius: Radius.xl,
@@ -630,17 +567,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.borderLight,
   },
-  floatingAddBtn: {
-    position: 'absolute',
-    right: Spacing.screen,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   bottomSpacer: {
-    height: 120,
+    height: Spacing.lg,
   },
 });

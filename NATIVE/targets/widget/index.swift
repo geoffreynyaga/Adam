@@ -4,7 +4,7 @@ import SwiftUI
 // MARK: - Shared data
 
 // Must match the App Group id in expo-target.config.js and the main app entitlement.
-private let appGroupId = "group.com.geoffreynyaga.adam"
+private let appGroupId = "group.com.afosi.adam"
 // Must match the key the RN bridge writes (VoiceCaptureBridge.writeWidgetData).
 private let storageKey = "todayTasks"
 

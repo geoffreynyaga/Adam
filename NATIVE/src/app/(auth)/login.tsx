@@ -1,5 +1,3 @@
-import * as Device from 'expo-device';
-
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import {
   KeyboardAvoidingView,
@@ -12,7 +10,13 @@ import {
 } from 'react-native';
 import { LoginAPI, RegisterPushTokenAPI } from '@/api/accounts';
 import React, { useEffect, useState } from 'react';
-import { getFromSecureStore, saveToSecureStore } from '@/api/utils';
+import { getFromSecureStore } from '@/api/utils';
+import {
+  authenticateBiometric,
+  getBiometricCapability,
+  isBiometricLockEnabled,
+} from '@/lib/biometrics';
+import { setLoggedIn } from '@/lib/authState';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -31,6 +35,44 @@ export default function LoginScreen() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
+  const [showBiometric, setShowBiometric] = useState(false);
+  const [biometricLabel, setBiometricLabel] = useState('Biometrics');
+  const [biometricBusy, setBiometricBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const [enabled, token] = await Promise.all([
+        isBiometricLockEnabled(),
+        getFromSecureStore('userToken'),
+      ]);
+      if (!enabled || !token) return;
+      const capability = await getBiometricCapability();
+      if (capability.hasHardware && capability.isEnrolled) {
+        setBiometricLabel(capability.label);
+        setShowBiometric(true);
+      }
+    })();
+  }, []);
+
+  async function handleBiometricLogin() {
+    if (biometricBusy) return;
+    setBiometricBusy(true);
+    setError('');
+    try {
+      // The session token is kept in secure storage across a biometric logout,
+      // so we only need to confirm it exists and verify the user is present.
+      const token = await getFromSecureStore('userToken');
+      if (!token) {
+        setShowBiometric(false);
+        return;
+      }
+      if (!(await authenticateBiometric(`Sign in with ${biometricLabel}`))) return;
+      await setLoggedIn(true);
+      router.replace('/(tabs)');
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
 
   const emailError = emailTouched && email.length > 0 && !EMAIL_REGEX.test(email)
     ? 'Enter a valid email address.'
@@ -133,6 +175,20 @@ export default function LoginScreen() {
                 size="lg"
                 style={styles.cta}
               />
+
+              {showBiometric && (
+                <TouchableOpacity
+                  style={styles.biometricBtn}
+                  onPress={handleBiometricLogin}
+                  disabled={biometricBusy}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="finger-print" size={20} color={Colors.accent} />
+                  <Text style={styles.biometricText}>
+                    {biometricBusy ? 'Verifying…' : `Sign in with ${biometricLabel}`}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Sign up link */}
@@ -203,6 +259,20 @@ const styles = StyleSheet.create({
   },
   cta: {
     marginTop: Spacing.sm,
+  },
+  biometricBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  biometricText: {
+    ...Typography.bodyMedium,
+    color: Colors.accent,
   },
   signUpRow: {
     flexDirection: 'row',

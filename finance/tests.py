@@ -109,6 +109,58 @@ class FinanceCaptureHardDedupeTests(TestCase):
         tx = Transaction.objects.get()
         self.assertEqual(tx.provider_reference, "UEL8V59YG9")
 
+    def test_review_confirm_uses_item_raw_not_full_batch_raw_for_duplicate_check(self):
+        self._create_transaction(
+            raw_capture_text="M-Pesa payment to Mark Kiplangat",
+            provider_reference="UEP2D5QWDT",
+        )
+        review_item = FinanceCaptureReviewItem.objects.create(
+            user=self.user,
+            raw_batch_text=(
+                "UEP2D5QWDT Confirmed. Ksh 300 sent to Mark Kiplangat.\n"
+                "Card debit at Petrocity Enterprises Ltd Nairobi - likely fuel."
+            ),
+            item_text="Card debit at Petrocity Enterprises Ltd Nairobi - likely fuel (batch item 2)",
+            source=FinanceCaptureReviewItem.Source.WEB,
+            reason=FinanceCaptureReviewItem.Reason.LOW_CONFIDENCE,
+            proposed_payload={
+                "raw": "Card debit at Petrocity Enterprises Ltd Nairobi - likely fuel (batch item 2)",
+                "preview": {
+                    "transaction": {
+                        "direction": TransactionDirection.OUT,
+                        "status": TransactionStatus.PAID,
+                        "amount_kes": "1500.00",
+                        "occurred_at": timezone.now().replace(second=0, microsecond=0).isoformat(),
+                        "payment_method": PaymentMethod.CARD,
+                        "counterparty": "Petrocity Enterprises Ltd Nairobi",
+                        "note": "likely fuel",
+                        "location_class": LocationClass.UNKNOWN,
+                        "alcohol_involved": False,
+                        "social_context": "",
+                        "income_source": "",
+                        "context": self.context.pk,
+                        "envelope": None,
+                    },
+                    "mood": None,
+                },
+            },
+        )
+
+        response = self.client.post(
+            f"/api/finance/capture-review/{review_item.pk}/confirm/",
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(Transaction.objects.count(), 2)
+        self.assertFalse(FinanceCaptureReviewItem.objects.filter(pk=review_item.pk).exists())
+        saved = Transaction.objects.exclude(provider_reference="UEP2D5QWDT").get()
+        self.assertEqual(
+            saved.raw_capture_text,
+            "Card debit at Petrocity Enterprises Ltd Nairobi - likely fuel (batch item 2)",
+        )
+
     def test_recent_candidates_prefer_same_amount(self):
         occurred_at = timezone.now().replace(second=0, microsecond=0)
         other = self._create_transaction(
@@ -273,8 +325,7 @@ class FinanceCaptureHardDedupeTests(TestCase):
         )
         self.assertEqual(confirm_response.status_code, 201)
         self.assertEqual(Transaction.objects.count(), 3)
-        review_item = FinanceCaptureReviewItem.objects.get(pk=review_item_id)
-        self.assertEqual(review_item.status, FinanceCaptureReviewItem.Status.CONFIRMED)
+        self.assertFalse(FinanceCaptureReviewItem.objects.filter(pk=review_item_id).exists())
 
     @patch("finance.services.capture_save.call_dedupe_decision")
     @patch("finance.api.capture_views.parse_finance_capture")
@@ -339,6 +390,5 @@ class FinanceCaptureHardDedupeTests(TestCase):
             format="json",
         )
         self.assertEqual(discard_response.status_code, 200)
-        review_item = FinanceCaptureReviewItem.objects.get(pk=review_item_id)
-        self.assertEqual(review_item.status, FinanceCaptureReviewItem.Status.DISCARDED)
+        self.assertFalse(FinanceCaptureReviewItem.objects.filter(pk=review_item_id).exists())
         self.assertEqual(Transaction.objects.count(), 1)

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ContextPill } from '@/components/capture/ContextPill';
 import { getJobContexts } from '@/api/contexts.api';
 import { getPeopleList } from '@/api/people.api';
+import { normalizeFinanceCapturePaste } from './financeCaptureText';
 import { slugify } from '@/pages/Finance/settings/_shared';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -261,6 +262,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
     ],
     editorProps: {
       attributes: { class: 'prosemirror-input' },
+      transformPastedText: normalizeFinanceCapturePaste,
       handleKeyDown: (_view, event) => {
         if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
