@@ -7,6 +7,7 @@ import { getJobContexts } from '@/api/contexts.api';
 export function GeneralTab() {
   const qc = useQueryClient();
   const [defaultContextId, setDefaultContextId] = useState<number | null>(null);
+  const [defaultCalendarId, setDefaultCalendarId] = useState('');
   const [saved, setSaved] = useState(false);
 
   const { data: settings } = useQuery({
@@ -22,21 +23,50 @@ export function GeneralTab() {
   useEffect(() => {
     if (settings !== undefined) {
       setDefaultContextId(settings.default_job_context_id);
+      setDefaultCalendarId(settings.default_device_calendar_id ?? '');
     }
-  }, [settings?.default_job_context_id]);
+  }, [settings?.default_device_calendar_id, settings?.default_job_context_id]);
 
   const save = useMutation({
-    mutationFn: (contextId: number | null) =>
-      updateCalendarSettings({ default_job_context: contextId }),
+    mutationFn: () =>
+      updateCalendarSettings({
+        default_job_context: defaultContextId,
+        default_device_calendar_id: defaultCalendarId,
+      }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['calendar-settings'] });
+      qc.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      qc.invalidateQueries({ queryKey: ['calendar-staged-events'] });
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     },
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <div>
+        <div className="mb-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
+            Default calendar
+          </p>
+          <p className="mt-0.5 text-[11px] text-stone-400">
+            The web calendar opens filtered to this device calendar.
+          </p>
+        </div>
+        <select
+          value={defaultCalendarId}
+          onChange={e => setDefaultCalendarId(e.target.value)}
+          className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+        >
+          <option value="">All synced calendars</option>
+          {(settings?.available_calendars ?? []).map(calendar => (
+            <option key={calendar.id} value={calendar.id}>
+              {calendar.title}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div>
         <div className="mb-1.5">
           <p
@@ -69,7 +99,7 @@ export function GeneralTab() {
           </select>
 
           <button
-            onClick={() => save.mutate(defaultContextId)}
+              onClick={() => save.mutate()}
             disabled={save.isPending}
             className="flex-shrink-0 rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-ink-2 disabled:opacity-40"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}

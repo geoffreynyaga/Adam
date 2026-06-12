@@ -3,6 +3,7 @@ import { get, patch, post } from './utils';
 export interface SyncMeetingPayload {
   device_event_id: string;
   device_calendar_id: string;
+  device_calendar_title?: string;
   title: string;
   starts_at: string;
   ends_at: string;
@@ -21,12 +22,14 @@ export interface MeetingRecord {
   notes_saved_at: string | null;
   notes_file_path: string;
   suggested_is_recurring: boolean;
+  is_done: boolean;
 }
 
 export interface ConfirmedMeetingRecord {
   id: number;
   device_event_id: string;
   device_calendar_id: string;
+  device_calendar_title: string;
   title: string;
   starts_at: string;
   ends_at: string;
@@ -41,6 +44,7 @@ export interface ConfirmedMeetingRecord {
   linked_task_id: number | null;
   is_one_on_one: boolean;
   is_recurring: boolean;
+  is_done: boolean;
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;

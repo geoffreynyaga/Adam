@@ -27,11 +27,13 @@ export default function NotificationsScreen() {
         {NOTIFICATIONS.map((notification) => (
           <View key={notification.id} style={styles.card}>
             <View style={styles.cardTop}>
-              <Text style={styles.cardTitle}>{notification.title}</Text>
+              <View style={styles.cardTitleRow}>
+                <Text style={styles.cardTitle}>{notification.title}</Text>
+                {!notification.isRead && <Text style={styles.unreadLabel}>New</Text>}
+              </View>
               <Text style={styles.time}>{notification.time}</Text>
             </View>
             <Text style={styles.body}>{notification.body}</Text>
-            {!notification.isRead && <View style={styles.unreadDot} />}
           </View>
         ))}
       </ScrollView>
@@ -99,6 +101,16 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     flex: 1,
   },
+  cardTitleRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+  },
+  unreadLabel: {
+    ...Typography.labelSmall,
+    color: Colors.accent,
+  },
   time: {
     ...Typography.labelSmall,
     color: Colors.textTertiary,
@@ -107,14 +119,5 @@ const styles = StyleSheet.create({
     ...Typography.body,
     color: Colors.textSecondary,
     paddingRight: Spacing.lg,
-  },
-  unreadDot: {
-    position: 'absolute',
-    top: Spacing.lg,
-    right: Spacing.lg,
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.accent,
   },
 });

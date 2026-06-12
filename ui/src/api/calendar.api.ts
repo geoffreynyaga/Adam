@@ -4,6 +4,7 @@ export interface Meeting {
   id: number;
   device_event_id: string;
   device_calendar_id: string;
+  device_calendar_title: string;
   title: string;
   starts_at: string;
   ends_at: string;
@@ -18,6 +19,7 @@ export interface Meeting {
   linked_task_id: number | null;
   is_one_on_one: boolean;
   is_recurring: boolean;
+  is_done: boolean;
   is_cancelled: boolean;
   notes_saved_at: string | null;
   notes_file_path: string;
@@ -40,6 +42,7 @@ export interface StagedCalendarEvent {
   id: number;
   device_event_id: string;
   device_calendar_id: string;
+  device_calendar_title: string;
   title: string;
   starts_at: string;
   ends_at: string;
@@ -60,6 +63,7 @@ export interface CalendarRangeParams {
   start?: string;
   end?: string;
   include_cancelled?: boolean;
+  device_calendar_id?: string;
 }
 
 export type MeetingListParams = CalendarRangeParams;
@@ -69,6 +73,7 @@ function buildRangeQuery(params: CalendarRangeParams): string {
   if (params.start) query.set('start', params.start);
   if (params.end) query.set('end', params.end);
   if (params.include_cancelled) query.set('include_cancelled', 'true');
+  if (params.device_calendar_id) query.set('device_calendar_id', params.device_calendar_id);
   const qs = query.toString();
   return qs ? `?${qs}` : '';
 }
@@ -92,6 +97,7 @@ export interface SaveNotesPayload {
   job_context_slug: string;
   project_id?: number | null;
   is_one_on_one?: boolean;
+  is_recurring?: boolean;
 }
 
 export interface AddMeetingNotesPayload {
@@ -117,6 +123,8 @@ export interface CalendarSettings {
   default_job_context_id: number | null;
   default_job_context_slug: string | null;
   default_job_context_name: string | null;
+  default_device_calendar_id: string | null;
+  available_calendars: { id: string; title: string }[];
 }
 
 export async function getCalendarSettings(): Promise<CalendarSettings> {
@@ -125,6 +133,7 @@ export async function getCalendarSettings(): Promise<CalendarSettings> {
 
 export async function updateCalendarSettings(payload: {
   default_job_context?: number | null;
+  default_device_calendar_id?: string;
 }): Promise<CalendarSettings> {
   return patch('/api/calendar/settings/', payload);
 }
@@ -162,6 +171,7 @@ export interface MeetingSettingsPayload {
   job_context_slug?: string | null;
   is_one_on_one?: boolean;
   is_recurring?: boolean;
+  is_done?: boolean;
 }
 
 export async function updateMeetingSettings(
@@ -169,6 +179,10 @@ export async function updateMeetingSettings(
   payload: MeetingSettingsPayload,
 ): Promise<Meeting> {
   return patch(`/api/calendar/meetings/${id}/settings/`, payload);
+}
+
+export async function renameMeetingNotesFile(id: number, filename: string): Promise<Meeting> {
+  return post(`/api/calendar/meetings/${id}/rename-notes/`, { filename });
 }
 
 export async function searchNoteFiles(query: string): Promise<string[]> {

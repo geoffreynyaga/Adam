@@ -10,6 +10,7 @@ import {
   getMeetingSuggestions,
   markMeetingUnattended,
   patchMeetingAttendees,
+  renameMeetingNotesFile,
   saveContact,
   searchNoteFiles,
   updateContactEmail,
@@ -443,6 +444,8 @@ export function EventDetailPanel({
   const [notesDraft, setNotesDraft] = useState('');
   const [notePathQuery, setNotePathQuery] = useState('');
   const [selectedNotePath, setSelectedNotePath] = useState('');
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameFilename, setRenameFilename] = useState('');
   const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
   const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
   const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
@@ -458,6 +461,8 @@ export function EventDetailPanel({
     setCtxSlug(event.job_context?.slug ?? null);
     setOneOnOne(event.is_one_on_one);
     setRecurring(event.is_recurring);
+    setRenameOpen(false);
+    setRenameFilename(event.notes_file_path.split('/').pop() ?? '');
     // Reset only when switching meetings, not on every background refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event.id]);
@@ -487,6 +492,23 @@ export function EventDetailPanel({
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+    },
+  });
+
+  const updateDone = useMutation({
+    mutationFn: () => updateMeetingSettings(event.id, { is_done: !event.is_done }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      qc.invalidateQueries({ queryKey: ['calendar-meetings'] });
+    },
+  });
+
+  const renameNotes = useMutation({
+    mutationFn: () => renameMeetingNotesFile(event.id, renameFilename),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      qc.invalidateQueries({ queryKey: ['calendar-meetings'] });
+      setRenameOpen(false);
     },
   });
 
@@ -612,6 +634,19 @@ export function EventDetailPanel({
                   This event was cancelled.
                 </div>
               )}
+
+              <button
+                onClick={() => updateDone.mutate()}
+                disabled={updateDone.isPending}
+                className={cn(
+                  'w-full rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50',
+                  event.is_done
+                    ? 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
+                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50',
+                )}
+              >
+                {updateDone.isPending ? 'Saving...' : event.is_done ? 'Reopen meeting' : 'Mark done'}
+              </button>
 
               {/* I wasn't there link */}
               {event.focus_session?.status === 'completed' && (
@@ -866,15 +901,61 @@ export function EventDetailPanel({
                   </button>
                 </div>
 
-                {event.notes_saved_at && !notesOpen && (
+                {(event.notes_saved_at || event.notes_file_path) && !notesOpen && (
                   <>
-                    <p className="text-stone-700 text-xs">
-                      {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
-                    </p>
-                    {event.notes_file_path && (
-                      <p className="text-[10px] text-stone-400 mt-0.5 font-mono break-all">
-                        {event.notes_file_path}
+                    {event.notes_saved_at && (
+                      <p className="text-stone-700 text-xs">
+                        Last notes added {format(new Date(event.notes_saved_at), 'EEE d MMM, HH:mm')}
                       </p>
+                    )}
+                    {event.notes_file_path && (
+                      <div className="mt-1.5 rounded-md border border-stone-200 bg-stone-50 p-2">
+                        {renameOpen ? (
+                          <div className="space-y-1.5">
+                            <input
+                              value={renameFilename}
+                              onChange={(e) => setRenameFilename(e.target.value)}
+                              className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                              aria-label="Notes filename"
+                            />
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => renameNotes.mutate()}
+                                disabled={renameNotes.isPending || !renameFilename.trim()}
+                                className="text-[10px] font-medium text-stone-700 hover:text-stone-900 disabled:opacity-40"
+                              >
+                                {renameNotes.isPending ? 'Renaming...' : 'Rename file'}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRenameOpen(false);
+                                  setRenameFilename(event.notes_file_path.split('/').pop() ?? '');
+                                }}
+                                className="text-[10px] text-stone-400 hover:text-stone-700"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                            {renameNotes.isError && (
+                              <p className="text-[10px] text-red-500">
+                                {(renameNotes.error as Error).message}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="min-w-0 flex-1 break-all font-mono text-[10px] text-stone-500">
+                              {event.notes_file_path}
+                            </p>
+                            <button
+                              onClick={() => setRenameOpen(true)}
+                              className="flex-shrink-0 text-[10px] text-stone-500 hover:text-stone-800"
+                            >
+                              Rename
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </>
                 )}

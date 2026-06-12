@@ -184,6 +184,7 @@ function NotesForm({
   const [contextSlug, setContextSlug] = useState(defaultContextSlug ?? '');
   const [projectId, setProjectId] = useState<number | null>(null);
   const [isOneOnOne, setIsOneOnOne] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(false);
   const [notes, setNotes] = useState('');
   const [projectQuery, setProjectQuery] = useState('');
   const [projectDropdownOpen, setProjectDropdownOpen] = useState(false);
@@ -215,6 +216,7 @@ function NotesForm({
       job_context_slug: contextSlug,
       project_id: projectId ?? null,
       is_one_on_one: isOneOnOne,
+      is_recurring: isRecurring,
     });
   }
 
@@ -352,6 +354,21 @@ function NotesForm({
         </div>
         <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isOneOnOne ? 'bg-[#EA580C]' : 'bg-stone-200'}`}>
           <div className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${isOneOnOne ? 'translate-x-4' : 'translate-x-0'}`} />
+        </div>
+      </button>
+
+      <button
+        onClick={() => setIsRecurring((v) => !v)}
+        className="flex items-center justify-between w-full py-2 border-t border-stone-100"
+      >
+        <div className="text-left">
+          <p className="text-xs font-medium text-stone-700">Recurring</p>
+          <p className="text-[10px] text-stone-400 mt-0.5">
+            Reuses one persistent note file for matching future occurrences.
+          </p>
+        </div>
+        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isRecurring ? 'bg-[#EA580C]' : 'bg-stone-200'}`}>
+          <div className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${isRecurring ? 'translate-x-4' : 'translate-x-0'}`} />
         </div>
       </button>
 

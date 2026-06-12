@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { useQueryClient } from '@tanstack/react-query';
+import { Ionicons } from '@expo/vector-icons';
 
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Colors, Spacing, Typography } from '@/constants/theme';
@@ -194,7 +195,11 @@ export function FinanceVoiceDrawer({ visible, onClose, cycleId }: Props) {
               ]}
             />
           ))}
-          <View style={[styles.centerDot, listening && styles.centerDotActive]} />
+          <Ionicons
+            name={listening ? 'mic' : 'mic-outline'}
+            color={listening ? Colors.accent : Colors.textTertiary}
+            size={28}
+          />
         </View>
         <Text style={styles.statusLabel}>{statusLabel}</Text>
         {transcript ? <Text style={styles.transcript}>{transcript}</Text> : null}
@@ -234,15 +239,6 @@ const styles = StyleSheet.create({
     width: RIPPLE_SIZE,
     height: RIPPLE_SIZE,
     borderRadius: RIPPLE_SIZE / 2,
-    backgroundColor: Colors.accent,
-  },
-  centerDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.textTertiary,
-  },
-  centerDotActive: {
     backgroundColor: Colors.accent,
   },
   statusLabel: {

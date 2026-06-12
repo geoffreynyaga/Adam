@@ -10,6 +10,7 @@ class StagedCalendarEvent(models.Model):
     )
     device_event_id = models.CharField(max_length=255)
     device_calendar_id = models.CharField(max_length=255, blank=True, default="")
+    device_calendar_title = models.CharField(max_length=255, blank=True, default="")
     title = models.CharField(max_length=500)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
@@ -59,6 +60,7 @@ class Meeting(models.Model):
     )
     device_event_id = models.CharField(max_length=255)
     device_calendar_id = models.CharField(max_length=255, blank=True, default="")
+    device_calendar_title = models.CharField(max_length=255, blank=True, default="")
     title = models.CharField(max_length=500)
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
@@ -93,6 +95,7 @@ class Meeting(models.Model):
     )
     is_one_on_one = models.BooleanField(default=False)
     is_recurring = models.BooleanField(default=False)
+    is_done = models.BooleanField(default=False)
     is_cancelled = models.BooleanField(default=False)
 
     notes_saved_at = models.DateTimeField(null=True, blank=True)
@@ -203,6 +206,7 @@ class CalendarSettings(models.Model):
         related_name="calendar_defaults",
         help_text="Pre-selected job context when adding notes to a staged calendar event.",
     )
+    default_device_calendar_id = models.CharField(max_length=255, blank=True, default="")
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -1,5 +1,6 @@
 from datetime import date as date_cls
 from datetime import timedelta
+from pathlib import PurePosixPath
 
 from django.db import transaction
 from django.utils import timezone
@@ -24,6 +25,7 @@ from core.notes import (
     prepend_note,
     project_prefix,
     recurring_meeting_path,
+    rename_note,
 )
 from people.models import Contact
 
@@ -33,6 +35,7 @@ from .serializers import (
     MeetingDetailSerializer,
     MeetingListSerializer,
     MeetingNotesSerializer,
+    MeetingRenameNotesSerializer,
     MeetingSettingsSerializer,
     MeetingSuggestionSerializer,
     MeetingSyncRequestSerializer,
@@ -64,6 +67,7 @@ class StagedCalendarEventSyncView(APIView):
                     device_event_id=item["device_event_id"],
                     defaults={
                         "device_calendar_id": item.get("device_calendar_id", ""),
+                        "device_calendar_title": item.get("device_calendar_title", ""),
                         "title": item["title"],
                         "starts_at": item["starts_at"],
                         "ends_at": item["ends_at"],
@@ -103,6 +107,7 @@ class StagedCalendarEventListView(APIView):
             OpenApiParameter(
                 "include_cancelled", bool, description="Include cancelled events (default false)"
             ),
+            OpenApiParameter("device_calendar_id", str, description="Filter by device calendar"),
         ],
         responses={200: StagedCalendarEventListSerializer(many=True)},
     )
@@ -114,6 +119,7 @@ class StagedCalendarEventListView(APIView):
         start = request.query_params.get("start")
         end = request.query_params.get("end")
         include_cancelled = request.query_params.get("include_cancelled", "false").lower() == "true"
+        device_calendar_id = request.query_params.get("device_calendar_id", "").strip()
 
         if start:
             qs = qs.filter(starts_at__gte=start)
@@ -121,6 +127,8 @@ class StagedCalendarEventListView(APIView):
             qs = qs.filter(starts_at__lt=end)
         if not include_cancelled:
             qs = qs.filter(is_cancelled=False)
+        if device_calendar_id:
+            qs = qs.filter(device_calendar_id=device_calendar_id)
 
         return Response(StagedCalendarEventListSerializer(qs, many=True).data)
 
@@ -161,7 +169,7 @@ class CalendarSettingsView(APIView):
         cfg, _ = CalendarSettings.objects.select_related("default_job_context").get_or_create(
             user=request.user
         )
-        return Response(self._serialize(cfg))
+        return Response(self._serialize(cfg, request.user))
 
     @extend_schema(
         tags=["Calendar"],
@@ -173,18 +181,44 @@ class CalendarSettingsView(APIView):
         cfg, _ = CalendarSettings.objects.get_or_create(user=request.user)
         ser = CalendarSettingsSerializer(cfg, data=request.data, partial=True)
         ser.is_valid(raise_exception=True)
+        default_calendar_id = ser.validated_data.get("default_device_calendar_id")
+        if (
+            default_calendar_id
+            and not StagedCalendarEvent.objects.filter(
+                user=request.user,
+                device_calendar_id=default_calendar_id,
+            ).exists()
+        ):
+            return Response(
+                {"default_device_calendar_id": ["Select a calendar synced from your device."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         ser.save()
         cfg.refresh_from_db()
         cfg = CalendarSettings.objects.select_related("default_job_context").get(pk=cfg.pk)
-        return Response(self._serialize(cfg))
+        return Response(self._serialize(cfg, request.user))
 
     @staticmethod
-    def _serialize(cfg: CalendarSettings) -> dict:
+    def _serialize(cfg: CalendarSettings, user) -> dict:
         ctx = cfg.default_job_context
+        available_by_id: dict[str, str] = {}
+        calendar_rows = (
+            StagedCalendarEvent.objects.filter(user=user)
+            .exclude(device_calendar_id="")
+            .values_list("device_calendar_id", "device_calendar_title")
+            .order_by("device_calendar_title", "device_calendar_id")
+        )
+        for calendar_id, calendar_title in calendar_rows:
+            available_by_id[calendar_id] = calendar_title or calendar_id
         return {
             "default_job_context_id": ctx.id if ctx else None,
             "default_job_context_slug": ctx.slug if ctx else None,
             "default_job_context_name": ctx.name if ctx else None,
+            "default_device_calendar_id": cfg.default_device_calendar_id or None,
+            "available_calendars": [
+                {"id": calendar_id, "title": title}
+                for calendar_id, title in available_by_id.items()
+            ],
         }
 
 
@@ -200,6 +234,7 @@ class MeetingListView(APIView):
             OpenApiParameter(
                 "include_cancelled", bool, description="Include cancelled meetings (default false)"
             ),
+            OpenApiParameter("device_calendar_id", str, description="Filter by device calendar"),
         ],
         responses={200: MeetingListSerializer(many=True)},
     )
@@ -212,6 +247,7 @@ class MeetingListView(APIView):
         end = request.query_params.get("end")
         include_cancelled = request.query_params.get("include_cancelled", "false").lower() == "true"
         search = request.query_params.get("search", "").strip()
+        device_calendar_id = request.query_params.get("device_calendar_id", "").strip()
 
         if start:
             qs = qs.filter(starts_at__gte=start)
@@ -221,8 +257,13 @@ class MeetingListView(APIView):
             qs = qs.filter(is_cancelled=False)
         if search:
             qs = qs.filter(title__icontains=search)
+        if device_calendar_id:
+            qs = qs.filter(device_calendar_id=device_calendar_id)
 
-        return Response(MeetingListSerializer(qs.order_by("-starts_at")[:20], many=True).data)
+        qs = qs.order_by("-starts_at")
+        if search and not start and not end:
+            qs = qs[:20]
+        return Response(MeetingListSerializer(qs, many=True).data)
 
 
 @extend_schema(tags=["Calendar"])
@@ -277,6 +318,9 @@ class MeetingSettingsView(APIView):
         if "is_recurring" in data:
             meeting.is_recurring = data["is_recurring"]
             update_fields.append("is_recurring")
+        if "is_done" in data:
+            meeting.is_done = data["is_done"]
+            update_fields.append("is_done")
 
         if update_fields:
             update_fields.append("updated_at")
@@ -285,6 +329,56 @@ class MeetingSettingsView(APIView):
         meeting = Meeting.objects.select_related(
             "job_context", "project", "linked_task", "focus_session"
         ).get(pk=meeting.pk)
+        return Response(MeetingDetailSerializer(meeting).data)
+
+
+class MeetingRenameNotesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Calendar"],
+        summary="Rename a meeting note file and update all linked meetings",
+        request=MeetingRenameNotesSerializer,
+        responses={200: MeetingDetailSerializer},
+    )
+    def post(self, request: Request, pk: int) -> Response:
+        from django.http import Http404
+
+        try:
+            meeting = Meeting.objects.select_related(
+                "job_context", "project", "linked_task", "focus_session"
+            ).get(pk=pk, user=request.user)
+        except Meeting.DoesNotExist:
+            raise Http404 from None
+
+        serializer = MeetingRenameNotesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        filename = serializer.validated_data["filename"].strip()
+        if not filename:
+            return Response({"detail": "filename cannot be empty."}, status=400)
+        if PurePosixPath(filename).name != filename or filename in {".", ".."}:
+            return Response({"detail": "filename must not include a folder path."}, status=400)
+        if not filename.lower().endswith(".md"):
+            filename = f"{filename}.md"
+
+        source_path = meeting.notes_file_path
+        if not source_path:
+            return Response({"detail": "Meeting has no linked notes file."}, status=400)
+
+        destination_path = str(PurePosixPath(source_path).with_name(filename))
+        try:
+            rename_note(source_path, destination_path)
+        except FileNotFoundError:
+            return Response({"detail": "The linked notes file does not exist."}, status=404)
+        except FileExistsError:
+            return Response({"detail": "A notes file with that name already exists."}, status=409)
+
+        Meeting.objects.filter(
+            user=request.user,
+            notes_file_path=source_path,
+        ).update(notes_file_path=destination_path, updated_at=timezone.now())
+
+        meeting.refresh_from_db()
         return Response(MeetingDetailSerializer(meeting).data)
 
 
@@ -430,10 +524,32 @@ class StagedCalendarEventNotesView(APIView):
         serializer = MeetingNotesSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        job_context = serializer.validated_data["job_context"]
+        prior = _find_matching_meeting(request.user, staged_event)
+        job_context = serializer.validated_data.get("job_context")
+        if job_context is None and prior:
+            job_context = prior.job_context
+        if job_context is None:
+            settings = (
+                CalendarSettings.objects.select_related("default_job_context")
+                .filter(user=request.user)
+                .first()
+            )
+            job_context = settings.default_job_context if settings else None
+        if job_context is None:
+            return Response(
+                {"detail": "Choose a job context before saving notes."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         project = serializer.validated_data.get("project")
-        is_one_on_one = serializer.validated_data.get("is_one_on_one", False)
-        is_recurring = serializer.validated_data.get("is_recurring", False)
+        is_one_on_one = serializer.validated_data.get(
+            "is_one_on_one",
+            prior.is_one_on_one if prior else False,
+        )
+        is_recurring = serializer.validated_data.get(
+            "is_recurring",
+            prior.is_recurring if prior else False,
+        )
         notes_markdown = serializer.validated_data["notes_markdown"].strip()
         path_override = serializer.validated_data.get("notes_file_path", "").strip()
 
@@ -462,6 +578,7 @@ class StagedCalendarEventNotesView(APIView):
                 "user": request.user,
                 "device_event_id": staged_event.device_event_id,
                 "device_calendar_id": staged_event.device_calendar_id,
+                "device_calendar_title": staged_event.device_calendar_title,
                 "title": staged_event.title,
                 "starts_at": staged_event.starts_at,
                 "ends_at": staged_event.ends_at,
@@ -521,10 +638,34 @@ def _get_staged_event_or_404(request: Request, pk: int) -> StagedCalendarEvent:
         raise Http404 from None
 
 
+def _find_matching_meeting(user, staged_event: StagedCalendarEvent) -> Meeting | None:
+    qs = (
+        Meeting.objects.filter(
+            user=user,
+            title__iexact=staged_event.title,
+            is_cancelled=False,
+        )
+        .exclude(source_event=staged_event)
+        .select_related("job_context", "project", "linked_task")
+    )
+    prior = qs.filter(starts_at__lt=staged_event.starts_at).order_by("-starts_at").first()
+    return prior or qs.order_by("-starts_at").first()
+
+
+def _same_note_strategy(meeting: Meeting, job_context, project, is_one_on_one, is_recurring):
+    return (
+        meeting.job_context_id == getattr(job_context, "id", None)
+        and meeting.project_id == getattr(project, "id", None)
+        and meeting.is_one_on_one == is_one_on_one
+        and meeting.is_recurring == is_recurring
+    )
+
+
 def _resolve_notes_path(
     user, staged_event, job_context, project, is_one_on_one: bool, is_recurring: bool = False
 ) -> str:
-    # 1. Recurring series by explicit hash ID — always trust this.
+    # 1. Recurring series by explicit hash ID, provided its note strategy still
+    # matches the current toggles.
     if staged_event.recurrence_series_id:
         prior = (
             Meeting.objects.filter(
@@ -535,7 +676,7 @@ def _resolve_notes_path(
             .order_by("-notes_saved_at")
             .first()
         )
-        if prior:
+        if prior and _same_note_strategy(prior, job_context, project, is_one_on_one, is_recurring):
             return prior.notes_file_path
 
     # 2. Fuzzy fallback: same title + organizer within 120 days.
@@ -555,22 +696,24 @@ def _resolve_notes_path(
         if staged_event.organizer_email:
             qs = qs.filter(organizer_email=staged_event.organizer_email)
         recent = qs.order_by("-starts_at").first()
-        if recent and (not is_recurring or recent.is_recurring):
+        if recent and _same_note_strategy(
+            recent, job_context, project, is_one_on_one, is_recurring
+        ):
             return recent.notes_file_path
 
-    # 3. is_recurring → date-free persistent file for this meeting series.
-    if is_recurring:
-        return recurring_meeting_path(user, job_context, staged_event.title)
-
-    # 4. Project tag.
+    # 3. Project tag.
     if project:
         return f"{project_prefix(user, project)}/meetings.md"
 
-    # 5. 1-on-1 with a single matched contact.
+    # 4. A recurring 1-on-1 still belongs in the contact's persistent log.
     if is_one_on_one:
         contact = _match_single_contact(user, staged_event, job_context)
         if contact:
             return one_on_one_path(user, contact)
+
+    # 5. Other recurring meetings use a date-free persistent series file.
+    if is_recurring:
+        return recurring_meeting_path(user, job_context, staged_event.title)
 
     # 6. Loose default: one dated file per meeting.
     return loose_meeting_path(user, job_context, staged_event.starts_on_date, staged_event.title)
@@ -601,14 +744,14 @@ def _resolve_confirmed_path(meeting: Meeting) -> str:
     """Derive a notes file path from a confirmed Meeting's own fields."""
     user = meeting.user
     ctx = meeting.job_context
-    if meeting.is_recurring:
-        return recurring_meeting_path(user, ctx, meeting.title)
     if meeting.project:
         return f"{project_prefix(user, meeting.project)}/meetings.md"
     if meeting.is_one_on_one:
         contact = _match_single_contact(user, meeting, ctx)
         if contact:
             return one_on_one_path(user, contact)
+    if meeting.is_recurring:
+        return recurring_meeting_path(user, ctx, meeting.title)
     return loose_meeting_path(user, ctx, meeting.starts_on_date, meeting.title)
 
 
@@ -685,7 +828,8 @@ class StagedEventAcceptView(APIView):
             "copy_settings_from_meeting_id"
         )
 
-        # If copying settings, fetch the source meeting
+        # Explicit copy wins; otherwise inherit the most recent exact-title
+        # occurrence so future recurring/1:1 meetings keep their context and file.
         source_meeting = None
         if copy_settings_from_meeting_id:
             try:
@@ -697,6 +841,8 @@ class StagedEventAcceptView(APIView):
                     {"detail": "Source meeting for copying settings not found."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+        else:
+            source_meeting = _find_matching_meeting(request.user, staged_event)
 
         with transaction.atomic():
             meeting, _created = Meeting.objects.get_or_create(
@@ -705,6 +851,7 @@ class StagedEventAcceptView(APIView):
                     "user": request.user,
                     "device_event_id": staged_event.device_event_id,
                     "device_calendar_id": staged_event.device_calendar_id,
+                    "device_calendar_title": staged_event.device_calendar_title,
                     "title": staged_event.title,
                     "starts_at": staged_event.starts_at,
                     "ends_at": staged_event.ends_at,
@@ -718,6 +865,9 @@ class StagedEventAcceptView(APIView):
                     "job_context": source_meeting.job_context if source_meeting else None,
                     "project": source_meeting.project if source_meeting else None,
                     "linked_task": source_meeting.linked_task if source_meeting else None,
+                    "is_one_on_one": source_meeting.is_one_on_one if source_meeting else False,
+                    "is_recurring": source_meeting.is_recurring if source_meeting else False,
+                    "notes_file_path": source_meeting.notes_file_path if source_meeting else "",
                 },
             )
 

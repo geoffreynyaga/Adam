@@ -7,7 +7,7 @@ from rest_framework.test import APIClient
 
 import calendar_app.api.views as calendar_views
 import calendar_app.tasks as calendar_tasks
-from calendar_app.models import CalendarSettings, Meeting
+from calendar_app.models import CalendarSettings, Meeting, StagedCalendarEvent
 from core.models import JobContext
 from focus.models import FocusSession
 from focus.tasks import complete_meeting_sessions
@@ -37,6 +37,20 @@ def make_client(user):
     client = APIClient()
     client.force_authenticate(user=user)
     return client
+
+
+def make_staged_event(user, title="Sprint sync", starts_delta_minutes=60, calendar_id="work"):
+    starts_at = timezone.now() + timedelta(minutes=starts_delta_minutes)
+    return StagedCalendarEvent.objects.create(
+        user=user,
+        device_event_id=f"staged-{title[:8]}-{starts_at.isoformat()}",
+        device_calendar_id=calendar_id,
+        device_calendar_title="Work",
+        title=title,
+        starts_at=starts_at,
+        ends_at=starts_at + timedelta(minutes=30),
+        starts_on_date=starts_at.date(),
+    )
 
 
 def _stub_meeting_note_side_effects(monkeypatch):
@@ -193,6 +207,136 @@ def test_add_notes_accepts_manual_notes_file_path_override(monkeypatch):
     meeting.refresh_from_db()
     assert meeting.notes_file_path == "job-a/meetings.md"
     assert writes == [("job-a/meetings.md", writes[0][1])]
+
+
+@pytest.mark.django_db
+def test_ranged_meeting_list_is_not_truncated_to_twenty():
+    user = make_user()
+    client = make_client(user)
+    now = timezone.now()
+    for index in range(25):
+        make_meeting(
+            user,
+            starts_delta_minutes=index * 10,
+            title=f"Meeting {index}",
+        )
+
+    resp = client.get(
+        "/api/calendar/meetings/",
+        {
+            "start": (now - timedelta(hours=1)).isoformat(),
+            "end": (now + timedelta(hours=6)).isoformat(),
+        },
+    )
+
+    assert resp.status_code == 200
+    assert len(resp.data) == 25
+
+
+@pytest.mark.django_db
+def test_accept_matching_title_inherits_context_and_file_without_marking_done():
+    user = make_user()
+    client = make_client(user)
+    context = JobContext.objects.create(name="Job A", created_by=user)
+    previous = make_meeting(user, starts_delta_minutes=-1440, title="Weekly sync")
+    previous.job_context = context
+    previous.is_recurring = True
+    previous.notes_file_path = "notes/test@example.com/Job A/meetings/weekly-sync.md"
+    previous.notes_saved_at = timezone.now()
+    previous.is_done = True
+    previous.save()
+    staged = make_staged_event(user, title="Weekly sync")
+
+    resp = client.post(f"/api/calendar/staged-events/{staged.pk}/accept/", {}, format="json")
+
+    assert resp.status_code == 200
+    created = Meeting.objects.get(source_event=staged)
+    assert created.job_context == context
+    assert created.is_recurring is True
+    assert created.notes_file_path == previous.notes_file_path
+    assert created.notes_saved_at is None
+    assert created.is_done is False
+
+
+@pytest.mark.django_db
+def test_meeting_done_state_is_explicit_and_independent_of_notes():
+    user = make_user()
+    client = make_client(user)
+    meeting = make_meeting(user)
+    meeting.notes_file_path = "notes/test@example.com/meetings/sprint-sync.md"
+    meeting.notes_saved_at = timezone.now()
+    meeting.save()
+
+    detail = client.get(f"/api/calendar/meetings/{meeting.pk}/")
+    assert detail.data["is_done"] is False
+
+    resp = client.patch(
+        f"/api/calendar/meetings/{meeting.pk}/settings/",
+        {"is_done": True},
+        format="json",
+    )
+
+    assert resp.status_code == 200
+    assert resp.data["is_done"] is True
+
+
+@pytest.mark.django_db
+def test_calendar_settings_expose_and_filter_synced_calendars():
+    user = make_user()
+    client = make_client(user)
+    make_staged_event(user, title="Work event", calendar_id="work")
+    personal = make_staged_event(user, title="Personal event", calendar_id="personal")
+    personal.device_calendar_title = "Personal"
+    personal.save(update_fields=["device_calendar_title", "updated_at"])
+
+    settings_resp = client.patch(
+        "/api/calendar/settings/",
+        {"default_device_calendar_id": "work"},
+        format="json",
+    )
+    assert settings_resp.status_code == 200
+    assert settings_resp.data["default_device_calendar_id"] == "work"
+    assert {item["id"] for item in settings_resp.data["available_calendars"]} == {
+        "personal",
+        "work",
+    }
+
+    events_resp = client.get("/api/calendar/staged-events/", {"device_calendar_id": "work"})
+    assert events_resp.status_code == 200
+    assert [event["title"] for event in events_resp.data] == ["Work event"]
+
+
+@pytest.mark.django_db
+def test_rename_notes_updates_every_linked_meeting(monkeypatch):
+    user = make_user()
+    client = make_client(user)
+    source_path = "notes/test@example.com/Work/meetings/ugly-name.md"
+    first = make_meeting(user, title="Weekly sync")
+    second = make_meeting(user, starts_delta_minutes=60, title="Weekly sync")
+    Meeting.objects.filter(pk__in=[first.pk, second.pk]).update(notes_file_path=source_path)
+    moves = []
+    monkeypatch.setattr(
+        calendar_views,
+        "rename_note",
+        lambda source, destination: moves.append((source, destination)),
+    )
+
+    resp = client.post(
+        f"/api/calendar/meetings/{first.pk}/rename-notes/",
+        {"filename": "weekly-team-sync"},
+        format="json",
+    )
+
+    destination = "notes/test@example.com/Work/meetings/weekly-team-sync.md"
+    assert resp.status_code == 200
+    assert moves == [(source_path, destination)]
+    assert (
+        Meeting.objects.filter(
+            pk__in=[first.pk, second.pk],
+            notes_file_path=destination,
+        ).count()
+        == 2
+    )
 
 
 # ─── MeetingUnattendedView ────────────────────────────────────────────────────

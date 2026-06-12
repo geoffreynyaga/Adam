@@ -12,6 +12,9 @@ class MeetingSyncItemSerializer(serializers.Serializer):
     device_calendar_id = serializers.CharField(
         max_length=255, allow_blank=True, required=False, default=""
     )
+    device_calendar_title = serializers.CharField(
+        max_length=255, allow_blank=True, required=False, default=""
+    )
     title = serializers.CharField(max_length=500)
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
@@ -36,6 +39,7 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
     notes_saved_at = serializers.SerializerMethodField()
     notes_file_path = serializers.SerializerMethodField()
     suggested_is_recurring = serializers.SerializerMethodField()
+    is_done = serializers.SerializerMethodField()
 
     def get_confirmed_meeting_id(self, obj):
         meeting = getattr(obj, "confirmed_meeting", None)
@@ -59,6 +63,10 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
             is_recurring=True,
         ).exists()
 
+    def get_is_done(self, obj):
+        meeting = getattr(obj, "confirmed_meeting", None)
+        return meeting.is_done if meeting else False
+
     class Meta:
         model = StagedCalendarEvent
         fields = [
@@ -68,6 +76,7 @@ class StagedCalendarEventSyncSerializer(serializers.ModelSerializer):
             "notes_saved_at",
             "notes_file_path",
             "suggested_is_recurring",
+            "is_done",
         ]
 
 
@@ -88,6 +97,7 @@ class StagedCalendarEventListSerializer(serializers.ModelSerializer):
             "id",
             "device_event_id",
             "device_calendar_id",
+            "device_calendar_title",
             "title",
             "starts_at",
             "ends_at",
@@ -125,7 +135,7 @@ class StagedEventAcceptSerializer(serializers.Serializer):
 class CalendarSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = CalendarSettings
-        fields = ["default_job_context"]
+        fields = ["default_job_context", "default_device_calendar_id"]
 
 
 class MeetingListSerializer(serializers.ModelSerializer):
@@ -157,6 +167,7 @@ class MeetingListSerializer(serializers.ModelSerializer):
             "id",
             "device_event_id",
             "device_calendar_id",
+            "device_calendar_title",
             "title",
             "starts_at",
             "ends_at",
@@ -171,6 +182,7 @@ class MeetingListSerializer(serializers.ModelSerializer):
             "linked_task_id",
             "is_one_on_one",
             "is_recurring",
+            "is_done",
             "is_cancelled",
             "notes_saved_at",
             "notes_file_path",
@@ -243,6 +255,7 @@ class MeetingSettingsSerializer(serializers.Serializer):
     )
     is_one_on_one = serializers.BooleanField(required=False)
     is_recurring = serializers.BooleanField(required=False)
+    is_done = serializers.BooleanField(required=False)
 
 
 class MeetingNotesSerializer(serializers.Serializer):
@@ -251,6 +264,8 @@ class MeetingNotesSerializer(serializers.Serializer):
         slug_field="slug",
         queryset=JobContext.objects.all(),
         source="job_context",
+        required=False,
+        allow_null=True,
     )
     project_id = serializers.PrimaryKeyRelatedField(
         queryset=Project.objects.all(),
@@ -258,14 +273,18 @@ class MeetingNotesSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )
-    is_one_on_one = serializers.BooleanField(required=False, default=False)
-    is_recurring = serializers.BooleanField(required=False, default=False)
+    is_one_on_one = serializers.BooleanField(required=False)
+    is_recurring = serializers.BooleanField(required=False)
     notes_file_path = serializers.CharField(required=False, allow_blank=True, default="")
 
 
 class MeetingAddNotesSerializer(serializers.Serializer):
     notes_markdown = serializers.CharField()
     notes_file_path = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class MeetingRenameNotesSerializer(serializers.Serializer):
+    filename = serializers.CharField(max_length=255)
 
 
 class MeetingSuggestionSerializer(serializers.ModelSerializer):

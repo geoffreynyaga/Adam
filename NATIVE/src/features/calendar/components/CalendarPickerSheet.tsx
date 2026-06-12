@@ -54,7 +54,6 @@ export function CalendarPickerSheet({
               activeOpacity={0.85}
             >
               <View style={styles.calendarRowMain}>
-                <View style={[styles.calendarSwatch, { backgroundColor: calendar.color }]} />
                 <View style={styles.calendarRowText}>
                   <Text style={styles.calendarRowTitle}>{calendar.title}</Text>
                   <Text style={styles.calendarRowMeta}>{calendar.source}</Text>

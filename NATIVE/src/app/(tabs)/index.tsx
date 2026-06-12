@@ -164,7 +164,9 @@ export default function HomeScreen() {
                 activeOpacity={0.85}
               >
                 <Ionicons name="notifications-outline" color={Colors.textSecondary} size={20} />
-                {unreadCount > 0 && <View style={styles.badge} />}
+                {unreadCount > 0 && (
+                  <Text style={styles.notificationCount}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+                )}
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -182,7 +184,6 @@ export default function HomeScreen() {
           <Card style={styles.pulseCard}>
             <View style={styles.pulseTopRow}>
               <View style={styles.pulseIdentity}>
-                <View style={styles.pulseDot} />
                 <Text style={styles.pulseLabel}>PULSE</Text>
               </View>
               <Text style={styles.pulseStatus}>{getStatusLabel(briefing?.status)}</Text>
@@ -235,7 +236,6 @@ export default function HomeScreen() {
                       activeOpacity={0.82}
                       onPress={() => setSelectedTask(task)}
                     >
-                      <View style={[styles.contextDot, { backgroundColor: task.contextColorHex }]} />
                       <View style={styles.taskRowContent}>
                         <Text style={styles.taskTitle} numberOfLines={1}>
                           {task.title}
@@ -296,7 +296,6 @@ export default function HomeScreen() {
                     activeOpacity={0.82}
                     onPress={() => router.push('/(tabs)/calendar')}
                   >
-                    <View style={[styles.scheduleDot, { backgroundColor: event.color }]} />
                     <View style={styles.taskRowContent}>
                       <Text style={styles.taskTitle} numberOfLines={1}>
                         {event.title}
@@ -437,14 +436,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badge: {
+  notificationCount: {
     position: 'absolute',
-    top: 9,
-    right: 9,
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.accent,
+    top: 3,
+    right: 4,
+    ...Typography.labelSmall,
+    color: Colors.accent,
+    fontSize: 8,
   },
   pulseCard: {
     marginBottom: Spacing.lg,
@@ -463,13 +461,6 @@ const styles = StyleSheet.create({
   pulseIdentity: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  pulseDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-    backgroundColor: Colors.accent,
   },
   pulseLabel: {
     ...Typography.labelCaps,
@@ -559,16 +550,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     backgroundColor: Colors.white,
-  },
-  contextDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 999,
-  },
-  scheduleDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
   },
   taskRowContent: {
     flex: 1,

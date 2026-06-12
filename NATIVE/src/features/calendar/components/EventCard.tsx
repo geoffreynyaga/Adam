@@ -8,26 +8,25 @@ import type { DeviceEvent } from '../types';
 
 /**
  * Compact event card used in agenda and week lists.
- * Cards with saved notes render smaller with a distinct background.
+ * Cards explicitly marked done render smaller with a distinct background.
  */
 export function EventCard({ event }: { event: DeviceEvent }) {
   const isDeadline = event.type === 'deadline';
-  const hasNotes = !!event.notesSavedAt;
+  const isDone = !!event.isDone;
 
   return (
-    <View style={[styles.eventCard, hasNotes && styles.eventCardNoted]}>
-      <View style={[styles.eventBody, hasNotes && styles.eventBodyNoted]}>
+    <View style={[styles.eventCard, isDone && styles.eventCardNoted]}>
+      <View style={[styles.eventBody, isDone && styles.eventBodyNoted]}>
         <View style={styles.eventHeaderRow}>
           <View style={styles.eventTitleRow}>
-            <View style={[styles.eventAccentDot, { backgroundColor: event.color }]} />
-            <Text style={[styles.eventTitle, hasNotes && styles.eventTitleNoted]} numberOfLines={1}>
+            <Text style={[styles.eventTitle, isDone && styles.eventTitleNoted]} numberOfLines={1}>
               {event.title}
             </Text>
           </View>
-          {hasNotes ? (
+          {isDone ? (
             <View style={styles.eventNotedBadge}>
               <Ionicons name="checkmark-circle" size={13} color={Colors.success} />
-              <Text style={styles.eventNotedBadgeText}>Notes saved</Text>
+              <Text style={styles.eventNotedBadgeText}>Done</Text>
             </View>
           ) : (
             <View style={[styles.eventTypeBadge, { backgroundColor: `${event.color}18` }]}>
@@ -37,18 +36,18 @@ export function EventCard({ event }: { event: DeviceEvent }) {
             </View>
           )}
         </View>
-        {!hasNotes && (
+        {!isDone && (
           <Text style={styles.eventTime}>
             {isDeadline ? `Due ${event.startTime}` : `${event.startTime} - ${event.endTime}`}
           </Text>
         )}
-        {hasNotes && (
+        {isDone && (
           <Text style={styles.eventTimeNoted}>
             {isDeadline ? `Due ${event.startTime}` : `${event.startTime} - ${event.endTime}`}
           </Text>
         )}
-        {event.location && !hasNotes ? <Text style={styles.eventLocation}>{event.location}</Text> : null}
-        {event.note && !hasNotes ? <Text style={styles.eventNote}>{event.note}</Text> : null}
+        {event.location && !isDone ? <Text style={styles.eventLocation}>{event.location}</Text> : null}
+        {event.note && !isDone ? <Text style={styles.eventNote}>{event.note}</Text> : null}
       </View>
     </View>
   );

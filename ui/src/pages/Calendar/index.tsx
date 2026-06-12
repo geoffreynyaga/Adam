@@ -85,25 +85,36 @@ export function Calendar() {
 
   const { start: rangeStart, end: rangeEnd } = rangeForView(date, view);
 
+  const { data: calendarSettings } = useQuery<CalendarSettings>({
+    queryKey: ['calendar-settings'],
+    queryFn: getCalendarSettings,
+  });
+  const defaultCalendarId = calendarSettings?.default_device_calendar_id ?? undefined;
+
   const { data: meetings = [], isLoading: meetingsLoading } = useQuery({
-    queryKey: ['calendar-meetings', rangeStart, rangeEnd],
-    queryFn: () => getMeetings({ start: rangeStart, end: rangeEnd }),
+    queryKey: ['calendar-meetings', rangeStart, rangeEnd, defaultCalendarId],
+    queryFn: () =>
+      getMeetings({
+        start: rangeStart,
+        end: rangeEnd,
+        device_calendar_id: defaultCalendarId,
+      }),
   });
 
   const { data: stagedEvents = [], isLoading: stagedLoading } = useQuery({
-    queryKey: ['calendar-staged-events', rangeStart, rangeEnd],
-    queryFn: () => getStagedEvents({ start: rangeStart, end: rangeEnd }),
+    queryKey: ['calendar-staged-events', rangeStart, rangeEnd, defaultCalendarId],
+    queryFn: () =>
+      getStagedEvents({
+        start: rangeStart,
+        end: rangeEnd,
+        device_calendar_id: defaultCalendarId,
+      }),
   });
 
   const { data: selectedMeeting, isLoading: detailLoading } = useQuery({
     queryKey: ['calendar-meeting-detail', selectedMeetingId],
     queryFn: () => getMeetingDetail(selectedMeetingId!),
     enabled: selectedMeetingId !== null,
-  });
-
-  const { data: calendarSettings } = useQuery<CalendarSettings>({
-    queryKey: ['calendar-settings'],
-    queryFn: getCalendarSettings,
   });
 
   // Confirmed Meeting ids for quick lookup — so we don't double-render a staged
@@ -165,11 +176,12 @@ export function Calendar() {
     const color = meeting.job_context?.color_hex ?? DEFAULT_COLOR;
     const dim = !isMeetingIsh(meeting);
     const isCurrent = ev.start <= now && ev.end >= now;
+    const highlighted = meeting.is_done || isCurrent;
     return {
       style: {
-        backgroundColor: isCurrent ? '#E8540D' : dim ? 'rgba(255,255,255,.55)' : color,
-        color: dim && !isCurrent ? '#3D3656' : '#fff',
-        border: dim && !isCurrent ? '1px dashed rgba(42,36,64,.22)' : '1px solid transparent',
+        backgroundColor: highlighted ? '#E8540D' : dim ? 'rgba(255,255,255,.55)' : color,
+        color: dim && !highlighted ? '#3D3656' : '#fff',
+        border: dim && !highlighted ? '1px dashed rgba(42,36,64,.22)' : '1px solid transparent',
         borderRadius: '8px',
         opacity: meeting.is_cancelled ? 0.45 : 1,
       },

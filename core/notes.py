@@ -136,6 +136,27 @@ def read_note(relative_path: str) -> str | None:
         return f.read().decode("utf-8")
 
 
+def rename_note(source_path: str, destination_path: str) -> str:
+    """
+    Move a note through Django storage so the operation works for both local
+    files and S3-backed production storage.
+    """
+    source_storage_path = localhost_note_path(source_path)
+    destination_storage_path = localhost_note_path(destination_path)
+
+    if source_storage_path == destination_storage_path:
+        return destination_path
+    if not default_storage.exists(source_storage_path):
+        raise FileNotFoundError(source_path)
+    if default_storage.exists(destination_storage_path):
+        raise FileExistsError(destination_path)
+
+    with default_storage.open(source_storage_path) as source_file:
+        default_storage.save(destination_storage_path, source_file)
+    default_storage.delete(source_storage_path)
+    return destination_path
+
+
 def append_note(relative_path: str, block: str) -> str:
     existing = read_note(relative_path) or ""
     joiner = "" if not existing or existing.endswith("\n") else "\n"

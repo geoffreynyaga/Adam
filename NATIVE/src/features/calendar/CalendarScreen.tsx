@@ -153,6 +153,8 @@ export function CalendarScreen() {
         weekdayEvents.map((event) => ({
           device_event_id: event.id,
           device_calendar_id: event.calendarId,
+          device_calendar_title:
+            calendars.find((calendar) => calendar.id === event.calendarId)?.title ?? '',
           title: event.title,
           starts_at: event.startsAt,
           ends_at: event.endsAt,
@@ -181,6 +183,7 @@ export function CalendarScreen() {
             notesSavedAt: synced.notes_saved_at ?? undefined,
             notesFilePath: synced.notes_file_path || undefined,
             suggestedIsRecurring: synced.suggested_is_recurring,
+            isDone: synced.is_done,
           };
         })
       );
@@ -411,6 +414,7 @@ export function CalendarScreen() {
                 backendMeetingId: saved.id,
                 notesSavedAt: saved.notes_saved_at ?? undefined,
                 notesFilePath: saved.notes_file_path || undefined,
+                isDone: saved.is_done,
                 jobContextSlug: savedContextSlug,
                 counterparties: saved.counterparties ?? [],
               }
@@ -425,6 +429,7 @@ export function CalendarScreen() {
               backendMeetingId: saved.id,
               notesSavedAt: saved.notes_saved_at ?? undefined,
               notesFilePath: saved.notes_file_path || undefined,
+              isDone: saved.is_done,
               jobContextSlug: savedContextSlug,
               counterparties: saved.counterparties ?? [],
             }
@@ -435,6 +440,7 @@ export function CalendarScreen() {
         backendMeetingId: saved.id,
         notesSavedAt: saved.notes_saved_at ?? undefined,
         notesFilePath: saved.notes_file_path || undefined,
+        isDone: saved.is_done,
         jobContextSlug: savedContextSlug,
         counterparties: saved.counterparties ?? [],
       };
@@ -628,7 +634,6 @@ export function CalendarScreen() {
                     {weekDates.map((weekDate) => {
                       const dateObj = new Date(`${weekDate}T00:00:00`);
                       const isSelected = weekDate === selectedDate;
-                      const hasEventsOnDate = eventsByDate[weekDate]?.length > 0;
 
                       return (
                         <TouchableOpacity
@@ -643,7 +648,6 @@ export function CalendarScreen() {
                           <Text style={[styles.weekCellNum, isSelected && styles.weekCellNumSelected]}>
                             {dateObj.getDate()}
                           </Text>
-                          {hasEventsOnDate ? <View style={[styles.calDot, isSelected && styles.calDotSelected]} /> : null}
                         </TouchableOpacity>
                       );
                     })}

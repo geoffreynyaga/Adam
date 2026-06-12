@@ -55,7 +55,6 @@ export function MiniCalendar({
         {dates.map((date, index) => {
           const value = dateStr(date);
           const isSelected = value === selectedDate;
-          const hasEvents = value && eventsByDate[value]?.length > 0;
           const isEmpty = !date.getFullYear();
 
           return (
@@ -76,9 +75,6 @@ export function MiniCalendar({
                   >
                     {date.getDate()}
                   </Text>
-                  {hasEvents ? (
-                    <View style={[styles.calDot, isSelected && styles.calDotSelected]} />
-                  ) : null}
                 </>
               ) : null}
             </TouchableOpacity>

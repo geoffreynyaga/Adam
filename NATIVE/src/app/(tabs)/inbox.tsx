@@ -116,7 +116,6 @@ export default function InboxScreen() {
             <AnimatedEntrance key={group} delay={gi * 80}>
               <View style={styles.groupSection}>
                 <View style={styles.groupHeaderRow}>
-                  <View style={[styles.groupDot, { backgroundColor: meta.color }]} />
                   <View style={styles.groupHeaderText}>
                     <Text style={styles.groupLabel}>{meta.label}</Text>
                     <Text style={styles.groupDesc}>{meta.description}</Text>
@@ -266,12 +265,6 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: Spacing.md,
     marginBottom: Spacing.lg,
-  },
-  groupDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginTop: 5,
   },
   groupHeaderText: { flex: 1 },
   groupLabel: { ...Typography.labelCaps, color: Colors.textTertiary },

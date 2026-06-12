@@ -70,7 +70,6 @@ function SuggestionList({
             activeOpacity={0.7}
             onPress={() => onPick(opt.slug)}
           >
-            <View style={[styles.commandDot, { backgroundColor: opt.color }]} />
             <Text style={styles.commandSlug}>/{opt.slug}</Text>
             <Text style={styles.suggestionMeta}>{opt.label}</Text>
           </TouchableOpacity>
@@ -282,13 +281,6 @@ const styles = StyleSheet.create({
     ...Typography.bodySmall,
     color: Colors.textTertiary,
     flexShrink: 1,
-  },
-  commandDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginLeft: 9,
-    marginRight: 9,
   },
   commandSlug: {
     ...Typography.bodyMedium,

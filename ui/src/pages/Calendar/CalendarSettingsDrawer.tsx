@@ -8,7 +8,7 @@ const TABS: { id: Tab; label: string; blurb: string }[] = [
   {
     id: 'general',
     label: 'General',
-    blurb: 'Default job context pre-selected when adding notes to staged calendar events.',
+    blurb: 'Choose the default calendar view and meeting-note context.',
   },
 ];
 

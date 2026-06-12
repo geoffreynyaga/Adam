@@ -89,15 +89,6 @@ export const styles = StyleSheet.create({
     color: Colors.white,
     fontFamily: 'Inter-SemiBold',
   },
-  calDot: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.accent,
-  },
-  calDotSelected: {
-    backgroundColor: Colors.white,
-  },
 
   statusBar: {
     borderRadius: Radius.lg,
@@ -204,11 +195,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     flex: 1,
-  },
-  eventAccentDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
   },
   eventTitle: {
     ...Typography.bodyMedium,
@@ -421,11 +407,6 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.md,
     flex: 1,
-  },
-  calendarSwatch: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
   },
   calendarRowText: {
     flex: 1,

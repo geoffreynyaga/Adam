@@ -30,6 +30,7 @@ export type DeviceEvent = {
   recurrenceSeriesId?: string;
   notesSavedAt?: string;
   notesFilePath?: string;
+  isDone?: boolean;
   jobContextSlug?: string;
   suggestedIsRecurring?: boolean;
   counterparties?: {

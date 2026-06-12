@@ -5,7 +5,7 @@ from .models import CalendarSettings, Meeting, MeetingSuggestion, StagedCalendar
 
 @admin.register(CalendarSettings)
 class CalendarSettingsAdmin(admin.ModelAdmin):
-    list_display = ["user", "default_job_context"]
+    list_display = ["user", "default_job_context", "default_device_calendar_id"]
     raw_id_fields = ["user"]
 
 
@@ -30,10 +30,12 @@ class MeetingAdmin(admin.ModelAdmin):
         "job_context",
         "project",
         "is_one_on_one",
+        "is_recurring",
+        "is_done",
         "is_cancelled",
         "notes_saved_at",
     ]
-    list_filter = ["is_one_on_one", "is_cancelled", "job_context"]
+    list_filter = ["is_one_on_one", "is_recurring", "is_done", "is_cancelled", "job_context"]
     search_fields = ["title", "device_event_id", "organizer_email", "notes_file_path"]
     raw_id_fields = ["source_event", "project", "linked_task"]
 
