@@ -131,6 +131,9 @@ export interface CreateTransactionPayload {
   is_cash_advance?: boolean;
 }
 
+export const UnlockFinanceAPI = (pin: string) =>
+  post<{ unlocked: boolean }>(`/api/finance/pin/unlock/`, { pin });
+
 export const GetCurrentCycleAPI = () => get<FinanceCycle>(`/api/finance/cycles/current/`);
 
 export const GetTransactionsAPI = (cycleId?: number) =>

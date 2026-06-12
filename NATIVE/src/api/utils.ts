@@ -37,6 +37,7 @@ export type TSecureStoreKey =
   | 'defaultJobContextSlug'
   | 'jobContextOptions'
   | 'biometricLockEnabled'
+  | 'financePin'
   | 'isLoggedIn';
 
 export async function saveToSecureStore(key: TSecureStoreKey, value: string): Promise<void> {

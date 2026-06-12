@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 
 import {
   ActivityIndicator,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
@@ -169,43 +170,45 @@ export function CaptureBar({
       )}
 
       <View style={styles.bar}>
-        <TouchableOpacity style={styles.iconButton} onPress={onManual} activeOpacity={0.7}>
-          <Ionicons name="add" size={24} color={Colors.textSecondary} />
-        </TouchableOpacity>
-
-        <TextInput
-          style={styles.input}
-          value={text}
-          onChangeText={handleTextChange}
-          selection={selection}
-          onSelectionChange={(e) => {
-            const { start } = e.nativeEvent.selection;
-            setCursor(start);
-            setSelection(undefined);
-          }}
-          placeholder={placeholder}
-          placeholderTextColor={Colors.textTertiary}
-          multiline
-        />
-
-        {hasContent ? (
-          <TouchableOpacity
-            style={[styles.iconButton, styles.sendButton]}
-            onPress={handleSend}
-            disabled={sending}
-            activeOpacity={0.85}
-          >
-            {sending ? (
-              <ActivityIndicator size="small" color={Colors.white} />
-            ) : (
-              <Ionicons name="arrow-up" size={20} color={Colors.white} />
-            )}
+        <View style={styles.pill}>
+          <TouchableOpacity style={styles.plusButton} onPress={onManual} activeOpacity={0.7}>
+            <Ionicons name="add" size={22} color={Colors.textSecondary} />
           </TouchableOpacity>
-        ) : (
-          <TouchableOpacity style={styles.iconButton} onPress={onVoice} activeOpacity={0.7}>
-            <Ionicons name="mic-outline" size={22} color={Colors.textSecondary} />
-          </TouchableOpacity>
-        )}
+
+          <TextInput
+            style={styles.input}
+            value={text}
+            onChangeText={handleTextChange}
+            selection={selection}
+            onSelectionChange={(e) => {
+              const { start } = e.nativeEvent.selection;
+              setCursor(start);
+              setSelection(undefined);
+            }}
+            placeholder={placeholder}
+            placeholderTextColor={Colors.textTertiary}
+            multiline
+          />
+
+          {hasContent ? (
+            <TouchableOpacity
+              style={[styles.iconButton, styles.sendButton]}
+              onPress={handleSend}
+              disabled={sending}
+              activeOpacity={0.85}
+            >
+              {sending ? (
+                <ActivityIndicator size="small" color={Colors.white} />
+              ) : (
+                <Ionicons name="arrow-up" size={18} color={Colors.white} />
+              )}
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.iconButton} onPress={onVoice} activeOpacity={0.7}>
+              <Ionicons name="mic-outline" size={20} color={Colors.textSecondary} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -213,19 +216,36 @@ export function CaptureBar({
 
 const styles = StyleSheet.create({
   bar: {
+    paddingHorizontal: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+    backgroundColor: Colors.white,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderLight,
+  },
+  pill: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    backgroundColor: Colors.white,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
+    paddingLeft: Spacing.xs,
+    paddingRight: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radius.xl,
+  },
+  plusButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -234,12 +254,12 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    ...Typography.body,
+    ...Typography.bodySmall,
     color: Colors.textPrimary,
     maxHeight: 120,
-    paddingTop: 8,
-    paddingBottom: 8,
-    paddingHorizontal: Spacing.sm,
+    paddingTop: Platform.OS === 'ios' ? 7 : 4,
+    paddingBottom: Platform.OS === 'ios' ? 7 : 4,
+    paddingHorizontal: Spacing.xs,
   },
   suggestionCard: {
     backgroundColor: Colors.white,
