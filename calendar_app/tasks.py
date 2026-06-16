@@ -282,5 +282,13 @@ def format_meeting_notes(self, meeting_id: int) -> None:
         )
         return
 
+    current = read_note(meeting.notes_file_path)
+    if current != original:
+        logger.info(
+            "format_meeting_notes: notes changed while formatting meeting pk=%s, skipping overwrite",
+            meeting_id,
+        )
+        return
+
     write_note(meeting.notes_file_path, reformatted + "\n", overwrite=True)
     logger.info("format_meeting_notes: reformatted notes for meeting pk=%s", meeting_id)
