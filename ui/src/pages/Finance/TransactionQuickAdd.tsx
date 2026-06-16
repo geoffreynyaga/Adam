@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { CaptureOutboxList } from '@/components/capture/CaptureOutboxList';
 import {
   financeApi,
   type BatchCaptureResult,
@@ -9,8 +10,22 @@ import {
 import { ApiError } from '@/api/utils';
 import { FinanceCaptureInput, type FinanceCapturePayload } from './FinanceCaptureInput';
 import { FinanceCapturePreviewSheet } from './FinanceCapturePreviewSheet';
+import {
+  CaptureOutboxItem,
+  loadCaptureOutbox,
+  makeCaptureOutboxId,
+  saveCaptureOutbox,
+} from '@/lib/captureOutbox';
+import { useRef } from 'react';
 
 const MULTI_ITEM_ERROR = 'Capture one finance item at a time.';
+const FINANCE_CAPTURE_OUTBOX_KEY = 'adam:finance_capture_outbox';
+
+interface FinanceCaptureOutboxPayload {
+  raw: string;
+  job_context: string;
+  cycle_id: number;
+}
 
 function batchSummaryLine(summary: BatchCaptureResult['summary']): string {
   const parts: string[] = [];
@@ -34,6 +49,10 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
   const [sheetOpen, setSheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [captureOutbox, setCaptureOutbox] = useState<
+    CaptureOutboxItem<FinanceCaptureOutboxPayload>[]
+  >(() => loadCaptureOutbox<FinanceCaptureOutboxPayload>(FINANCE_CAPTURE_OUTBOX_KEY));
+  const captureOutboxRef = useRef(captureOutbox);
 
   const refreshFinance = () => {
     onCreated();
@@ -43,30 +62,80 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
     qc.invalidateQueries({ queryKey: ['finance', 'capture-review'] });
   };
 
-  const handleCapture = async ({ raw, meta }: FinanceCapturePayload) => {
+  function updateCaptureOutbox(items: CaptureOutboxItem<FinanceCaptureOutboxPayload>[]) {
+    captureOutboxRef.current = items;
+    setCaptureOutbox(items);
+    saveCaptureOutbox(FINANCE_CAPTURE_OUTBOX_KEY, items);
+  }
+
+  const runCaptureOutboxItem = async (
+    item: CaptureOutboxItem<FinanceCaptureOutboxPayload>,
+  ) => {
+    updateCaptureOutbox(
+      captureOutboxRef.current.map(existing =>
+        existing.id === item.id ? { ...existing, status: 'processing', error: undefined } : existing,
+      ),
+    );
     setPreviewing(true);
     setError(null);
     setBatchNotice(null);
     try {
-      const result = await financeApi.previewCapture(raw, meta.contextHint ?? '', cycleId);
+      const result = await financeApi.previewCapture(
+        item.payload.raw,
+        item.payload.job_context,
+        item.payload.cycle_id,
+      );
       setPreview(result);
       setSheetOpen(true);
+      updateCaptureOutbox(captureOutboxRef.current.filter(existing => existing.id !== item.id));
     } catch (e) {
       // Multiple money events in one capture: the single-item preview rejects
       // them, so fall back to the batch endpoint. High-confidence items auto
       // save; uncertain ones land in the review queue card below.
       if (e instanceof ApiError && e.status === 422 && e.message === MULTI_ITEM_ERROR) {
-        const batch = await financeApi.batchCapture(raw, meta.contextHint ?? '', cycleId);
-        setBatchNotice(batchSummaryLine(batch.summary));
-        refreshFinance();
-        return;
+        try {
+          const batch = await financeApi.batchCapture(
+            item.payload.raw,
+            item.payload.job_context,
+            item.payload.cycle_id,
+          );
+          setBatchNotice(batchSummaryLine(batch.summary));
+          refreshFinance();
+          updateCaptureOutbox(captureOutboxRef.current.filter(existing => existing.id !== item.id));
+          return;
+        } catch (batchError) {
+          const msg = batchError instanceof Error ? batchError.message : 'Could not parse that capture.';
+          setError(msg);
+          updateCaptureOutbox(
+            captureOutboxRef.current.map(existing =>
+              existing.id === item.id ? { ...existing, status: 'failed', error: msg } : existing,
+            ),
+          );
+          return;
+        }
       }
       const msg = e instanceof Error ? e.message : 'Could not parse that capture.';
       setError(msg);
-      throw e;
+      updateCaptureOutbox(
+        captureOutboxRef.current.map(existing =>
+          existing.id === item.id ? { ...existing, status: 'failed', error: msg } : existing,
+        ),
+      );
     } finally {
       setPreviewing(false);
     }
+  };
+
+  const handleCapture = async ({ raw, meta }: FinanceCapturePayload) => {
+    const item: CaptureOutboxItem<FinanceCaptureOutboxPayload> = {
+      id: makeCaptureOutboxId(),
+      raw,
+      payload: { raw, job_context: meta.contextHint ?? '', cycle_id: cycleId },
+      status: 'processing',
+      createdAt: new Date().toISOString(),
+    };
+    updateCaptureOutbox([...captureOutboxRef.current, item]);
+    void runCaptureOutboxItem(item);
   };
 
   const handleConfirm = async (payload: ConfirmPayload) => {
@@ -99,6 +168,13 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
       </div>
 
       <FinanceCaptureInput onCapture={handleCapture} />
+
+      <CaptureOutboxList
+        items={captureOutbox}
+        label="Finance capture"
+        onRetry={item => void runCaptureOutboxItem(item)}
+        onDismiss={id => updateCaptureOutbox(captureOutbox.filter(item => item.id !== id))}
+      />
 
       {previewing && (
         <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>

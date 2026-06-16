@@ -9,6 +9,7 @@ import { CacheVoiceContextAPI } from '@/api/contexts';
 import { processVoiceCapture } from '@/api/capture';
 import { getFromSecureStore } from '@/api/utils';
 import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
+import { clearPendingCapture, savePendingCapture } from '@/lib/captureOutbox';
 import { speakVoiceResponse } from './speakVoiceResponse';
 
 export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
@@ -20,6 +21,8 @@ interface VoiceCapture {
   error: string | null;
   start: () => Promise<void>;
   stop: () => void;
+  submitText: (text: string) => void;
+  retry: () => void;
 }
 
 /**
@@ -27,6 +30,9 @@ interface VoiceCapture {
  * later) only calls start(); it knows nothing about recognition internals.
  *
  * iOS note: recognition uses Apple SFSpeechRecognizer under the hood.
+ *
+ * submitText() is the Siri path: Siri already dictated the text, so we skip the
+ * mic entirely and POST it straight through the same sendTranscript().
  */
 export function useVoiceCapture(): VoiceCapture {
   const [status, setStatus] = useState<CaptureStatus>('idle');
@@ -49,6 +55,7 @@ export function useVoiceCapture(): VoiceCapture {
   async function sendTranscript(text: string) {
     setStatus('sending');
     try {
+      await savePendingCapture('voiceTaskCapturePending', { text });
       let [defaultJobContext, storedOptions] = await Promise.all([
         getFromSecureStore('defaultJobContextSlug'),
         getFromSecureStore('jobContextOptions'),
@@ -85,6 +92,7 @@ export function useVoiceCapture(): VoiceCapture {
         ...(jobContextOptions?.length ? { job_context_options: jobContextOptions } : {}),
       });
       void refreshTodayTasksWidget().catch(() => {});
+      await clearPendingCapture('voiceTaskCapturePending');
       setStatus('sent');
       if (result.spoken_response) {
         speakVoiceResponse(result.spoken_response);
@@ -155,6 +163,22 @@ export function useVoiceCapture(): VoiceCapture {
     ExpoSpeechRecognitionModule.stop();
   }, []);
 
+  const submitText = useCallback((text: string) => {
+    if (statusRef.current === 'sending') return;
+    const clean = text.trim();
+    if (!clean) return;
+    sentRef.current = true;
+    setFinal(clean);
+    void sendTranscript(clean);
+  }, []);
+
+  const retry = useCallback(() => {
+    const clean = final.trim();
+    if (!clean || statusRef.current === 'sending') return;
+    setError(null);
+    void sendTranscript(clean);
+  }, [final]);
+
   useSpeechRecognitionEvent('result', (event) => {
     const transcript = event.results?.[0]?.transcript ?? '';
     if (event.isFinal) {
@@ -190,5 +214,5 @@ export function useVoiceCapture(): VoiceCapture {
     setStatus((s) => (s === 'starting' || s === 'listening' ? 'idle' : s));
   });
 
-  return { status, interim, final, error, start, stop };
+  return { status, interim, final, error, start, stop, submitText, retry };
 }
