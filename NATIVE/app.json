@@ -12,6 +12,9 @@
       "entitlements": {
         "com.apple.security.application-groups": [
           "group.com.afosi.adam"
+        ],
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)com.afosi.adam"
         ]
       },
       "infoPlist": {
@@ -48,6 +51,8 @@
           }
         }
       ],
+      "./plugins/withIosPodDeploymentTarget",
+      "./plugins/withIosSceneLifecycle",
       "expo-router",
       "expo-font",
       "expo-secure-store",

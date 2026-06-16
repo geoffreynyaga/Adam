@@ -3,6 +3,7 @@ import React
 import WidgetKit
 
 private let kVoiceModePendingKey = "pendingVoiceCaptureMode"
+private let kVoiceTextPendingKey = "pendingVoiceCaptureText"
 private let kWidgetAppGroupId = "group.com.afosi.adam"
 private let kWidgetStorageKey = "todayTasks"
 
@@ -33,22 +34,32 @@ class VoiceCaptureBridge: RCTEventEmitter {
   @objc private func handleVoiceRequested() {
     if hasListeners {
       let mode = UserDefaults.standard.string(forKey: kVoiceModePendingKey) ?? "task"
+      let text = UserDefaults.standard.string(forKey: kVoiceTextPendingKey)
       UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
-      sendEvent(withName: "voiceCaptureRequested", body: ["mode": mode])
+      UserDefaults.standard.removeObject(forKey: kVoiceTextPendingKey)
+      var body: [String: Any] = ["mode": mode]
+      if let text { body["text"] = text }
+      sendEvent(withName: "voiceCaptureRequested", body: body)
     }
   }
 
-  // Called from JS on mount as a backup. Returns the pending mode string
-  // ("task" | "finance") or nil if nothing is pending.
+  // Called from JS on mount as a backup. Resolves a dictionary with the pending
+  // mode ("task" | "finance") and, when Siri dictated it, the captured text;
+  // resolves nil if nothing is pending.
   @objc func checkAndClearFlag(
     _ resolve: @escaping RCTPromiseResolveBlock,
     rejecter reject: @escaping RCTPromiseRejectBlock
   ) {
-    let mode = UserDefaults.standard.string(forKey: kVoiceModePendingKey)
-    if mode != nil {
-      UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
+    guard let mode = UserDefaults.standard.string(forKey: kVoiceModePendingKey) else {
+      resolve(nil)
+      return
     }
-    resolve(mode)
+    let text = UserDefaults.standard.string(forKey: kVoiceTextPendingKey)
+    UserDefaults.standard.removeObject(forKey: kVoiceModePendingKey)
+    UserDefaults.standard.removeObject(forKey: kVoiceTextPendingKey)
+    var result: [String: Any] = ["mode": mode]
+    if let text { result["text"] = text }
+    resolve(result)
   }
 
   // Called from JS with the today-tasks JSON. Writes it into the App Group

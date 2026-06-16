@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   StyleSheet,
   Text,
@@ -148,6 +149,7 @@ export function CaptureBar({
       setText('');
       setCursor(0);
       setSelection({ start: 0, end: 0 });
+      Keyboard.dismiss();
       void onSend(trimmed, jobContext).catch(() => {});
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } finally {
