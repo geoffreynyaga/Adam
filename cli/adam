@@ -1,0 +1,246 @@
+#!/usr/bin/env bash
+#
+# adam - post text to the ADAM capture pipeline from any terminal or agent.
+#
+# The server does the structuring. We send raw text; Claude Sonnet runs
+# server-side, splits the blob into one or more tasks, and returns them.
+#
+# Usage:
+#   adam login                     prompt email + password, store token in keychain
+#   adam logout                    delete the stored token
+#   adam post "text"               process, print tasks, Enter saves, n rejects
+#   adam post --yes "text"         agent mode: auto-confirm every parsed task
+#   adam post --yes -f plan.md     read the blob from a file
+#   adam post --canonical "..."    force job_context (else server infers)
+#   adam undo                      delete the tasks saved by the last post
+#
+# Context flags: --canonical, --precision, --personal
+#
+# Deps: curl, jq. Target: prod only.
+
+set -euo pipefail
+
+API_URL="https://adam.geoffreynyaga.com"
+
+# Server caps Claude output at 4096 tokens, so an oversized blob silently
+# yields fewer tasks than it should. Guard the input and fail loud instead.
+# Override for a genuinely large plan: ADAM_MAX_CHARS=12000 adam post ...
+MAX_CHARS="${ADAM_MAX_CHARS:-8000}"
+
+KEYCHAIN_SERVICE="adam-api-token"
+KEYCHAIN_ACCOUNT="adam"
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/adam"
+LAST_IDS_FILE="$STATE_DIR/last_ids"
+
+# ── helpers ───────────────────────────────────────────────────────────────────
+
+die() {
+  echo "adam: $*" >&2
+  exit 1
+}
+
+need() {
+  command -v "$1" >/dev/null 2>&1 || die "missing dependency: $1"
+}
+
+get_token() {
+  security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null \
+    || die "not logged in. run: adam login"
+}
+
+# ── login / logout ──────────────────────────────────────────────────────────--
+
+cmd_login() {
+  local email password resp token
+  printf 'Email: ' >&2
+  read -r email </dev/tty
+  printf 'Password: ' >&2
+  read -rs password </dev/tty
+  printf '\n' >&2
+
+  [ -n "$email" ] && [ -n "$password" ] || die "email and password required"
+
+  resp=$(curl -sS -X POST "$API_URL/api/accounts/login/" \
+    -H "Content-Type: application/json" \
+    -d "$(jq -n --arg e "$email" --arg p "$password" '{email:$e, password:$p}')")
+
+  token=$(echo "$resp" | jq -r '.token // empty')
+  [ -n "$token" ] || die "login failed: $(echo "$resp" | jq -r '.detail // "unknown error"')"
+
+  security add-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" -w "$token" -U
+  echo "adam: logged in, token stored in keychain"
+}
+
+cmd_logout() {
+  local token
+  token=$(security find-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" -w 2>/dev/null || true)
+  if [ -n "$token" ]; then
+    curl -sS -X POST "$API_URL/api/accounts/logout/" \
+      -H "Authorization: Token $token" >/dev/null 2>&1 || true
+  fi
+  security delete-generic-password -a "$KEYCHAIN_ACCOUNT" -s "$KEYCHAIN_SERVICE" >/dev/null 2>&1 || true
+  echo "adam: logged out"
+}
+
+# ── post ───────────────────────────────────────────────────────────────────--
+
+cmd_post() {
+  local auto=0 file="" job_context="" raw=""
+  local -a words=()
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes|-y)      auto=1 ;;
+      -f|--file)     shift; file="${1:-}"; [ -n "$file" ] || die "-f needs a file path" ;;
+      --canonical)   job_context="canonical" ;;
+      --precision)   job_context="precision_drones" ;;
+      --personal)    job_context="personal" ;;
+      --)            shift; words+=("$@"); break ;;
+      -*)            die "unknown flag: $1" ;;
+      *)             words+=("$1") ;;
+    esac
+    shift
+  done
+
+  if [ -n "$file" ]; then
+    [ -f "$file" ] || die "file not found: $file"
+    raw=$(cat "$file")
+  elif [ ${#words[@]} -gt 0 ]; then
+    raw="${words[*]}"
+  elif [ ! -t 0 ]; then
+    raw=$(cat)
+  fi
+
+  raw="${raw#"${raw%%[![:space:]]*}"}"
+  [ -n "$raw" ] || die "no text to post (pass text, -f file, or pipe stdin)"
+
+  if [ "${#raw}" -gt "$MAX_CHARS" ]; then
+    die "input is ${#raw} chars, over the ${MAX_CHARS} cap. Server output is capped, so large blobs drop tasks. Split it, or raise ADAM_MAX_CHARS."
+  fi
+
+  local token body resp http_code
+  token=$(get_token)
+
+  if [ -n "$job_context" ]; then
+    body=$(jq -n --arg r "$raw" --arg jc "$job_context" '{raw:$r, job_context:$jc}')
+  else
+    body=$(jq -n --arg r "$raw" '{raw:$r}')
+  fi
+
+  resp=$(curl -sS -w $'\n%{http_code}' -X POST "$API_URL/api/tasks/capture/process/" \
+    -H "Authorization: Token $token" \
+    -H "Content-Type: application/json" \
+    -d "$body")
+  http_code=$(echo "$resp" | tail -n1)
+  resp=$(echo "$resp" | sed '$d')
+
+  if [ "$http_code" != "200" ]; then
+    die "process failed (HTTP $http_code): $(echo "$resp" | jq -r '.error // .detail // .' 2>/dev/null)"
+  fi
+
+  local resp_raw resp_jc saved_ids
+  resp_raw=$(echo "$resp" | jq -r '.raw // ""')
+  resp_jc=$(echo "$resp" | jq -r '.job_context // ""')
+  saved_ids=()
+
+  # already-saved tasks (completed captures, voice-style auto-saves)
+  local id title
+  while IFS=$'\t' read -r id title; do
+    [ -n "$id" ] || continue
+    saved_ids+=("$id")
+    echo "saved [$id] $title"
+  done < <(echo "$resp" | jq -r '
+    ((.auto_completed // []) + (.auto_saved // []))[]
+    | "\(.task.id)\t\(.task.title)"')
+
+  # previews need a confirm call
+  local n i preview task co prio ctx ans confirm_body confirmed
+  n=$(echo "$resp" | jq '.previews | length')
+  for ((i = 0; i < n; i++)); do
+    preview=$(echo "$resp" | jq ".previews[$i]")
+    task=$(echo "$preview" | jq '.task')
+    co=$(echo "$preview" | jq '.claude_output')
+    title=$(echo "$preview" | jq -r '.task.title')
+    ctx=$(echo "$preview" | jq -r '.task.context_slug // "none"')
+    prio=$(echo "$preview" | jq -r '.task.priority // "-"')
+
+    if [ "$auto" -eq 0 ]; then
+      printf 'Save? [%s | p%s] %s [Y/n] ' "$ctx" "$prio" "$title" >&2
+      read -r ans </dev/tty || ans=""
+      case "$ans" in
+        n|N|no|NO) echo "skipped: $title"; continue ;;
+        *) ;;  # Enter or yes saves
+      esac
+    fi
+
+    confirm_body=$(jq -n --argjson task "$task" --argjson co "$co" \
+      --arg raw "$resp_raw" --arg jc "$resp_jc" \
+      '{task:$task, claude_output:$co, raw:$raw, job_context:$jc}')
+
+    confirmed=$(curl -sS -X POST "$API_URL/api/tasks/capture/confirm/" \
+      -H "Authorization: Token $token" \
+      -H "Content-Type: application/json" \
+      -d "$confirm_body")
+
+    id=$(echo "$confirmed" | jq -r '.id // empty')
+    if [ -n "$id" ]; then
+      saved_ids+=("$id")
+      echo "saved [$id] $title"
+    else
+      echo "adam: confirm failed for: $title" >&2
+    fi
+  done
+
+  if [ ${#saved_ids[@]} -eq 0 ]; then
+    echo "adam: nothing saved" >&2
+    exit 1
+  fi
+
+  mkdir -p "$STATE_DIR"
+  printf '%s\n' "${saved_ids[@]}" >"$LAST_IDS_FILE"
+  echo "adam: ${#saved_ids[@]} task(s) saved (adam undo to revert)"
+}
+
+# ── undo ───────────────────────────────────────────────────────────────────--
+
+cmd_undo() {
+  [ -f "$LAST_IDS_FILE" ] || die "nothing to undo"
+  local token id code count=0
+  token=$(get_token)
+
+  while read -r id; do
+    [ -n "$id" ] || continue
+    code=$(curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+      "$API_URL/api/tasks/$id/" -H "Authorization: Token $token")
+    if [ "$code" = "204" ] || [ "$code" = "200" ]; then
+      echo "deleted [$id]"
+      count=$((count + 1))
+    else
+      echo "adam: delete failed for [$id] (HTTP $code)" >&2
+    fi
+  done <"$LAST_IDS_FILE"
+
+  rm -f "$LAST_IDS_FILE"
+  echo "adam: undid $count task(s)"
+}
+
+# ── dispatch ───────────────────────────────────────────────────────────────--
+
+need curl
+need jq
+need security
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift || true
+
+case "$cmd" in
+  login)  cmd_login "$@" ;;
+  logout) cmd_logout "$@" ;;
+  post)   cmd_post "$@" ;;
+  undo)   cmd_undo "$@" ;;
+  ""|help|-h|--help)
+    awk 'NR>=3 && /^#/ {sub(/^# ?/, ""); print; next} NR>=3 {exit}' "$0"
+    ;;
+  *) die "unknown command: $cmd (try: adam help)" ;;
+esac
