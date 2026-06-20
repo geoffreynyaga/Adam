@@ -12,6 +12,7 @@
 #   adam post --yes "text"         agent mode: auto-confirm every parsed task
 #   adam post --yes -f plan.md     read the blob from a file
 #   adam post --canonical "..."    force job_context (else server infers)
+#   adam list                      print boss of the day and today's tasks
 #   adam undo                      delete the tasks saved by the last post
 #
 # Context flags: --canonical, --precision, --personal
@@ -202,6 +203,40 @@ cmd_post() {
   echo "adam: ${#saved_ids[@]} task(s) saved (adam undo to revert)"
 }
 
+# ── list ───────────────────────────────────────────────────────────────────--
+
+cmd_list() {
+  local token resp http_code
+  token=$(get_token)
+
+  resp=$(curl -sS -w $'\n%{http_code}' "$API_URL/api/tasks/" \
+    -H "Authorization: Token $token")
+  http_code=$(echo "$resp" | tail -n1)
+  resp=$(echo "$resp" | sed '$d')
+
+  if [ "$http_code" != "200" ]; then
+    die "list failed (HTTP $http_code): $(echo "$resp" | jq -r '.detail // .' 2>/dev/null)"
+  fi
+
+  # Each task: "  [id] title  (context, p<priority>[, due YYYY-MM-DD])"
+  local fmt='"  [\(.id)] \(.title)  (\(.context.slug // "none"), p\(.priority)\(if .deadline then ", due " + .deadline[0:10] else "" end))"'
+
+  echo "BOSS OF THE DAY"
+  echo "$resp" | jq -r "
+    map(select(.is_boss_of_day == true)) as \$boss
+    | if (\$boss | length) > 0 then \$boss[0] | $fmt else \"  none set\" end"
+
+  echo
+  echo "TODAY"
+  local today
+  today=$(echo "$resp" | jq -r "map(select(.is_boss_of_day != true))[] | $fmt")
+  if [ -n "$today" ]; then
+    echo "$today"
+  else
+    echo "  none"
+  fi
+}
+
 # ── undo ───────────────────────────────────────────────────────────────────--
 
 cmd_undo() {
@@ -238,6 +273,7 @@ case "$cmd" in
   login)  cmd_login "$@" ;;
   logout) cmd_logout "$@" ;;
   post)   cmd_post "$@" ;;
+  list)   cmd_list "$@" ;;
   undo)   cmd_undo "$@" ;;
   ""|help|-h|--help)
     awk 'NR>=3 && /^#/ {sub(/^# ?/, ""); print; next} NR>=3 {exit}' "$0"

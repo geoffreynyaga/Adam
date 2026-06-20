@@ -29,8 +29,13 @@ adam post --canonical "review the PR from Dana"
 adam post --yes -f plan.md     # agent mode: auto-confirm every parsed task
 cat plan.md | adam post --yes  # stdin also works
 
+adam list                      # print boss of the day and today's tasks
 adam undo                      # delete the tasks saved by the last post
 ```
+
+`adam list` calls `GET /api/tasks/` (active, visible, urgency-ordered). It
+prints the `is_boss_of_day` task under BOSS OF THE DAY and the rest under TODAY,
+each as `[id] title (context, p<priority>, due <date>)`.
 
 Context flags: `--canonical`, `--precision` (precision_drones), `--personal`.
 Omit them to let the server infer the context, falling back to your default.
