@@ -208,17 +208,28 @@ cmd_post() {
 # Print tab-separated "FLAG<tab>line" rows from jq. Overdue rows (flag OVERDUE)
 # get a "!" marker plus red color when stdout is a terminal.
 _print_rows() {
-  local red="" reset="" flag line
+  local red="" reset="" width=100000 flag line vis
+  # On a terminal: colorize and truncate each row to one line. When piped or
+  # redirected: no color, no truncation so the full text survives downstream.
   if [ -t 1 ]; then
     red=$'\033[31m'
     reset=$'\033[0m'
+    width=$(tput cols 2>/dev/null || echo 100)
   fi
   while IFS=$'\t' read -r flag line; do
     [ -n "$line" ] || continue
     if [ "$flag" = "OVERDUE" ]; then
-      printf '  %s! %s%s\n' "$red" "$line" "$reset"
+      vis="  ! $line"
     else
-      printf '    %s\n' "$line"
+      vis="    $line"
+    fi
+    if [ "${#vis}" -gt "$width" ]; then
+      vis="${vis:0:$((width - 3))}..."
+    fi
+    if [ "$flag" = "OVERDUE" ]; then
+      printf '%s%s%s\n' "$red" "$vis" "$reset"
+    else
+      printf '%s\n' "$vis"
     fi
   done
 }

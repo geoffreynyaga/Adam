@@ -37,7 +37,9 @@ adam undo                      # delete the tasks saved by the last post
 prints the `is_boss_of_day` task under BOSS OF THE DAY and the rest under TODAY,
 each as `[context] - due_date  title`. Overdue tasks (deadline before today) are
 marked with a `!` and shown in red when the output is a terminal. No extra deps:
-color is ANSI, suppressed when piped or redirected.
+color is ANSI, suppressed when piped or redirected. On a terminal each row is
+truncated to the window width (one line per task, `...` when cut); piped output
+is never truncated so the full text survives downstream.
 
 Context flags: `--canonical`, `--precision` (precision_drones), `--personal`.
 Omit them to let the server infer the context, falling back to your default.
