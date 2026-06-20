@@ -1,16 +1,22 @@
-import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  financeApi,
-  type BatchCaptureResult,
-  type CapturePreview,
-  type ConfirmPayload,
-} from '@/api/finance.api';
-import { ApiError } from '@/api/utils';
+import { CaptureOutboxList } from '@/components/capture/CaptureOutboxList';
+import { financeApi, type BatchCaptureResult } from '@/api/finance.api';
 import { FinanceCaptureInput, type FinanceCapturePayload } from './FinanceCaptureInput';
-import { FinanceCapturePreviewSheet } from './FinanceCapturePreviewSheet';
+import {
+  CaptureOutboxItem,
+  loadCaptureOutbox,
+  makeCaptureOutboxId,
+  saveCaptureOutbox,
+} from '@/lib/captureOutbox';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 
-const MULTI_ITEM_ERROR = 'Capture one finance item at a time.';
+const FINANCE_CAPTURE_OUTBOX_KEY = 'adam:finance_capture_outbox';
+
+interface FinanceCaptureOutboxPayload {
+  raw: string;
+  job_context: string;
+  cycle_id: number;
+}
 
 function batchSummaryLine(summary: BatchCaptureResult['summary']): string {
   const parts: string[] = [];
@@ -28,12 +34,13 @@ interface TransactionQuickAddProps {
 
 export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddProps) {
   const qc = useQueryClient();
-  const [previewing, setPreviewing] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const [preview, setPreview] = useState<CapturePreview | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [batchNotice, setBatchNotice] = useState<string | null>(null);
+  const [captureOutbox, setCaptureOutbox] = useState<
+    CaptureOutboxItem<FinanceCaptureOutboxPayload>[]
+  >(() => loadCaptureOutbox<FinanceCaptureOutboxPayload>(FINANCE_CAPTURE_OUTBOX_KEY));
+  const captureOutboxRef = useRef(captureOutbox);
 
   const refreshFinance = () => {
     onCreated();
@@ -43,52 +50,55 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
     qc.invalidateQueries({ queryKey: ['finance', 'capture-review'] });
   };
 
-  const handleCapture = async ({ raw, meta }: FinanceCapturePayload) => {
-    setPreviewing(true);
+  function updateCaptureOutbox(items: CaptureOutboxItem<FinanceCaptureOutboxPayload>[]) {
+    captureOutboxRef.current = items;
+    setCaptureOutbox(items);
+    saveCaptureOutbox(FINANCE_CAPTURE_OUTBOX_KEY, items);
+  }
+
+  const runCaptureOutboxItem = async (
+    item: CaptureOutboxItem<FinanceCaptureOutboxPayload>,
+  ) => {
+    updateCaptureOutbox(
+      captureOutboxRef.current.map(existing =>
+        existing.id === item.id ? { ...existing, status: 'processing', error: undefined } : existing,
+      ),
+    );
+    setProcessing(true);
     setError(null);
     setBatchNotice(null);
     try {
-      const result = await financeApi.previewCapture(raw, meta.contextHint ?? '', cycleId);
-      setPreview(result);
-      setSheetOpen(true);
+      const batch = await financeApi.batchCapture(
+        item.payload.raw,
+        item.payload.job_context,
+        item.payload.cycle_id,
+      );
+      setBatchNotice(batchSummaryLine(batch.summary));
+      refreshFinance();
+      updateCaptureOutbox(captureOutboxRef.current.filter(existing => existing.id !== item.id));
     } catch (e) {
-      // Multiple money events in one capture: the single-item preview rejects
-      // them, so fall back to the batch endpoint. High-confidence items auto
-      // save; uncertain ones land in the review queue card below.
-      if (e instanceof ApiError && e.status === 422 && e.message === MULTI_ITEM_ERROR) {
-        const batch = await financeApi.batchCapture(raw, meta.contextHint ?? '', cycleId);
-        setBatchNotice(batchSummaryLine(batch.summary));
-        refreshFinance();
-        return;
-      }
       const msg = e instanceof Error ? e.message : 'Could not parse that capture.';
       setError(msg);
-      throw e;
+      updateCaptureOutbox(
+        captureOutboxRef.current.map(existing =>
+          existing.id === item.id ? { ...existing, status: 'failed', error: msg } : existing,
+        ),
+      );
     } finally {
-      setPreviewing(false);
+      setProcessing(false);
     }
   };
 
-  const handleConfirm = async (payload: ConfirmPayload) => {
-    setConfirming(true);
-    setError(null);
-    try {
-      await financeApi.confirmCapture(payload);
-      setSheetOpen(false);
-      setPreview(null);
-      refreshFinance();
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Could not save that capture.';
-      setError(msg);
-    } finally {
-      setConfirming(false);
-    }
-  };
-
-  const handleClose = () => {
-    if (confirming) return;
-    setSheetOpen(false);
-    setPreview(null);
+  const handleCapture = async ({ raw, meta }: FinanceCapturePayload) => {
+    const item: CaptureOutboxItem<FinanceCaptureOutboxPayload> = {
+      id: makeCaptureOutboxId(),
+      raw,
+      payload: { raw, job_context: meta.contextHint ?? '', cycle_id: cycleId },
+      status: 'processing',
+      createdAt: new Date().toISOString(),
+    };
+    updateCaptureOutbox([...captureOutboxRef.current, item]);
+    void runCaptureOutboxItem(item);
   };
 
   return (
@@ -100,9 +110,16 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
 
       <FinanceCaptureInput onCapture={handleCapture} />
 
-      {previewing && (
+      <CaptureOutboxList
+        items={captureOutbox}
+        label="Finance capture"
+        onRetry={item => void runCaptureOutboxItem(item)}
+        onDismiss={id => updateCaptureOutbox(captureOutbox.filter(item => item.id !== id))}
+      />
+
+      {processing && (
         <p className="text-xs text-ink-2" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
-          Reading your capture...
+          Saving your capture...
         </p>
       )}
       {error && (
@@ -116,13 +133,6 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
         </p>
       )}
 
-      <FinanceCapturePreviewSheet
-        preview={preview}
-        open={sheetOpen}
-        onClose={handleClose}
-        onConfirm={handleConfirm}
-        confirming={confirming}
-      />
     </section>
   );
 }

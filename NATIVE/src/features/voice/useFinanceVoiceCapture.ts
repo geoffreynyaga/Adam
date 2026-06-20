@@ -7,6 +7,7 @@ import {
 
 import { BatchCaptureResult, BatchFinanceCaptureAPI } from '@/api/finance';
 import { getFromSecureStore } from '@/api/utils';
+import { clearPendingCapture, savePendingCapture } from '@/lib/captureOutbox';
 import { speakVoiceResponse } from './speakVoiceResponse';
 
 export type CaptureStatus = 'idle' | 'starting' | 'listening' | 'sending' | 'sent' | 'failed';
@@ -21,6 +22,10 @@ interface FinanceVoiceCapture {
   start: () => Promise<void>;
   stop: () => void;
   reset: () => void;
+  retry: () => void;
+  // Siri path: Siri already dictated the text, so skip the mic and POST it
+  // straight through the same sendTranscript().
+  submitText: (text: string) => void;
 }
 
 // Safety auto-stop after the user goes quiet. Generous so natural pauses
@@ -66,6 +71,7 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
   async function sendTranscript(text: string) {
     setStatus('sending');
     try {
+      await savePendingCapture('voiceFinanceCapturePending', { text, cycleId });
       const defaultJobContext = await getFromSecureStore('defaultJobContextSlug');
       const batchResult = await BatchFinanceCaptureAPI({
         raw: text,
@@ -75,6 +81,7 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
         ...(cycleId ? { cycle_id: cycleId } : {}),
       });
       setResult(batchResult);
+      await clearPendingCapture('voiceFinanceCapturePending');
       setStatus('sent');
       if (batchResult.spoken_response) {
         setSpeaking(true);
@@ -151,6 +158,19 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
     ExpoSpeechRecognitionModule.stop();
   }, []);
 
+  const submitText = useCallback(
+    (text: string) => {
+      if (statusRef.current === 'sending') return;
+      const clean = text.trim();
+      if (!clean) return;
+      latestTranscript.current = clean;
+      sentRef.current = true;
+      setFinal(clean);
+      void sendTranscript(clean);
+    },
+    [cycleId],
+  );
+
   const reset = useCallback(() => {
     clearSilenceTimer();
     setStatus('idle');
@@ -162,6 +182,13 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
     latestTranscript.current = '';
     sentRef.current = true;
   }, []);
+
+  const retry = useCallback(() => {
+    const clean = final.trim();
+    if (!clean || statusRef.current === 'sending') return;
+    setError(null);
+    void sendTranscript(clean);
+  }, [final, cycleId]);
 
   useEffect(() => clearSilenceTimer, []);
 
@@ -216,5 +243,5 @@ export function useFinanceVoiceCapture(cycleId?: number): FinanceVoiceCapture {
     }
   });
 
-  return { status, interim, final, error, result, speaking, start, stop, reset };
+  return { status, interim, final, error, result, speaking, start, stop, reset, retry, submitText };
 }

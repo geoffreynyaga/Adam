@@ -21,8 +21,14 @@ import { TodayTasksWidgetSync } from '@/features/widgets/TodayTasksWidgetSync';
 SplashScreen.preventAutoHideAsync();
 
 function RootFinanceVoiceDrawer() {
-  const { showFinanceVoice, dismissFinanceVoice } = useVoiceContext();
-  return <FinanceVoiceDrawer visible={showFinanceVoice} onClose={dismissFinanceVoice} />;
+  const { showFinanceVoice, dismissFinanceVoice, financePrefill } = useVoiceContext();
+  return (
+    <FinanceVoiceDrawer
+      visible={showFinanceVoice}
+      onClose={dismissFinanceVoice}
+      prefillText={financePrefill}
+    />
+  );
 }
 
 const queryClient = new QueryClient({

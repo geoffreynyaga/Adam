@@ -4,6 +4,7 @@ import { ApiError } from '@/api/utils';
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Button } from '@/components/ui/Button';
+import { CaptureOutboxList } from '@/components/capture/CaptureOutboxList';
 import { CapturePreviewList } from '@/components/tasks/CapturePreview';
 import { EditTaskPanel } from '@/components/tasks/EditTaskPanel';
 import { MissionBoard } from '@/components/tasks/MissionBoard';
@@ -15,9 +16,15 @@ import { JobContext, Task } from '@/types';
 import { getJobContexts } from '@/api/contexts.api';
 import { getDeferredTasks, getTask, getTasks } from '@/api/tasks.api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import {
+  CaptureOutboxItem,
+  loadCaptureOutbox,
+  makeCaptureOutboxId,
+  saveCaptureOutbox,
+} from '@/lib/captureOutbox';
 
 // ─── Processing phrases ───────────────────────────────────────────────────────
 
@@ -154,20 +161,29 @@ function CaptureErrorPanel({ error, onDismiss }: { error: CaptureErrorState; onD
 // ─── LocalStorage helpers ─────────────────────────────────────────────────────
 
 const CAPTURE_CACHE_KEY = 'adam:capture_result';
+const CAPTURE_OUTBOX_KEY = 'adam:task_capture_outbox';
 
-function loadCaptureCache(): ProcessCaptureResponse | null {
+interface TaskCaptureOutboxPayload {
+  raw: string;
+  job_context: JobContext;
+}
+
+function loadCaptureCache(): ProcessCaptureResponse[] {
   try {
     const raw = localStorage.getItem(CAPTURE_CACHE_KEY);
-    return raw ? (JSON.parse(raw) as ProcessCaptureResponse) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed as ProcessCaptureResponse[];
+    return parsed ? [parsed as ProcessCaptureResponse] : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-function saveCaptureCache(result: ProcessCaptureResponse | null) {
+function saveCaptureCache(results: ProcessCaptureResponse[]) {
   try {
-    if (result) {
-      localStorage.setItem(CAPTURE_CACHE_KEY, JSON.stringify(result));
+    if (results.length > 0) {
+      localStorage.setItem(CAPTURE_CACHE_KEY, JSON.stringify(results));
     } else {
       localStorage.removeItem(CAPTURE_CACHE_KEY);
     }
@@ -197,15 +213,39 @@ export function Tasks() {
   const taskParam = searchParams.get('task');
 
   // ── Capture pipeline state ──────────────────────────────────────────────────
-  const [captureProcessing, setCaptureProcessing] = useState(false);
+  const [captureOutbox, setCaptureOutbox] = useState<
+    CaptureOutboxItem<TaskCaptureOutboxPayload>[]
+  >(() => loadCaptureOutbox<TaskCaptureOutboxPayload>(CAPTURE_OUTBOX_KEY));
+  const captureOutboxRef = useRef(captureOutbox);
+  const captureProcessing = captureOutbox.some(item => item.status === 'processing');
   const processingPhrase = useProcessingPhrase(captureProcessing);
   const [captureError, setCaptureError] = useState<CaptureErrorState | null>(null);
   // Initialise from localStorage so pending previews survive a page refresh / tab close
-  const [captureResult, setCaptureResult] = useState<ProcessCaptureResponse | null>(loadCaptureCache);
+  const [captureResults, setCaptureResults] = useState<ProcessCaptureResponse[]>(loadCaptureCache);
+  const captureResultsRef = useRef(captureResults);
 
-  function updateCaptureResult(result: ProcessCaptureResponse | null) {
-    setCaptureResult(result);
-    saveCaptureCache(result);
+  function updateCaptureOutbox(items: CaptureOutboxItem<TaskCaptureOutboxPayload>[]) {
+    captureOutboxRef.current = items;
+    setCaptureOutbox(items);
+    saveCaptureOutbox(CAPTURE_OUTBOX_KEY, items);
+  }
+
+  function updateCaptureResults(results: ProcessCaptureResponse[]) {
+    captureResultsRef.current = results;
+    setCaptureResults(results);
+    saveCaptureCache(results);
+  }
+
+  function removeCaptureResult(index: number) {
+    updateCaptureResults(captureResults.filter((_, i) => i !== index));
+  }
+
+  function updateCaptureResultAt(index: number, result: ProcessCaptureResponse | null) {
+    if (!result || result.previews.length === 0) {
+      removeCaptureResult(index);
+      return;
+    }
+    updateCaptureResults(captureResults.map((item, i) => (i === index ? result : item)));
   }
 
   useEffect(() => {
@@ -244,35 +284,56 @@ export function Tasks() {
     }
   }
 
-  const handleCapture = async (payload: CapturePayload) => {
-    const jobContext = payload.meta.contextHint ?? 'personal';
-    const requestBody = { raw: payload.raw, job_context: jobContext };
-    setCaptureProcessing(true);
+  const runCaptureOutboxItem = async (
+    item: CaptureOutboxItem<TaskCaptureOutboxPayload>,
+  ) => {
+    updateCaptureOutbox(
+      captureOutboxRef.current.map(existing =>
+        existing.id === item.id ? { ...existing, status: 'processing', error: undefined } : existing,
+      ),
+    );
     setCaptureError(null);
-    updateCaptureResult(null);
 
     try {
-      const result = await processCapture(requestBody.raw, requestBody.job_context);
+      const result = await processCapture(item.payload.raw, item.payload.job_context);
       const completed = result.auto_completed ?? [];
       if (completed.length > 0) {
-        completed.forEach(item => {
+        completed.forEach(completedItem => {
           toast.success('Saved as done', {
-            description: item.completion_signal
-              ? `${item.task.title} from "${item.completion_signal}"`
-              : item.task.title,
+            description: completedItem.completion_signal
+              ? `${completedItem.task.title} from "${completedItem.completion_signal}"`
+              : completedItem.task.title,
           });
         });
         queryClient.invalidateQueries({ queryKey: ['tasks'] });
       }
-      updateCaptureResult(result.previews.length > 0 ? result : null);
+      if (result.previews.length > 0) {
+        updateCaptureResults([...captureResultsRef.current, result]);
+      }
+      updateCaptureOutbox(captureOutboxRef.current.filter(existing => existing.id !== item.id));
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Capture failed. Try again.';
       const debug = err instanceof ApiError ? err.debug : undefined;
       setCaptureError({ message, debug });
-      throw err; // re-throw so CaptureInput keeps the text
-    } finally {
-      setCaptureProcessing(false);
+      updateCaptureOutbox(
+        captureOutboxRef.current.map(existing =>
+          existing.id === item.id ? { ...existing, status: 'failed', error: message } : existing,
+        ),
+      );
     }
+  };
+
+  const handleCapture = async (payload: CapturePayload) => {
+    const jobContext = payload.meta.contextHint ?? 'personal';
+    const item: CaptureOutboxItem<TaskCaptureOutboxPayload> = {
+      id: makeCaptureOutboxId(),
+      raw: payload.raw,
+      payload: { raw: payload.raw, job_context: jobContext },
+      status: 'processing',
+      createdAt: new Date().toISOString(),
+    };
+    updateCaptureOutbox([...captureOutboxRef.current, item]);
+    void runCaptureOutboxItem(item);
   };
 
   return (
@@ -292,6 +353,13 @@ export function Tasks() {
     >
       <div className="space-y-4">
         <CaptureInput onCapture={handleCapture} />
+
+        <CaptureOutboxList
+          items={captureOutbox}
+          label="Task capture"
+          onRetry={item => void runCaptureOutboxItem(item)}
+          onDismiss={id => updateCaptureOutbox(captureOutbox.filter(item => item.id !== id))}
+        />
 
         {/* Processing indicator */}
         <AnimatePresence>
@@ -343,17 +411,18 @@ export function Tasks() {
         )}
 
         {/* Preview */}
-        {captureResult && (
+        {captureResults.map((captureResult, index) => (
           <CapturePreviewList
+            key={`${captureResult.raw}-${index}`}
             previews={captureResult.previews}
             raw={captureResult.raw}
             job_context={captureResult.job_context as JobContext}
-            onAllDismissed={() => updateCaptureResult(null)}
+            onAllDismissed={() => removeCaptureResult(index)}
             onPreviewDismissed={remaining =>
-              updateCaptureResult({ ...captureResult, previews: remaining })
+              updateCaptureResultAt(index, { ...captureResult, previews: remaining })
             }
           />
-        )}
+        ))}
 
         <div className="flex items-center gap-2 px-1">
           {(['active', 'deferred'] as const).map(mode => {
