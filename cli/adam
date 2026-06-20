@@ -205,9 +205,28 @@ cmd_post() {
 
 # ── list ───────────────────────────────────────────────────────────────────--
 
+# Print tab-separated "FLAG<tab>line" rows from jq. Overdue rows (flag OVERDUE)
+# get a "!" marker plus red color when stdout is a terminal.
+_print_rows() {
+  local red="" reset="" flag line
+  if [ -t 1 ]; then
+    red=$'\033[31m'
+    reset=$'\033[0m'
+  fi
+  while IFS=$'\t' read -r flag line; do
+    [ -n "$line" ] || continue
+    if [ "$flag" = "OVERDUE" ]; then
+      printf '  %s! %s%s\n' "$red" "$line" "$reset"
+    else
+      printf '    %s\n' "$line"
+    fi
+  done
+}
+
 cmd_list() {
-  local token resp http_code
+  local token resp http_code today
   token=$(get_token)
+  today=$(date +%F)
 
   resp=$(curl -sS -w $'\n%{http_code}' "$API_URL/api/tasks/" \
     -H "Authorization: Token $token")
@@ -218,22 +237,33 @@ cmd_list() {
     die "list failed (HTTP $http_code): $(echo "$resp" | jq -r '.detail // .' 2>/dev/null)"
   fi
 
-  # Each task: "  [id] title  (context, p<priority>[, due YYYY-MM-DD])"
-  local fmt='"  [\(.id)] \(.title)  (\(.context.slug // "none"), p\(.priority)\(if .deadline then ", due " + .deadline[0:10] else "" end))"'
+  # Each row: "FLAG\t[context] - due_date  title". FLAG is OVERDUE when the
+  # deadline date is before today, else OK.
+  local row='
+    (.context.slug // "none") as $c
+    | (if .deadline then .deadline[0:10] else "no date" end) as $d
+    | (if (.deadline and (.deadline[0:10] < $today)) then "OVERDUE" else "OK" end) as $f
+    | "\($f)\t[\($c)] - \($d)  \(.title)"'
 
   echo "BOSS OF THE DAY"
-  echo "$resp" | jq -r "
-    map(select(.is_boss_of_day == true)) as \$boss
-    | if (\$boss | length) > 0 then \$boss[0] | $fmt else \"  none set\" end"
+  local boss
+  boss=$(echo "$resp" | jq -r --arg today "$today" \
+    "map(select(.is_boss_of_day == true))[] | $row")
+  if [ -n "$boss" ]; then
+    printf '%s\n' "$boss" | _print_rows
+  else
+    echo "    none set"
+  fi
 
   echo
   echo "TODAY"
-  local today
-  today=$(echo "$resp" | jq -r "map(select(.is_boss_of_day != true))[] | $fmt")
-  if [ -n "$today" ]; then
-    echo "$today"
+  local today_rows
+  today_rows=$(echo "$resp" | jq -r --arg today "$today" \
+    "map(select(.is_boss_of_day != true))[] | $row")
+  if [ -n "$today_rows" ]; then
+    printf '%s\n' "$today_rows" | _print_rows
   else
-    echo "  none"
+    echo "    none"
   fi
 }
 

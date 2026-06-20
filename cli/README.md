@@ -35,7 +35,9 @@ adam undo                      # delete the tasks saved by the last post
 
 `adam list` calls `GET /api/tasks/` (active, visible, urgency-ordered). It
 prints the `is_boss_of_day` task under BOSS OF THE DAY and the rest under TODAY,
-each as `[id] title (context, p<priority>, due <date>)`.
+each as `[context] - due_date  title`. Overdue tasks (deadline before today) are
+marked with a `!` and shown in red when the output is a terminal. No extra deps:
+color is ANSI, suppressed when piped or redirected.
 
 Context flags: `--canonical`, `--precision` (precision_drones), `--personal`.
 Omit them to let the server infer the context, falling back to your default.
