@@ -6,6 +6,7 @@ interface ApiSubTask {
   title: string;
   status: string;
   order: number;
+  completed_at?: string | null;
 }
 
 // Shape returned by /api/tasks/ — snake_case from Django
@@ -41,6 +42,7 @@ function adaptSubTask(api: ApiSubTask): SubTask {
     title: api.title,
     status: api.status as SubTask['status'],
     order: api.order,
+    completedAt: api.completed_at ?? undefined,
   };
 }
 

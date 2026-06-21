@@ -55,6 +55,13 @@ function getDueLabel(task: Task): string {
   return formatDate(task.deadline);
 }
 
+function formatCompletedDate(value?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 function dueChipClass(bucket: BucketId): string {
   switch (bucket) {
     case 'overdue':
@@ -117,11 +124,21 @@ function SubtaskChecklist({ subtasks }: { subtasks: SubTask[] }) {
   });
 
   return (
-    <ul className="mt-1 flex flex-col gap-1">
-      {subtasks.map((st) => {
+    <ul className="mt-1 flex flex-col">
+      {subtasks.map((st, index) => {
         const done = st.status === 'completed';
+        const completedDate = formatCompletedDate(st.completedAt);
+        const isLast = index === subtasks.length - 1;
         return (
-          <li key={st.id} className="flex items-start gap-2 text-[12.5px]">
+          <li key={st.id} className="relative min-h-[25px] pl-10 text-[12.5px]">
+            <span
+              aria-hidden="true"
+              className={cn('absolute left-2 top-0 w-px bg-ink/15', isLast ? 'h-3' : 'h-full')}
+            />
+            <span
+              aria-hidden="true"
+              className="absolute left-2 top-3 h-3 w-4 -translate-y-full rounded-bl-md border-b border-l border-ink/20"
+            />
             <button
               type="button"
               onClick={(e) => {
@@ -130,7 +147,7 @@ function SubtaskChecklist({ subtasks }: { subtasks: SubTask[] }) {
                 toggleMutation.mutate({ id: st.id, nextStatus: done ? 'active' : 'completed' });
               }}
               className={cn(
-                'mt-[2px] flex h-3.5 w-3.5 flex-none items-center justify-center rounded-[4px] border transition-colors',
+                'absolute left-6 top-[5px] flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-[4px] border transition-colors',
                 done
                   ? 'border-ink bg-ink text-white'
                   : 'border-ink/30 bg-white hover:border-ink/60',
@@ -144,6 +161,7 @@ function SubtaskChecklist({ subtasks }: { subtasks: SubTask[] }) {
               className={cn('leading-snug', done ? 'text-ink-2/55 line-through' : 'text-ink-2')}
             >
               {st.title}
+              {completedDate && <span className="ml-1">done {completedDate}</span>}
             </span>
           </li>
         );
