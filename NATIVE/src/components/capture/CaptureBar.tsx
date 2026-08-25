@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import {
   CommandOption,
@@ -102,6 +103,7 @@ export function CaptureBar({
   onVoice,
   onManual,
 }: CaptureBarProps) {
+  const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
   const [cursor, setCursor] = useState(0);
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>(undefined);
@@ -169,7 +171,7 @@ export function CaptureBar({
         />
       )}
 
-      <View style={styles.bar}>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + Spacing.md }]}>
         <View style={styles.pill}>
           <TouchableOpacity style={styles.plusButton} onPress={onManual} activeOpacity={0.7}>
             <Ionicons name="add" size={22} color={Colors.textSecondary} />
