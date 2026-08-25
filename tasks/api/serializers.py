@@ -144,7 +144,13 @@ class TaskListSerializer(serializers.ModelSerializer):
         # Subtasks are top-level=False so never call recursively. The list endpoint
         # prefetches obj.subtasks; for the detail endpoint this is a single query.
         return [
-            {"id": s.id, "title": s.title, "status": s.status, "order": s.order}
+            {
+                "id": s.id,
+                "title": s.title,
+                "status": s.status,
+                "order": s.order,
+                "completed_at": s.completed_at,
+            }
             for s in obj.subtasks.all().order_by("order", "created_at")
         ]
 
@@ -286,8 +292,8 @@ class SubTaskCreateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Task
-        fields = ["id", "title", "order", "status", "created_at"]
-        read_only_fields = ["id", "status", "created_at"]
+        fields = ["id", "title", "order", "status", "created_at", "completed_at"]
+        read_only_fields = ["id", "status", "created_at", "completed_at"]
         extra_kwargs = {
             "order": {"required": False, "default": 0},
         }

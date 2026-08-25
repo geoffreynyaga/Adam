@@ -80,6 +80,7 @@ export interface SubTask {
   title: string;
   status: 'active' | 'completed' | 'snoozed' | 'stale';
   order: number;
+  completedAt?: string;
 }
 
 export interface Task {

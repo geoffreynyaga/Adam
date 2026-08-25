@@ -37,6 +37,13 @@ function FieldLabel({ children }: { children: string }) {
   );
 }
 
+function formatCompletedDate(value?: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 interface ApiContact {
   id: string;
   full_name: string;
@@ -245,14 +252,24 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
 
   return (
     <div className="space-y-2">
-      <ul className="flex flex-col gap-1.5">
+      <ul className="flex flex-col">
         {sorted.map((st, idx) => {
           const done = st.status === 'completed';
+          const completedDate = formatCompletedDate(st.completedAt);
+          const isLast = idx === sorted.length - 1;
           return (
             <li
               key={st.id}
-              className="flex items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-1.5"
+              className="relative min-h-[36px] rounded-lg border border-transparent py-1.5 pl-10 pr-2.5 hover:border-stone-200"
             >
+              <span
+                aria-hidden="true"
+                className={cn('absolute left-3 top-0 w-px bg-stone-200', isLast ? 'h-5' : 'h-full')}
+              />
+              <span
+                aria-hidden="true"
+                className="absolute left-3 top-5 h-4 w-5 -translate-y-full rounded-bl-lg border-b border-l border-stone-300"
+              />
               <button
                 type="button"
                 onClick={() =>
@@ -262,7 +279,7 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
                 aria-checked={done}
                 role="checkbox"
                 className={cn(
-                  'flex h-4 w-4 flex-none items-center justify-center rounded border transition-colors',
+                  'absolute left-8 top-[13px] flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded border transition-colors',
                   done
                     ? 'border-ink bg-ink text-white'
                     : 'border-stone-300 bg-white hover:border-ink/60',
@@ -272,13 +289,14 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
               </button>
               <span
                 className={cn(
-                  'flex-1 text-sm leading-snug',
+                  'block pr-20 text-sm leading-snug',
                   done ? 'text-stone-400 line-through' : 'text-stone-800',
                 )}
               >
                 {st.title}
+                {completedDate && <span className="ml-1">done {completedDate}</span>}
               </span>
-              <div className="flex items-center gap-0.5">
+              <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 bg-white/80 pl-1">
                 <button
                   type="button"
                   onClick={() => swap(idx, idx - 1)}

@@ -1,21 +1,38 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import type { ButtonHTMLAttributes } from 'react';
+import {
+  Archive,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  Pencil,
+  Plus,
+  RotateCcw,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 
+import { confirmCapture, processCapture } from '@/api/capture.api';
 import {
   archiveProject,
   closeProject,
+  createTask,
   getProject,
   getProjectsByStatus,
   reopenProject,
   updateProject,
+  updateTask,
   type ApiProject,
   type ApiProjectDetail,
   type ProjectStatus,
 } from '@/api/tasks.api';
 import { PageWrapper } from '@/components/layout/PageWrapper';
+import { ProjectDrawer } from '@/components/tasks/ProjectDrawer';
+import { CaptureInput, type CapturePayload } from '@/pages/Tasks/CaptureInput';
 import { Button } from '@/components/ui/Button';
+import type { JobContext } from '@/types';
 
 type Tab = 'active' | 'completed' | 'expired' | 'archived' | 'all';
 
@@ -30,6 +47,7 @@ const TABS: { key: Tab; label: string }[] = [
 export function Projects() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>('active');
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
   const isDesktop = useIsDesktop();
   const selectedId = searchParams.get('id');
 
@@ -70,43 +88,62 @@ export function Projects() {
   }
 
   return (
-    <PageWrapper
-      title="Projects"
-      subtitle={isLoading ? 'Loading...' : `${projects.length} in view`}
-      action={
-        <div className="flex gap-2">
-          {TABS.map(({ key, label }) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                tab === key ? 'bg-ink text-white' : 'text-ink-2 hover:bg-ink/5 hover:text-ink'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      }
-    >
-      <div className="-mx-4 -mt-4 flex h-full min-w-0 gap-4 overflow-hidden md:-mx-6 md:-mt-5">
-        <ProjectList
-          projects={projects}
-          selectedId={selectedId}
-          onSelect={selectProject}
-          loading={isLoading}
-          className={selectedId ? 'hidden md:flex' : 'flex'}
-        />
-        <div className={`${selectedId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`}>
-          <ProjectDetail
-            detail={detail ?? null}
-            loading={detailLoading}
-            onMutated={invalidateAll}
-            onBack={clearSelection}
+    <>
+      <PageWrapper
+        title="Projects"
+        subtitle={isLoading ? 'Loading...' : `${projects.length} in view`}
+        action={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex gap-2">
+              {TABS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setTab(key)}
+                  className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                    tab === key ? 'bg-ink text-white' : 'text-ink-2 hover:bg-ink/5 hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Button size="sm" onClick={() => setNewProjectOpen(true)} className="gap-1.5">
+              <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+              Project
+            </Button>
+          </div>
+        }
+      >
+        <div className="-mx-4 -mt-4 flex h-full min-w-0 gap-4 overflow-hidden md:-mx-6 md:-mt-5">
+          <ProjectList
+            projects={projects}
+            selectedId={selectedId}
+            onSelect={selectProject}
+            loading={isLoading}
+            className={selectedId ? 'hidden md:flex' : 'flex'}
           />
+          <div
+            className={`${selectedId ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden`}
+          >
+            <ProjectDetail
+              detail={detail ?? null}
+              loading={detailLoading}
+              onMutated={invalidateAll}
+              onBack={clearSelection}
+            />
+          </div>
         </div>
-      </div>
-    </PageWrapper>
+      </PageWrapper>
+      <ProjectDrawer
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        onCreated={async (project) => {
+          setTab('active');
+          setSearchParams({ id: String(project.id) });
+          await queryClient.invalidateQueries({ queryKey: ['projects'] });
+        }}
+      />
+    </>
   );
 }
 
@@ -134,23 +171,35 @@ interface ProjectListProps {
   className?: string;
 }
 
-function ProjectList({ projects, selectedId, onSelect, loading, className = 'flex' }: ProjectListProps) {
+function ProjectList({
+  projects,
+  selectedId,
+  onSelect,
+  loading,
+  className = 'flex',
+}: ProjectListProps) {
   if (loading) {
     return (
-      <div className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 text-sm text-mute md:w-80`}>
+      <div
+        className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 text-sm text-mute md:w-80`}
+      >
         Loading projects...
       </div>
     );
   }
   if (projects.length === 0) {
     return (
-      <div className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 px-4 text-center text-sm italic text-mute md:w-80`}>
+      <div
+        className={`${className} h-full w-full flex-shrink-0 items-center justify-center border-r border-ink/10 px-4 text-center text-sm italic text-mute md:w-80`}
+      >
         No projects in this view.
       </div>
     );
   }
   return (
-    <div className={`${className} h-full w-full flex-shrink-0 flex-col overflow-hidden border-r border-ink/10 md:w-80`}>
+    <div
+      className={`${className} h-full w-full flex-shrink-0 flex-col overflow-hidden border-r border-ink/10 md:w-80`}
+    >
       <div className="border-b border-ink/10 px-3 py-2">
         <p className="eyebrow">Projects</p>
       </div>
@@ -221,6 +270,27 @@ function StatusPill({ status }: { status: ProjectStatus }) {
     >
       {label[status]}
     </span>
+  );
+}
+
+function ProjectActionButton({
+  icon: Icon,
+  children,
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon: LucideIcon;
+}) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-ink/10 bg-white/30 px-3 text-xs font-medium text-ink transition-colors hover:bg-ink/5 disabled:pointer-events-none disabled:opacity-50 ${className}`}
+      style={{ fontFamily: 'Geist, ui-sans-serif' }}
+      {...props}
+    >
+      <Icon size={15} strokeWidth={1.7} aria-hidden="true" className="text-ink" />
+      {children}
+    </button>
   );
 }
 
@@ -358,52 +428,57 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
         <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
           {editing ? (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <ProjectActionButton icon={X} onClick={() => setEditing(false)}>
                 Cancel
-              </Button>
-              <Button size="sm" onClick={() => save.mutate()} disabled={save.isPending}>
+              </ProjectActionButton>
+              <ProjectActionButton
+                icon={Check}
+                onClick={() => save.mutate()}
+                disabled={save.isPending}
+              >
                 {save.isPending ? 'Saving...' : 'Save'}
-              </Button>
+              </ProjectActionButton>
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+              <ProjectActionButton icon={Pencil} onClick={() => setEditing(true)}>
                 Edit
-              </Button>
+              </ProjectActionButton>
               {(detail.status === 'active' || detail.status === 'expired') && (
-                <Button size="sm" onClick={() => close.mutate()} disabled={close.isPending}>
+                <ProjectActionButton
+                  icon={CheckCircle2}
+                  onClick={() => close.mutate()}
+                  disabled={close.isPending}
+                >
                   Close
-                </Button>
+                </ProjectActionButton>
               )}
               {(detail.status === 'completed' || detail.status === 'expired') && (
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <ProjectActionButton
+                  icon={RotateCcw}
                   onClick={() => reopen.mutate()}
                   disabled={reopen.isPending}
                 >
                   Reopen
-                </Button>
+                </ProjectActionButton>
               )}
               {detail.status !== 'archived' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <ProjectActionButton
+                  icon={Archive}
                   onClick={() => archive.mutate()}
                   disabled={archive.isPending}
                 >
                   Archive
-                </Button>
+                </ProjectActionButton>
               )}
               {detail.status === 'archived' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
+                <ProjectActionButton
+                  icon={RotateCcw}
                   onClick={() => reopen.mutate()}
                   disabled={reopen.isPending}
                 >
                   Restore
-                </Button>
+                </ProjectActionButton>
               )}
             </>
           )}
@@ -474,7 +549,12 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
               {detail.active_task_count ?? 0} open · {detail.completed_task_count ?? 0} done
             </span>
           </div>
-          <TaskList detail={detail} />
+          <ProjectTaskComposer detail={detail} onCreated={onMutated} />
+          <TaskList detail={detail} onMutated={onMutated} />
+        </section>
+
+        <section className="mt-6">
+          <ProjectCaptureComposer detail={detail} onCreated={onMutated} />
         </section>
       </div>
     </div>
@@ -512,7 +592,171 @@ function DateField({
   );
 }
 
-function TaskList({ detail }: { detail: ApiProjectDetail }) {
+function ProjectTaskComposer({
+  detail,
+  onCreated,
+}: {
+  detail: ApiProjectDetail;
+  onCreated: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [title, setTitle] = useState('');
+  const [error, setError] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!detail.context?.slug) {
+        throw new Error('Project needs a context before tasks can be added.');
+      }
+      return createTask({
+        title: title.trim(),
+        context_slug: detail.context.slug,
+        project_id: detail.id,
+        priority: 3,
+        estimated_minutes: 15,
+      });
+    },
+    onSuccess: () => {
+      setTitle('');
+      setError('');
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onCreated();
+    },
+    onError: (err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not create task.');
+    },
+  });
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) {
+      setError('Task title is required.');
+      return;
+    }
+    setError('');
+    mutation.mutate();
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mb-3">
+      <div className="flex flex-col gap-2 rounded-md bg-white/45 p-2 sm:flex-row">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Add related task"
+          className="min-h-[36px] flex-1 rounded border border-ink/10 bg-white/70 px-3 text-sm text-ink outline-none transition-colors placeholder:text-mute focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
+          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="ghost"
+          disabled={!title.trim() || mutation.isPending}
+          className="gap-1.5 border border-ink/10 bg-white/60 hover:bg-ink/5"
+        >
+          <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
+          {mutation.isPending ? 'Adding...' : 'Add'}
+        </Button>
+      </div>
+      {error && (
+        <p className="mt-1.5 text-xs text-red-500" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function ProjectCaptureComposer({
+  detail,
+  onCreated,
+}: {
+  detail: ApiProjectDetail;
+  onCreated: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState('');
+  const [result, setResult] = useState('');
+
+  async function handleCapture(payload: CapturePayload) {
+    setError('');
+    setResult('');
+    try {
+      if (!detail.context?.slug) {
+        throw new Error('Project needs a context before capture can run.');
+      }
+      const raw = payload.raw.includes(`/${detail.slug}`)
+        ? payload.raw
+        : `/${detail.slug}\n${payload.raw}`;
+      const processed = await processCapture(
+        raw,
+        (payload.meta.contextHint ?? detail.context.slug) as JobContext,
+      );
+      const previews = processed.previews ?? [];
+      const saved = await Promise.all(
+        previews.map((item) =>
+          confirmCapture({
+            task: {
+              ...item.task,
+              project_id: detail.id,
+              job_context: (item.task.job_context || detail.context!.slug) as JobContext,
+            },
+            claude_output: item.claude_output,
+            raw: processed.raw,
+            job_context: processed.job_context as JobContext,
+          }),
+        ),
+      );
+      const total = saved.length + (processed.auto_completed?.length ?? 0);
+      setResult(total > 0 ? `Created ${total} task${total === 1 ? '' : 's'}.` : 'No tasks found.');
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onCreated();
+    } catch (err: unknown) {
+      setResult('');
+      setError(err instanceof Error ? err.message : 'Could not process that text.');
+      throw err;
+    }
+  }
+
+  return (
+    <div className="space-y-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+      <p className="eyebrow mb-2">Adam</p>
+      <CaptureInput
+        onCapture={handleCapture}
+        defaultContext={detail.context?.slug as JobContext | undefined}
+        seedText={`/${detail.slug} `}
+        submitLabel="Create tasks"
+        showSubmitShortcut={false}
+        showProjectHint={false}
+      />
+      {(result || error) && (
+        <div className="flex items-center gap-2 px-1">
+          {result && <span className="text-xs text-ink-2">{result}</span>}
+          {error && <span className="text-xs text-red-500">{error}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function formatCompletedDate(value?: string | null) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function TaskList({ detail, onMutated }: { detail: ApiProjectDetail; onMutated: () => void }) {
+  const queryClient = useQueryClient();
+  const complete = useMutation({
+    mutationFn: (id: number) => updateTask(id, { status: 'completed' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      onMutated();
+    },
+  });
+
   if (!detail.tasks?.length) {
     return (
       <p className="text-sm italic text-mute" style={{ fontFamily: 'Fraunces, ui-serif' }}>
@@ -527,43 +771,73 @@ function TaskList({ detail }: { detail: ApiProjectDetail }) {
   );
   return (
     <ul className="flex flex-col gap-1.5">
-      {sorted.map((t) => (
-        <li
-          key={t.id}
-          className="rounded-md border border-ink/8 bg-white/55 px-3 py-2"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span
-              className={`truncate text-[13.5px] ${
-                t.status === 'completed' ? 'text-mute line-through' : 'text-ink'
-              }`}
-            >
-              {t.title}
-            </span>
-            <span
-              className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-mute"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-            >
-              {t.status}
-            </span>
-          </div>
-          {t.subtasks && t.subtasks.length > 0 && (
-            <ul className="mt-1.5 ml-3 flex flex-col gap-0.5 border-l border-ink/10 pl-3">
-              {t.subtasks.map((s) => (
-                <li
-                  key={s.id}
-                  className={`text-[12px] ${
-                    s.status === 'completed' ? 'text-mute line-through' : 'text-ink-2'
-                  }`}
+      {sorted.map((t) => {
+        const completedDate = formatCompletedDate(t.completed_at);
+        const subtasks = [...(t.subtasks ?? [])].sort((a, b) => a.order - b.order);
+        return (
+          <li
+            key={t.id}
+            className="rounded-md border border-ink/8 bg-white/55 px-3 py-2"
+            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`truncate text-[13.5px] ${
+                  t.status === 'completed' ? 'text-mute line-through' : 'text-ink'
+                }`}
+              >
+                {t.title}
+                {completedDate && <span className="ml-1">done {completedDate}</span>}
+              </span>
+              <div className="flex flex-none items-center gap-1.5">
+                {t.status === 'active' && (
+                  <button
+                    type="button"
+                    onClick={() => complete.mutate(t.id)}
+                    disabled={complete.isPending}
+                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-ink/10 bg-white/45 text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
+                    aria-label={`Mark ${t.title} done`}
+                    title="Mark done"
+                  >
+                    <Check size={14} strokeWidth={1.8} aria-hidden="true" />
+                  </button>
+                )}
+                <span
+                  className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-mute"
+                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
                 >
-                  {s.title}
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
-      ))}
+                  {t.status}
+                </span>
+              </div>
+            </div>
+            {subtasks.length > 0 && (
+              <ul className="mt-1.5 ml-1 flex flex-col">
+                {subtasks.map((s, index) => {
+                  const done = s.status === 'completed';
+                  const subCompletedDate = formatCompletedDate(s.completed_at);
+                  const isLast = index === subtasks.length - 1;
+                  return (
+                    <li key={s.id} className="relative min-h-[24px] pl-7 text-[12px]">
+                      <span
+                        aria-hidden="true"
+                        className={`absolute left-2 top-0 w-px bg-ink/15 ${isLast ? 'h-3' : 'h-full'}`}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-2 top-3 h-3 w-4 -translate-y-full rounded-bl-md border-b border-l border-ink/20"
+                      />
+                      <span className={done ? 'text-mute line-through' : 'text-ink-2'}>
+                        {s.title}
+                        {subCompletedDate && <span className="ml-1">done {subCompletedDate}</span>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

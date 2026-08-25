@@ -3,7 +3,7 @@
   "name": "ADAM Capture",
   "version": "0.1.0",
   "description": "Send pages, links, and selections to ADAM.",
-  "permissions": ["activeTab", "contextMenus", "storage"],
+  "permissions": ["activeTab", "contextMenus", "storage", "scripting"],
   "host_permissions": [
     "http://localhost/*",
     "http://127.0.0.1/*",
