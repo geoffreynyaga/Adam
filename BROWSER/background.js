@@ -80,10 +80,17 @@ async function captureToAdam(info, tab) {
     const jobContext = String(settings.jobContext || DEFAULT_SETTINGS.jobContext).trim();
 
     if (!baseUrl || !token || !jobContext) {
+      await showToast(tab?.id, {
+        kind: "error",
+        message: "ADAM not set up. Opening options.",
+        sticky: false,
+      });
       await showBadge("SET", "Open ADAM Capture options and set URL, token, and context.");
       chrome.runtime.openOptionsPage();
       return;
     }
+
+    await showToast(tab?.id, { kind: "loading", message: "Submitting to ADAM...", sticky: true });
 
     const raw = buildRawText(info, tab);
     const processed = await adamFetch(baseUrl, token, "/api/tasks/capture/process/", {
@@ -108,8 +115,124 @@ async function captureToAdam(info, tab) {
       : 0;
     const total = confirmedCount + autoCompletedCount;
     await showBadge(total > 0 ? "OK" : "0", `Sent ${total} capture${total === 1 ? "" : "s"} to ADAM.`);
+    await showToast(tab?.id, {
+      kind: "success",
+      message:
+        total > 0
+          ? `Sent ${total} capture${total === 1 ? "" : "s"} to ADAM.`
+          : "ADAM returned no captures for this.",
+      sticky: false,
+    });
   } catch (error) {
-    await showBadge("ERR", error instanceof Error ? error.message : "ADAM capture failed.");
+    const message = error instanceof Error ? error.message : "ADAM capture failed.";
+    await showBadge("ERR", message);
+    await showToast(tab?.id, { kind: "error", message, sticky: false });
+  }
+}
+
+async function showToast(tabId, state) {
+  if (!tabId) {
+    return;
+  }
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (state) => {
+        const TOAST_ID = "adam-capture-toast";
+        const STYLE_ID = "adam-capture-toast-style";
+
+        if (!document.getElementById(STYLE_ID)) {
+          const style = document.createElement("style");
+          style.id = STYLE_ID;
+          style.textContent = `
+            @keyframes adam-toast-spin {
+              to { transform: rotate(360deg); }
+            }
+            @keyframes adam-toast-in {
+              from { opacity: 0; transform: translateY(-8px); }
+              to { opacity: 1; transform: translateY(0); }
+            }
+          `;
+          document.documentElement.appendChild(style);
+        }
+
+        let toast = document.getElementById(TOAST_ID);
+        if (!toast) {
+          toast = document.createElement("div");
+          toast.id = TOAST_ID;
+          toast.style.cssText = [
+            "position: fixed",
+            "top: 16px",
+            "right: 16px",
+            "z-index: 2147483647",
+            "display: flex",
+            "align-items: center",
+            "gap: 10px",
+            "max-width: 340px",
+            "padding: 10px 14px",
+            "border-radius: 8px",
+            "background: #191919",
+            "color: #ffffff",
+            "font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
+            "font-size: 13px",
+            "line-height: 1.4",
+            "box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25)",
+            "animation: adam-toast-in 150ms ease-out",
+          ].join(";");
+          document.documentElement.appendChild(toast);
+        }
+
+        const spinnerId = `${TOAST_ID}-spinner`;
+        let spinner = document.getElementById(spinnerId);
+        if (state.kind === "loading") {
+          if (!spinner) {
+            spinner = document.createElement("span");
+            spinner.id = spinnerId;
+            spinner.style.cssText = [
+              "width: 14px",
+              "height: 14px",
+              "flex-shrink: 0",
+              "border: 2px solid rgba(255, 255, 255, 0.3)",
+              "border-top-color: #ffffff",
+              "border-radius: 50%",
+              "animation: adam-toast-spin 700ms linear infinite",
+            ].join(";");
+            toast.prepend(spinner);
+          }
+        } else if (spinner) {
+          spinner.remove();
+        }
+
+        const dotId = `${TOAST_ID}-dot`;
+        let dot = document.getElementById(dotId);
+        if (state.kind !== "loading") {
+          if (!dot) {
+            dot = document.createElement("span");
+            dot.id = dotId;
+            dot.style.cssText = "width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%;";
+            toast.prepend(dot);
+          }
+          dot.style.background = state.kind === "success" ? "#4ade80" : "#f87171";
+        } else if (dot) {
+          dot.remove();
+        }
+
+        toast.textContent = "";
+        if (spinner) toast.appendChild(spinner);
+        if (dot) toast.appendChild(dot);
+        const text = document.createElement("span");
+        text.textContent = state.message;
+        toast.appendChild(text);
+
+        clearTimeout(toast._adamHideTimer);
+        if (!state.sticky) {
+          toast._adamHideTimer = setTimeout(() => toast.remove(), 4000);
+        }
+      },
+      args: [state],
+    });
+  } catch {
+    // Injection can fail on chrome:// pages or the web store. The badge still shows status.
   }
 }
 
