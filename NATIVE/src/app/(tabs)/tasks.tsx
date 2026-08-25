@@ -2,6 +2,7 @@ import * as Haptics from 'expo-haptics';
 
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { CaptureBar } from '@/components/capture/CaptureBar';
+import { CaptureOutboxCard } from '@/components/capture/CaptureOutboxCard';
 import { TaskDetailSheet } from '@/components/tasks/TaskDetailSheet';
 import { TaskFormSheet } from '@/components/tasks/TaskFormSheet';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -27,6 +28,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { refreshTodayTasksWidget } from '@/features/widgets/TodayTasksWidgetSync';
 import { localDateKey } from '@/lib/dateKey';
+import {
+  CaptureOutboxItem,
+  loadCaptureOutbox,
+  makeCaptureOutboxId,
+  saveCaptureOutbox,
+} from '@/lib/captureOutbox';
+
+interface TaskCaptureOutboxPayload {
+  raw: string;
+  jobContext: string | null;
+}
 
 function isSameDate(dateTime: string | undefined, isoDate: string) {
   return !!dateTime && dateTime.slice(0, 10) === isoDate;
@@ -210,6 +222,10 @@ export default function TasksScreen() {
   const [addSheet, setAddSheet] = useState(false);
   const [detailSheet, setDetailSheet] = useState<Task | null>(null);
   const [recentlyCompletedId, setRecentlyCompletedId] = useState<string | null>(null);
+  const [captureOutbox, setCaptureOutbox] = useState<
+    CaptureOutboxItem<TaskCaptureOutboxPayload>[]
+  >([]);
+  const captureOutboxRef = useRef(captureOutbox);
 
   const isoToday = localDateKey();
 
@@ -234,9 +250,50 @@ export default function TasksScreen() {
   const mentions = useMemo(() => buildMentionOptions(contacts), [contacts]);
   const commands = useMemo(() => buildProjectCommands(projects), [projects]);
 
+  useEffect(() => {
+    loadCaptureOutbox<TaskCaptureOutboxPayload>('taskCaptureOutbox').then((items) => {
+      captureOutboxRef.current = items;
+      setCaptureOutbox(items);
+    });
+  }, []);
+
+  async function updateCaptureOutbox(items: CaptureOutboxItem<TaskCaptureOutboxPayload>[]) {
+    captureOutboxRef.current = items;
+    setCaptureOutbox(items);
+    await saveCaptureOutbox('taskCaptureOutbox', items);
+  }
+
+  async function runCaptureOutboxItem(item: CaptureOutboxItem<TaskCaptureOutboxPayload>) {
+    await updateCaptureOutbox(
+      captureOutboxRef.current.map((existing) =>
+        existing.id === item.id ? { ...existing, status: 'processing', error: undefined } : existing,
+      ),
+    );
+    try {
+      await processTextCapture(item.payload.raw, item.payload.jobContext);
+      await updateCaptureOutbox(captureOutboxRef.current.filter((existing) => existing.id !== item.id));
+      queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      void refreshTodayTasksWidget().catch(() => {});
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not capture task.';
+      await updateCaptureOutbox(
+        captureOutboxRef.current.map((existing) =>
+          existing.id === item.id ? { ...existing, status: 'failed', error: message } : existing,
+        ),
+      );
+    }
+  }
+
   async function handleCapture(raw: string, jobContext: string | null) {
-    await processTextCapture(raw, jobContext);
-    queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    const item: CaptureOutboxItem<TaskCaptureOutboxPayload> = {
+      id: makeCaptureOutboxId(),
+      raw,
+      payload: { raw, jobContext },
+      status: 'processing',
+      createdAt: new Date().toISOString(),
+    };
+    await updateCaptureOutbox([...captureOutboxRef.current, item]);
+    void runCaptureOutboxItem(item);
   }
 
   const todayTasks = useMemo(
@@ -376,6 +433,14 @@ export default function TasksScreen() {
           <View style={styles.bottomSpacer} />
         </ScrollView>
 
+        <CaptureOutboxCard
+          items={captureOutbox}
+          label="Task capture"
+          onRetry={(item) => void runCaptureOutboxItem(item)}
+          onDismiss={(id) =>
+            void updateCaptureOutbox(captureOutboxRef.current.filter((item) => item.id !== id))
+          }
+        />
         <CaptureBar
           placeholder="Capture a task. Use @people or /projects."
           mentions={mentions}

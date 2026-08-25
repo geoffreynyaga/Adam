@@ -449,6 +449,7 @@ export function EventDetailPanel({
   const [attendeesEditOpen, setAttendeesEditOpen] = useState(false);
   const [localAttendees, setLocalAttendees] = useState(event.attendees_json ?? []);
   const [unattendedState, setUnattendedState] = useState<'idle' | 'marked' | 'undone'>('idle');
+  const [suggestionPollAttempts, setSuggestionPollAttempts] = useState(0);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Staged edits for the meeting's context and type flags. Reset whenever a
@@ -463,9 +464,14 @@ export function EventDetailPanel({
     setRecurring(event.is_recurring);
     setRenameOpen(false);
     setRenameFilename(event.notes_file_path.split('/').pop() ?? '');
+    setSuggestionPollAttempts(0);
     // Reset only when switching meetings, not on every background refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [event.id]);
+
+  useEffect(() => {
+    setSuggestionPollAttempts(0);
+  }, [event.notes_saved_at]);
 
   useEffect(() => {
     return () => {
@@ -538,10 +544,12 @@ export function EventDetailPanel({
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['calendar-meeting-detail', event.id] });
+      qc.invalidateQueries({ queryKey: ['event-suggestions', event.id] });
       setNotesDraft('');
       setNotePathQuery('');
       setSelectedNotePath('');
       setNotesOpen(false);
+      setSuggestionPollAttempts(0);
     },
   });
 
@@ -561,11 +569,30 @@ export function EventDetailPanel({
     enabled: notesOpen && trimmedNotePathQuery.length >= 2,
   });
 
-  const { data: suggestions = [] } = useQuery({
+  const suggestionsQuery = useQuery({
     queryKey: ['event-suggestions', event.id],
     queryFn: () => getMeetingSuggestions({ meeting: event.id }),
     enabled: !isLoading && !!event.notes_saved_at,
   });
+  const suggestions = suggestionsQuery.data ?? [];
+  const refetchSuggestions = suggestionsQuery.refetch;
+  const suggestionsFetching = suggestionsQuery.isFetching;
+
+  useEffect(() => {
+    if (!event.notes_saved_at || suggestions.length > 0 || suggestionPollAttempts >= 5) {
+      return;
+    }
+    const timer = setTimeout(
+      () => {
+        setSuggestionPollAttempts((attempts) => attempts + 1);
+        refetchSuggestions();
+      },
+      suggestionPollAttempts === 0 ? 2000 : 6000,
+    );
+    return () => clearTimeout(timer);
+  }, [event.notes_saved_at, suggestionPollAttempts, suggestions.length, refetchSuggestions]);
+
+  const suggestionsActive = !!event.notes_saved_at;
 
   return (
     <>
@@ -1047,7 +1074,7 @@ export function EventDetailPanel({
               </div>
 
               {/* AI suggestions */}
-              {suggestions.length > 0 && (
+              {suggestionsActive && (
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5">
                     Action items
@@ -1057,11 +1084,21 @@ export function EventDetailPanel({
                       </span>
                     )}
                   </p>
-                  <div>
-                    {suggestions.map((s) => (
-                      <SuggestionItem key={s.id} suggestion={s} meetingId={event.id} />
-                    ))}
-                  </div>
+                  {suggestions.length === 0 && (suggestionsFetching || suggestionPollAttempts < 5) && (
+                    <div className="rounded-md border border-amber-100 bg-amber-50 px-3 py-2 text-[11px] text-amber-700">
+                      Extracting action items...
+                    </div>
+                  )}
+                  {suggestions.length === 0 && !suggestionsFetching && suggestionPollAttempts >= 5 && (
+                    <p className="text-[11px] text-stone-400">No action items extracted.</p>
+                  )}
+                  {suggestions.length > 0 && (
+                    <div>
+                      {suggestions.map((s) => (
+                        <SuggestionItem key={s.id} suggestion={s} meetingId={event.id} />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </>

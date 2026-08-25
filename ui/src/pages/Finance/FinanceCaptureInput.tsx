@@ -292,15 +292,14 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
         if (node.type.name === 'mention' && node.attrs.id) mentions.push(String(node.attrs.id));
         return true;
       });
-      await onCapture({ raw, meta: { contextHint: effectiveContext ?? undefined, mentions } });
+      const payload = { raw, meta: { contextHint: effectiveContext ?? undefined, mentions } };
       editor.commands.clearContent();
       setHasContent(false);
       setManualContext(null);
       setAutoSources([]);
       setContextConflict(null);
       setSuggestion(null);
-    } catch {
-      // Parent handles error display; keep content for retry.
+      void onCapture(payload).catch(() => {});
     } finally {
       setSubmitting(false);
     }

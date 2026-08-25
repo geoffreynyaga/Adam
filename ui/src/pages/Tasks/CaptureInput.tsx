@@ -447,22 +447,21 @@ export function CaptureInput({
         if (n.type.name === 'mention' && n.attrs.id) mentions.push(String(n.attrs.id));
         return true;
       });
-      await onCapture({
+      const payload = {
         raw,
         meta: {
           contextHint: effectiveContext ?? undefined,
           typeHints: [],
           mentions,
         },
-      });
+      };
       editor.commands.setContent(seedText);
       setHasContent(false);
       setManualContext(defaultContext);
       setAutoSources([]);
       setContextConflict(null);
       setSuggestion(null);
-    } catch {
-      // Parent shows error, keep content.
+      void onCapture(payload).catch(() => {});
     } finally {
       setSubmitting(false);
     }

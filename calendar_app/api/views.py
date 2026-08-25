@@ -1,3 +1,4 @@
+import logging
 from datetime import date as date_cls
 from datetime import timedelta
 from pathlib import PurePosixPath
@@ -44,6 +45,8 @@ from .serializers import (
     StagedCalendarEventSyncSerializer,
     StagedEventAcceptSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class StagedCalendarEventSyncView(APIView):
@@ -325,6 +328,7 @@ class MeetingSettingsView(APIView):
         if update_fields:
             update_fields.append("updated_at")
             meeting.save(update_fields=update_fields)
+            _sync_meeting_contacts_and_interactions(request.user, meeting)
 
         meeting = Meeting.objects.select_related(
             "job_context", "project", "linked_task", "focus_session"
@@ -436,6 +440,7 @@ class MeetingAttendeesView(APIView):
 
         meeting.attendees_json = serializer.validated_data["attendees_json"]
         meeting.save(update_fields=["attendees_json", "updated_at"])
+        _sync_meeting_contacts_and_interactions(request.user, meeting)
 
         meeting.refresh_from_db()
         meeting = Meeting.objects.select_related("user", "job_context", "project").get(
@@ -502,10 +507,8 @@ class MeetingNotesView(APIView):
             update_fields.append("job_context")
         meeting.save(update_fields=update_fields)
 
-        from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
-
-        extract_meeting_suggestions.delay(meeting.pk)
-        format_meeting_notes.delay(meeting.pk)
+        _sync_meeting_contacts_and_interactions(request.user, meeting, notes_markdown)
+        _enqueue_meeting_note_agents(meeting.pk)
 
         return Response(MeetingDetailSerializer(meeting).data)
 
@@ -616,15 +619,8 @@ class StagedCalendarEventNotesView(APIView):
             ]
         )
 
-        matched_contacts = _match_attendees(request.user, meeting, job_context)
-        if matched_contacts:
-            meeting.counterparties.set(matched_contacts)
-            _create_interactions(request.user, meeting, matched_contacts, notes_markdown)
-
-        from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
-
-        extract_meeting_suggestions.delay(meeting.pk)
-        format_meeting_notes.delay(meeting.pk)
+        _sync_meeting_contacts_and_interactions(request.user, meeting, notes_markdown)
+        _enqueue_meeting_note_agents(meeting.pk)
 
         return Response(MeetingDetailSerializer(meeting).data)
 
@@ -792,7 +788,24 @@ def _format_note_block(meeting: Meeting, notes_markdown: str) -> str:
     title_slug = slugify(meeting.title) or "meeting"
     header = f"## {meeting_day} {meeting.title}\n"
     metadata = f"<!-- adam-meeting:{meeting.pk} {title_slug} -->\n\n"
-    return f"\n{header}{metadata}{notes_markdown}\n"
+    attendees = _format_attendee_line(meeting)
+    attendees_block = f"**Attendees:** {attendees}\n\n" if attendees else ""
+    return f"\n{header}{metadata}{attendees_block}{notes_markdown}\n"
+
+
+def _format_attendee_line(meeting: Meeting) -> str:
+    attendees: list[str] = []
+    if meeting.organizer_email:
+        attendees.append(f"{meeting.organizer_email} (organizer)")
+
+    for attendee in meeting.attendees_json or []:
+        name = str(attendee.get("name") or "").strip()
+        email = str(attendee.get("email") or "").strip()
+        value = f"{name} <{email}>" if name and email else name or email
+        if value and value not in attendees:
+            attendees.append(value)
+
+    return ", ".join(attendees)
 
 
 class StagedEventAcceptView(APIView):
@@ -915,6 +928,7 @@ class StagedEventAcceptView(APIView):
                     ]
                 )
 
+        _sync_meeting_contacts_and_interactions(request.user, meeting)
         data = MeetingDetailSerializer(meeting).data
         data["focus_session_id"] = session.pk
         data["meeting_ended"] = now >= meeting.ends_at
@@ -1000,6 +1014,7 @@ class MeetingAcceptView(APIView):
                     ]
                 )
 
+        _sync_meeting_contacts_and_interactions(request.user, meeting)
         meeting.refresh_from_db()
         data = MeetingDetailSerializer(meeting).data
         data["focus_session_id"] = session.pk
@@ -1152,6 +1167,43 @@ def _get_suggestion_or_404(request: Request, pk: int) -> MeetingSuggestion:
         raise Http404 from None
 
 
+def _enqueue_meeting_note_agents(meeting_id: int) -> None:
+    """
+    Queue best-effort AI processing after the notes file has already been
+    written. A broker/API failure must not roll back or mask the user's save.
+    """
+    from calendar_app.tasks import extract_meeting_suggestions, format_meeting_notes
+
+    for task in (extract_meeting_suggestions, format_meeting_notes):
+        try:
+            task.delay(meeting_id)
+        except Exception:
+            logger.exception(
+                "%s could not be queued for meeting pk=%s",
+                task.name,
+                meeting_id,
+            )
+
+
+def _sync_meeting_contacts_and_interactions(
+    user,
+    meeting: Meeting,
+    notes_markdown: str = "",
+) -> list:
+    """
+    Keep the meeting's matched contacts and relationship score inputs in sync.
+
+    Accepting a meeting, editing attendees/context, or saving notes all count
+    as the same meeting touchpoint, so interaction creation is idempotent per
+    contact and meeting start time.
+    """
+    job_context = _get_effective_job_context(meeting)
+    matched_contacts = _match_attendees(user, meeting, job_context)
+    meeting.counterparties.set(matched_contacts)
+    _create_interactions(user, meeting, matched_contacts, notes_markdown)
+    return matched_contacts
+
+
 def _match_attendees(user, meeting: Meeting, job_context) -> list:
     """Match attendees_json entries to Contact rows for the meeting's user.
 
@@ -1180,11 +1232,23 @@ def _match_attendees(user, meeting: Meeting, job_context) -> list:
 
 
 def _create_interactions(user, meeting: Meeting, contacts: list, notes_markdown: str) -> None:
-    """Log a neutral meeting Interaction for each matched contact."""
+    """Log one neutral meeting Interaction for each matched contact."""
     from people.models import Interaction, InteractionType, Sentiment
 
-    summary = notes_markdown[:280]
+    summary = notes_markdown[:280] if notes_markdown else meeting.title[:280]
     for contact in contacts:
+        existing = Interaction.objects.filter(
+            contact=contact,
+            interaction_type=InteractionType.MEETING,
+            occurred_at=meeting.starts_at,
+            created_by=user,
+        ).first()
+        if existing:
+            if notes_markdown and not existing.summary:
+                existing.summary = summary
+                existing.save(update_fields=["summary", "updated_at"])
+            continue
+
         Interaction.objects.create(
             contact=contact,
             interaction_type=InteractionType.MEETING,

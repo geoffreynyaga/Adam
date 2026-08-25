@@ -11,6 +11,7 @@ from calendar_app.models import CalendarSettings, Meeting, StagedCalendarEvent
 from core.models import JobContext
 from focus.models import FocusSession
 from focus.tasks import complete_meeting_sessions
+from people.models import Contact, Interaction, InteractionType
 
 User = get_user_model()
 
@@ -138,6 +139,39 @@ def test_re_accept_updates_planned_minutes_after_meeting_edit():
 
 
 @pytest.mark.django_db
+def test_accept_matching_attendee_logs_single_relationship_interaction():
+    user = make_user()
+    client = make_client(user)
+    context = JobContext.objects.create(name="Job A", created_by=user)
+    contact = Contact.objects.create(
+        full_name="Ada Lovelace",
+        email="ada@example.com",
+        context=context,
+        created_by=user,
+    )
+    meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
+    meeting.job_context = context
+    meeting.attendees_json = [{"name": "Ada Lovelace", "email": "ada@example.com"}]
+    meeting.save()
+
+    first = client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
+    second = client.post(f"/api/calendar/meetings/{meeting.pk}/accept/")
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert (
+        Interaction.objects.filter(
+            contact=contact,
+            interaction_type=InteractionType.MEETING,
+            occurred_at=meeting.starts_at,
+        ).count()
+        == 1
+    )
+    contact.refresh_from_db()
+    assert contact.relationship_strength == 3
+
+
+@pytest.mark.django_db
 def test_re_accept_does_not_overwrite_cancelled_session():
     user = make_user()
     client = make_client(user)
@@ -192,6 +226,9 @@ def test_add_notes_accepts_manual_notes_file_path_override(monkeypatch):
     user = make_user()
     client = make_client(user)
     meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
+    meeting.organizer_email = "lead@example.com"
+    meeting.attendees_json = [{"name": "Ada Lovelace", "email": "ada@example.com"}]
+    meeting.save(update_fields=["organizer_email", "attendees_json", "updated_at"])
     writes = _stub_meeting_note_side_effects(monkeypatch)
 
     resp = client.post(
@@ -207,6 +244,42 @@ def test_add_notes_accepts_manual_notes_file_path_override(monkeypatch):
     meeting.refresh_from_db()
     assert meeting.notes_file_path == "job-a/meetings.md"
     assert writes == [("job-a/meetings.md", writes[0][1])]
+    assert (
+        "**Attendees:** lead@example.com (organizer), Ada Lovelace <ada@example.com>"
+        in writes[0][1]
+    )
+
+
+@pytest.mark.django_db
+def test_add_notes_still_succeeds_when_agent_enqueue_fails(monkeypatch):
+    user = make_user()
+    client = make_client(user)
+    meeting = make_meeting(user, starts_delta_minutes=-90, duration_minutes=30)
+    context = JobContext.objects.create(name="Job A", created_by=user)
+    CalendarSettings.objects.create(user=user, default_job_context=context)
+    writes = []
+
+    monkeypatch.setattr(
+        calendar_views,
+        "prepend_note",
+        lambda path, content: writes.append((path, content)),
+    )
+
+    def fail_enqueue(*args, **kwargs):
+        raise RuntimeError("broker down")
+
+    monkeypatch.setattr(calendar_tasks.extract_meeting_suggestions, "delay", fail_enqueue)
+
+    resp = client.post(
+        f"/api/calendar/meetings/{meeting.pk}/notes/",
+        {"notes_markdown": "Weekly summary"},
+        format="json",
+    )
+
+    assert resp.status_code == 200
+    meeting.refresh_from_db()
+    assert meeting.notes_saved_at is not None
+    assert writes
 
 
 @pytest.mark.django_db

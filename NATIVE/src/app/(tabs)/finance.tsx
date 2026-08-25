@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -27,6 +28,7 @@ import { buildEnvelopeCommands, buildMentionOptions } from '@/lib/captureSources
 import { FinanceLockGate } from '@/components/finance/FinanceLockGate';
 import { TransactionFormSheet } from '@/components/finance/TransactionFormSheet';
 import { CaptureBar } from '@/components/capture/CaptureBar';
+import { CaptureOutboxCard } from '@/components/capture/CaptureOutboxCard';
 import { AnimatedEntrance } from '@/components/ui/AnimatedEntrance';
 import { Card } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
@@ -35,6 +37,18 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
 import { normalizeFinanceCaptureText } from '@/features/finance/normalize-finance-capture-text';
 import { useVoiceContext } from '@/features/voice/VoiceContext';
+import {
+  CaptureOutboxItem,
+  loadCaptureOutbox,
+  makeCaptureOutboxId,
+  saveCaptureOutbox,
+} from '@/lib/captureOutbox';
+
+interface FinanceCaptureOutboxPayload {
+  raw: string;
+  jobContext: string | null;
+  cycleId?: number;
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -133,6 +147,10 @@ export default function FinanceScreen() {
   const [filterType, setFilterType] = useState<'all' | 'out' | 'in'>('all');
   const [txExpanded, setTxExpanded] = useState(false);
   const { openFinanceVoice } = useVoiceContext();
+  const [captureOutbox, setCaptureOutbox] = useState<
+    CaptureOutboxItem<FinanceCaptureOutboxPayload>[]
+  >([]);
+  const captureOutboxRef = useRef(captureOutbox);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -178,14 +196,54 @@ export default function FinanceScreen() {
 
   const commands = useMemo(() => buildEnvelopeCommands(envelopes), [envelopes]);
 
-  async function handleCapture(raw: string, jobContext: string | null) {
-    await BatchFinanceCaptureAPI({
-      raw,
-      job_context: jobContext ?? undefined,
-      cycle_id: cycle?.id,
-      source: 'web',
+  useEffect(() => {
+    loadCaptureOutbox<FinanceCaptureOutboxPayload>('financeCaptureOutbox').then((items) => {
+      captureOutboxRef.current = items;
+      setCaptureOutbox(items);
     });
-    queryClient.invalidateQueries({ queryKey: ['finance'] });
+  }, []);
+
+  async function updateCaptureOutbox(items: CaptureOutboxItem<FinanceCaptureOutboxPayload>[]) {
+    captureOutboxRef.current = items;
+    setCaptureOutbox(items);
+    await saveCaptureOutbox('financeCaptureOutbox', items);
+  }
+
+  async function runCaptureOutboxItem(item: CaptureOutboxItem<FinanceCaptureOutboxPayload>) {
+    await updateCaptureOutbox(
+      captureOutboxRef.current.map((existing) =>
+        existing.id === item.id ? { ...existing, status: 'processing', error: undefined } : existing,
+      ),
+    );
+    try {
+      await BatchFinanceCaptureAPI({
+        raw: item.payload.raw,
+        job_context: item.payload.jobContext ?? undefined,
+        cycle_id: item.payload.cycleId,
+        source: 'web',
+      });
+      await updateCaptureOutbox(captureOutboxRef.current.filter((existing) => existing.id !== item.id));
+      queryClient.invalidateQueries({ queryKey: ['finance'] });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Could not capture money event.';
+      await updateCaptureOutbox(
+        captureOutboxRef.current.map((existing) =>
+          existing.id === item.id ? { ...existing, status: 'failed', error: message } : existing,
+        ),
+      );
+    }
+  }
+
+  async function handleCapture(raw: string, jobContext: string | null) {
+    const item: CaptureOutboxItem<FinanceCaptureOutboxPayload> = {
+      id: makeCaptureOutboxId(),
+      raw,
+      payload: { raw, jobContext, cycleId: cycle?.id },
+      status: 'processing',
+      createdAt: new Date().toISOString(),
+    };
+    await updateCaptureOutbox([...captureOutboxRef.current, item]);
+    void runCaptureOutboxItem(item);
   }
 
   const filteredTx = filterType === 'all'
@@ -238,6 +296,8 @@ export default function FinanceScreen() {
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            onTouchStart={() => Keyboard.dismiss()}
           >
         <AnimatedEntrance delay={0}>
           <View style={styles.header}>
@@ -345,6 +405,14 @@ export default function FinanceScreen() {
           </ScrollView>
         )}
 
+        <CaptureOutboxCard
+          items={captureOutbox}
+          label="Finance capture"
+          onRetry={(item) => void runCaptureOutboxItem(item)}
+          onDismiss={(id) =>
+            void updateCaptureOutbox(captureOutboxRef.current.filter((item) => item.id !== id))
+          }
+        />
         <CaptureBar
           placeholder="Log spend or income. Try 1,200 fuel @sally"
           mentions={mentions}
