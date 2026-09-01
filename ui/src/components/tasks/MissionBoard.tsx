@@ -1,14 +1,16 @@
-import type { JobContextSetting, SubTask, Task } from '@/types';
-import { cn } from '@/lib/utils';
-import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
-import { Priority } from '@/lib/taskThemes';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+
 import { updateTask } from '@/api/tasks.api';
 import { BossAlertCard } from '@/components/tasks/BossAlertCard';
+import { SubtaskTree } from '@/components/tasks/SubtaskTree';
 import { TaskDifficultyChip } from '@/components/tasks/TaskDifficultyChip';
+import { daysFromNow, formatDate, formatMinutes } from '@/lib/datetime';
+import { Priority } from '@/lib/taskThemes';
+import { cn } from '@/lib/utils';
+import type { JobContextSetting, SubTask, Task } from '@/types';
 
 type BucketId = 'pinned' | 'overdue' | 'soon' | 'week' | 'later' | 'none';
 
@@ -53,13 +55,6 @@ function getDueLabel(task: Task): string {
   if (days === 1) return 'tomorrow';
   if (days <= 7) return `in ${days}d`;
   return formatDate(task.deadline);
-}
-
-function formatCompletedDate(value?: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function dueChipClass(bucket: BucketId): string {
@@ -124,49 +119,16 @@ function SubtaskChecklist({ subtasks }: { subtasks: SubTask[] }) {
   });
 
   return (
-    <ul className="mt-1 flex flex-col">
-      {subtasks.map((st, index) => {
-        const done = st.status === 'completed';
-        const completedDate = formatCompletedDate(st.completedAt);
-        const isLast = index === subtasks.length - 1;
-        return (
-          <li key={st.id} className="relative min-h-[25px] pl-10 text-[12.5px]">
-            <span
-              aria-hidden="true"
-              className={cn('absolute left-2 top-0 w-px bg-ink/15', isLast ? 'h-3' : 'h-full')}
-            />
-            <span
-              aria-hidden="true"
-              className="absolute left-2 top-3 h-3 w-4 -translate-y-full rounded-bl-md border-b border-l border-ink/20"
-            />
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (toggleMutation.isPending) return;
-                toggleMutation.mutate({ id: st.id, nextStatus: done ? 'active' : 'completed' });
-              }}
-              className={cn(
-                'absolute left-6 top-[5px] flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-[4px] border transition-colors',
-                done
-                  ? 'border-ink bg-ink text-white'
-                  : 'border-ink/30 bg-white hover:border-ink/60',
-              )}
-              aria-checked={done}
-              role="checkbox"
-            >
-              {done && <span className="text-[9px] leading-none">✓</span>}
-            </button>
-            <span
-              className={cn('leading-snug', done ? 'text-ink-2/55 line-through' : 'text-ink-2')}
-            >
-              {st.title}
-              {completedDate && <span className="ml-1">done {completedDate}</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
+    <SubtaskTree
+      items={subtasks}
+      busy={toggleMutation.isPending}
+      onToggle={(subtask) =>
+        toggleMutation.mutate({
+          id: subtask.id,
+          nextStatus: subtask.status === 'completed' ? 'active' : 'completed',
+        })
+      }
+    />
   );
 }
 

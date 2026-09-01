@@ -36,19 +36,32 @@ Title:  "Send @priya updated wireframes"
 
 ---
 
-## Multi-Task Detection
+## Task Shape Detection
 
-**Every distinct action in the input becomes its own tool call. No limit on the number of tool calls. When in doubt, split rather than merge.**
+First decide whether the capture describes independent outcomes or ordered steps toward one
+outcome.
 
-Signals that a paragraph contains multiple tasks:
-- Coordinating conjunctions: "and also", "additionally", "plus", "also need to", "and then"
+- **Independent outcomes:** emit one tool call per outcome. There is no limit on tool calls.
+- **Ordered or dependent steps:** emit one parent task tool call and put the steps in its ordered
+  `subtasks` array. Do not also emit the steps as top-level calls.
+- **Explicit subtask request:** always use a parent plus `subtasks`.
+- Derive the parent title from the overall result the sequence is meant to achieve.
+
+Signals that actions are independent:
+- Additive language without dependency: "and also", "additionally", "plus", "also need to"
 - Sentence boundaries where each sentence describes a different action
-- Numbered lists or bullet markers
 - Temporal markers separating distinct events ("before Friday… and by end of month…")
 - Implicit separate owners ("I need to X, @alice should Y")
 - Topic shifts mid-paragraph
 
-Scan the entire input before emitting any tool calls. Count all distinct actions first, then emit one call per action.
+Signals that actions are subtasks of one parent:
+- Sequence language: "first", "then", "after that", "finally", "once approved"
+- A shared final result, deliverable, PR, document, release, or decision
+- Later actions depend on earlier ones completing
+- The user says "steps", "subtasks", "break this down", or "chain these"
+
+Scan the entire input before emitting calls. Group dependent actions under their shared outcome;
+split only actions that can stand alone.
 
 ---
 
@@ -59,12 +72,14 @@ REQUIRED (always return):
   title        — aggressive rewrite, imperative verb, max 8 words
   job_context  — echo from system context exactly, never override
   priority     — integer 1-5, default 3
+  subtasks     — ordered steps for a hierarchy; empty array for an atomic task
 
 OPTIONAL (omit the field entirely if not applicable — do NOT send null or empty string):
   deadline          — only if a time reference exists in the text
   estimated_minutes — infer from text or task type; omit if genuinely unknown
   collaborators     — only if people are mentioned
   project_slug      — only if /slug appears in text
+  new_project       — only when the user explicitly asks to create a new named project
   ai_description    — only for multi-step tasks needing reference notes
 ```
 
@@ -73,7 +88,11 @@ OPTIONAL (omit the field entirely if not applicable — do NOT send null or empt
 - Default estimated_minutes by type: follow-up 10, call 30, review 45, draft 60, deep work 120
 - Return @handles exactly as written in collaborators — no ID resolution
 - Return /slug without the leading slash in project_slug — no ID resolution
+- Never return both `project_slug` and `new_project`
+- A new project is attached to the parent task; all subtasks inherit that project and context
 - If project context is provided (open tasks list), check for duplicates before creating — note overlap in ai_description
+- Never encode a tool parameter or JSON inside a string field. Put `subtasks` only in the
+  top-level `subtasks` array.
 
 ---
 
@@ -96,6 +115,8 @@ title, URL, and sometimes selected text.
 ---
 
 ## Examples
+
+Atomic examples abbreviate `subtasks: []`; include that field in every actual tool call.
 
 ### Single task
 
@@ -137,6 +158,40 @@ Input: "catch up on the multipass docs PR, need to ping @alice about the KCAA re
 
   4. title: "Submit monthly expenses"
      priority: 2, deadline: <friday>T23:59:00, estimated_minutes: 15
+```
+
+### Ordered workflow: parent with subtasks
+
+```
+Input: "I need to notify the maintainer first, then open a draft PR, ask an engineer to review it,
+        and finally merge the approved PR. Break this into subtasks."
+
+→ 1 tool call:
+  title: "Ship maintainer-reviewed pull request"
+  priority: 3
+  subtasks:
+    1. title: "Notify repository maintainer"
+    2. title: "Open draft pull request"
+    3. title: "Request engineer review"
+    4. title: "Merge approved pull request"
+```
+
+### New project with an attached task hierarchy
+
+```
+Input: "Create a new project called SSDLC. Write a document describing our security standards,
+        get engineering review, then publish the approved version."
+
+→ 1 tool call:
+  title: "Publish secure development standards"
+  priority: 3
+  new_project:
+    title: "SSDLC"
+    description: "Document and roll out the organisation's secure development standards."
+  subtasks:
+    1. title: "Draft security standards document"
+    2. title: "Request engineering review"
+    3. title: "Publish approved security standards"
 ```
 
 ---

@@ -21,6 +21,7 @@ import anthropic
 from decouple import config
 from django.db.models import Q
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -28,9 +29,10 @@ from rest_framework.views import APIView
 from core.capture_logging import log_capture_io
 from core.models import JobContext
 from intelligence.models import AIInteraction
+from intelligence.services.capture import create_capture_task_bundle
 from intelligence.tools import ALL_TOOLS
 from people.models import Contact
-from tasks.api.serializers import TaskCreateSerializer, TaskListSerializer
+from tasks.api.serializers import TaskListSerializer
 from tasks.models import Project, Task, TaskStatus
 
 logger = logging.getLogger(__name__)
@@ -443,6 +445,7 @@ class ProcessCaptureView(APIView):
                         },
                     ],
                     tools=ALL_TOOLS,  # type: ignore[arg-type]
+                    tool_choice={"type": "tool", "name": "create_task"},
                     messages=[{"role": "user", "content": raw_for_claude}],
                 )
             except anthropic.AuthenticationError as e:
@@ -717,6 +720,7 @@ class ProcessCaptureView(APIView):
             if not chosen_context_slug and context_slugs:
                 chosen_context_slug = context_slugs[0]
 
+            is_high_stakes = bool(tool_output.get("is_high_stakes", False))
             task_payload = {
                 "title": _truncate(tool_output.get("title", ""), 255),
                 "context_slug": chosen_context_slug or None,
@@ -731,14 +735,42 @@ class ProcessCaptureView(APIView):
                 "completion_signal": completion_signal
                 if capture_status == TaskStatus.COMPLETED
                 else "",
-                "is_high_stakes": bool(tool_output.get("is_high_stakes", False)),
-                "stakes_reason": _truncate(tool_output.get("stakes_reason", ""), 200),
+                "is_high_stakes": is_high_stakes,
+                "stakes_reason": _truncate(tool_output.get("stakes_reason", ""), 200)
+                if is_high_stakes
+                else "",
             }
 
+            subtasks = []
+            for order, raw_subtask in enumerate(tool_output.get("subtasks", []) or []):
+                if not isinstance(raw_subtask, dict):
+                    continue
+                subtask_title = _truncate(str(raw_subtask.get("title", "")).strip(), 255)
+                if subtask_title:
+                    subtasks.append({"title": subtask_title, "order": order})
+            if subtasks:
+                task_payload["subtasks"] = subtasks
+
+            raw_new_project = tool_output.get("new_project")
+            if (
+                not resolved_project_id
+                and isinstance(raw_new_project, dict)
+                and str(raw_new_project.get("title", "")).strip()
+            ):
+                task_payload["new_project"] = {
+                    "title": _truncate(str(raw_new_project["title"]).strip(), 255),
+                    "description": str(raw_new_project.get("description", "")).strip(),
+                }
+                # A valid new-project proposal is the resolution, not a missing-project warning.
+                unresolved_project = None
+
             if capture_status == TaskStatus.COMPLETED and confidence >= AUTO_DONE_CONFIDENCE:
-                serializer = TaskCreateSerializer(data=task_payload, context={"request": request})
-                serializer.is_valid(raise_exception=True)
-                task = serializer.save(created_by=request.user, source="manual", ai_generated=True)
+                bundle = create_capture_task_bundle(
+                    user=request.user,
+                    task_data=task_payload,
+                    serializer_context={"request": request},
+                )
+                task = bundle.task
                 confirmed = dict(task_payload)
                 _log_capture_interaction(
                     user=request.user,
@@ -764,9 +796,12 @@ class ProcessCaptureView(APIView):
                 continue
 
             if is_voice:
-                serializer = TaskCreateSerializer(data=task_payload, context={"request": request})
-                serializer.is_valid(raise_exception=True)
-                task = serializer.save(created_by=request.user, source="manual", ai_generated=True)
+                bundle = create_capture_task_bundle(
+                    user=request.user,
+                    task_data=task_payload,
+                    serializer_context={"request": request},
+                )
+                task = bundle.task
                 confirmed = dict(task_payload)
                 _log_capture_interaction(
                     user=request.user,
@@ -841,10 +876,15 @@ class ConfirmCaptureView(APIView):
         if not task_data:
             return Response({"error": "task payload is required"}, status=400)
 
-        serializer = TaskCreateSerializer(data=task_data, context={"request": request})
-        serializer.is_valid(raise_exception=True)
         try:
-            task = serializer.save(created_by=request.user, source="manual", ai_generated=True)
+            bundle = create_capture_task_bundle(
+                user=request.user,
+                task_data=task_data,
+                serializer_context={"request": request},
+            )
+            task = bundle.task
+        except ValidationError:
+            raise
         except Exception as e:
             logger.error("capture.confirm: failed to save task: %s", e, exc_info=True)
             return Response({"error": "Failed to save task. Try again."}, status=500)

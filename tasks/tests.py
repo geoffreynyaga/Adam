@@ -1,4 +1,5 @@
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -13,7 +14,7 @@ from mixer.backend.django import mixer
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
 
-from tasks.models import Task, TaskStatus
+from tasks.models import Project, Task, TaskStatus
 
 User = get_user_model()
 
@@ -315,6 +316,169 @@ class CaptureAutoDoneTest(APITestCase):
         task = Task.objects.get(created_by=self.user)
         self.assertEqual(task.status, "active")
         self.assertEqual(task.title, "Captured: close the PR for project docs")
+
+
+class CaptureHierarchyTest(APITestCase):
+    def setUp(self):
+        from core.models import JobContext
+
+        self.user = make_user(email="capture-hierarchy@example.com")
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+        self.context = JobContext.objects.create(
+            slug="capture-canonical",
+            name="Capture Canonical",
+            created_by=self.user,
+        )
+
+    def _task_payload(self):
+        return {
+            "title": "Publish secure development standards",
+            "context_slug": self.context.slug,
+            "priority": 3,
+            "estimated_minutes": 120,
+            "collaborator_ids": [],
+            "project_id": None,
+            "status": "active",
+            "new_project": {
+                "title": "SSDLC",
+                "description": "Define and publish secure development standards.",
+            },
+            "subtasks": [
+                {"title": "Draft security standards document"},
+                {"title": "Request engineering review"},
+                {"title": "Publish approved standards"},
+            ],
+        }
+
+    def test_confirm_creates_project_parent_and_ordered_subtasks(self):
+        response = self.client.post(
+            reverse("capture-confirm"),
+            {
+                "task": self._task_payload(),
+                "claude_output": {},
+                "raw": "Create the SSDLC project and write our security standards.",
+                "job_context": self.context.slug,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        project = Project.objects.get(created_by=self.user, title="SSDLC")
+        parent = Task.top_level.get(created_by=self.user)
+        self.assertEqual(parent.project, project)
+        self.assertEqual(parent.context, self.context)
+        self.assertTrue(parent.ai_generated)
+        self.assertEqual(
+            list(parent.subtasks.order_by("order").values_list("title", "order")),
+            [
+                ("Draft security standards document", 0),
+                ("Request engineering review", 1),
+                ("Publish approved standards", 2),
+            ],
+        )
+        self.assertTrue(
+            all(
+                child.project_id == project.pk
+                and child.context_id == self.context.pk
+                and child.ai_generated
+                for child in parent.subtasks.all()
+            )
+        )
+        self.assertEqual(len(response.data["subtasks"]), 3)
+
+    def test_confirm_reuses_matching_project(self):
+        existing = Project.objects.create(
+            title="SSDLC",
+            context=self.context,
+            created_by=self.user,
+        )
+
+        response = self.client.post(
+            reverse("capture-confirm"),
+            {"task": self._task_payload(), "job_context": self.context.slug},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(Project.objects.filter(created_by=self.user, title="SSDLC").count(), 1)
+        self.assertEqual(Task.top_level.get(created_by=self.user).project, existing)
+
+    def test_invalid_subtask_does_not_create_any_part_of_bundle(self):
+        payload = self._task_payload()
+        payload["subtasks"] = [{"title": ""}]
+
+        response = self.client.post(
+            reverse("capture-confirm"),
+            {"task": payload, "job_context": self.context.slug},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Project.objects.filter(created_by=self.user).exists())
+        self.assertFalse(Task.objects.filter(created_by=self.user).exists())
+
+    def test_process_preserves_hierarchy_and_forces_strict_capture_tool(self):
+        tool_input = {
+            "title": "Ship maintainer-reviewed pull request",
+            "job_context": self.context.slug,
+            "priority": 3,
+            "status": "active",
+            "confidence": 0.96,
+            "is_high_stakes": False,
+            "stakes_reason": '<parameter name="subtasks">should not leak</parameter>',
+            "new_project": {"title": "Maintainer workflow"},
+            "subtasks": [
+                {"title": "Notify repository maintainer"},
+                {"title": "Open draft pull request"},
+                {"title": "Request engineer review"},
+                {"title": "Merge approved pull request"},
+            ],
+        }
+        message = SimpleNamespace(
+            content=[SimpleNamespace(type="tool_use", name="create_task", input=tool_input)],
+            stop_reason="tool_use",
+        )
+
+        def test_config(key, default=None, cast=None):
+            if key == "IS_CLAUDE_TESTING":
+                return False
+            if key == "ANTHROPIC_API_KEY":
+                return "test-key"
+            return default
+
+        with (
+            patch("intelligence.api.capture_views.config", side_effect=test_config),
+            patch("intelligence.api.capture_views.anthropic.Anthropic") as anthropic_client,
+        ):
+            anthropic_client.return_value.messages.create.return_value = message
+            response = self.client.post(
+                reverse("capture-process"),
+                {
+                    "raw": "Notify the maintainer, open a draft PR, get review, then merge it.",
+                    "job_context": self.context.slug,
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["previews"]), 1)
+        preview_task = response.data["previews"][0]["task"]
+        self.assertEqual(len(preview_task["subtasks"]), 4)
+        self.assertEqual(preview_task["new_project"]["title"], "Maintainer workflow")
+        self.assertEqual(preview_task["stakes_reason"], "")
+        call_kwargs = anthropic_client.return_value.messages.create.call_args.kwargs
+        self.assertEqual(call_kwargs["tool_choice"], {"type": "tool", "name": "create_task"})
+        self.assertTrue(call_kwargs["tools"][0]["strict"])
+        self.assertFalse(call_kwargs["tools"][0]["input_schema"]["additionalProperties"])
+
+    def test_strict_capture_schema_requires_subtasks_container(self):
+        """Strict sampling must not let hierarchy data escape into a string field."""
+        from intelligence.tools import CREATE_TASK_TOOL
+
+        schema = CREATE_TASK_TOOL["input_schema"]
+
+        self.assertIn("subtasks", schema["required"])
 
 
 class SubTaskCreateTest(APITestCase):
