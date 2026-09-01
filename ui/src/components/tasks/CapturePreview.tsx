@@ -9,18 +9,19 @@
  * Discard → POST /api/capture/discard/
  */
 
-import { AnimatePresence, motion } from 'framer-motion';
-import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
-import type { JobContext, JobContextSetting } from '@/types';
-import { applyWikilinks } from '@/components/WikiLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
+import { useState } from 'react';
 
+import { CapturePreviewItem, confirmCapture, discardCapture } from '@/api/capture.api';
+import { getJobContexts } from '@/api/contexts.api';
+import { SubtaskTree } from '@/components/tasks/SubtaskTree';
 import { Markdown } from '@/components/ui/Markdown';
 import { SwitchRow } from '@/components/ui/SwitchRow';
-import { cn } from '@/lib/utils';
-import { getJobContexts } from '@/api/contexts.api';
+import { applyWikilinks } from '@/components/WikiLink';
 import { Priority, getShirtSize, getThemeTier } from '@/lib/taskThemes';
-import { useState } from 'react';
+import { cn } from '@/lib/utils';
+import type { JobContext, JobContextSetting } from '@/types';
 
 // ─── Priority labels ───────────────────────────────────────────────────────────
 
@@ -76,6 +77,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['projects'] });
       onDismiss();
     },
   });
@@ -152,6 +154,39 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           />
         </div>
 
+        {item.task.new_project && (
+          <div className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-orange-500">
+              New project
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-stone-800">
+              {item.task.new_project.title}
+            </p>
+            {item.task.new_project.description && (
+              <p className="mt-0.5 text-xs text-stone-600">{item.task.new_project.description}</p>
+            )}
+          </div>
+        )}
+
+        {!!item.task.subtasks?.length && (
+          <div aria-label={`${item.task.subtasks.length} proposed subtasks`}>
+            <div className="mb-1.5 flex items-center gap-2">
+              <span className="text-xs font-medium text-ink-2">Proposed flow</span>
+              <div className="h-px flex-1 bg-ink/10" aria-hidden="true" />
+              <span className="font-mono text-[10.5px] tracking-[0.04em] text-ink-2/75">
+                0/{item.task.subtasks.length}
+              </span>
+            </div>
+            <SubtaskTree
+              items={item.task.subtasks.map((subtask, index) => ({
+                id: `preview-${index}`,
+                title: subtask.title,
+                status: 'active',
+              }))}
+            />
+          </div>
+        )}
+
         <div className="flex gap-3">
           {/* Priority */}
           <div className="flex-1">
@@ -222,9 +257,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
           <SwitchRow
             title={isHighStakes ? 'Flagged' : 'High-stakes'}
             description={
-              isHighStakes
-                ? 'Real downside if this slips.'
-                : 'Flag if slipping has real downside.'
+              isHighStakes ? 'Real downside if this slips.' : 'Flag if slipping has real downside.'
             }
             checked={isHighStakes}
             onCheckedChange={setIsHighStakes}
@@ -280,7 +313,11 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
             }
             className="px-4 py-1.5 bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
           >
-            {confirmMutation.isPending ? 'Saving…' : 'Confirm'}
+            {confirmMutation.isPending
+              ? 'Saving…'
+              : item.task.new_project || item.task.subtasks?.length
+                ? 'Confirm all'
+                : 'Confirm'}
           </button>
         </div>
 

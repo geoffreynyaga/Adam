@@ -8,13 +8,16 @@ resolves /slugs -> Project IDs, then validates through DRF serializers.
 
 CREATE_TASK_TOOL = {
     "name": "create_task",
+    "strict": True,
     "description": (
         "Create a structured task from the user's capture note. "
         "Return @handles and /slugs exactly as written - never resolve them to IDs. "
         "If a voice capture includes the phrase 'Hey Adam', treat it as the user addressing "
         "the assistant/LLM or as a wake phrase, not as a person, collaborator, or task content. "
-        "Call this tool ONCE PER DISTINCT ACTION - emit as many calls as needed, no limit. "
-        "When in doubt whether two actions are separate tasks, split them."
+        "Call this tool once per independent outcome. When several actions are ordered steps "
+        "toward one outcome, create ONE parent task and put the steps in its subtasks array; "
+        "do not emit duplicate top-level calls for those steps. Always include subtasks: use an "
+        "empty array for an atomic task. Emit separate calls only for actions that can stand alone."
     ),
     "input_schema": {
         "type": "object",
@@ -41,8 +44,6 @@ CREATE_TASK_TOOL = {
             },
             "priority": {
                 "type": "integer",
-                "minimum": 1,
-                "maximum": 5,
                 "description": (
                     "1 = highest urgency, 5 = lowest. Score by consequence + time pressure. "
                     "Do NOT default to 3 — judge each capture by its actual content. "
@@ -101,6 +102,52 @@ CREATE_TASK_TOOL = {
                     "Omit field entirely if no project is clearly referenced."
                 ),
             },
+            "new_project": {
+                "type": "object",
+                "description": (
+                    "Create and attach a new project only when the user explicitly asks for a "
+                    "new project (for example, 'put this in a new project called SSDLC'). "
+                    "Use project_slug instead when the user refers to a Known Project. Never set "
+                    "both project_slug and new_project."
+                ),
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "description": "The project name requested by the user. Max 255 characters.",
+                    },
+                    "description": {
+                        "type": "string",
+                        "description": (
+                            "A concise description of the project's intended outcome, grounded in "
+                            "the capture. Omit when the capture provides no useful description."
+                        ),
+                    },
+                },
+                "required": ["title"],
+                "additionalProperties": False,
+            },
+            "subtasks": {
+                "type": "array",
+                "description": (
+                    "Ordered, concrete steps required to complete this parent task. Use this when "
+                    "the capture describes a sequence, explicitly asks for subtasks, or contains "
+                    "dependent actions toward one outcome. Preserve dependency order. Each title "
+                    "must start with an imperative verb and be no more than 8 words. Return an "
+                    "empty array for a genuinely atomic task. Never place subtask JSON in a string "
+                    "field."
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {
+                            "type": "string",
+                            "description": "Concise imperative subtask title. Max 8 words.",
+                        }
+                    },
+                    "required": ["title"],
+                    "additionalProperties": False,
+                },
+            },
             "ai_description": {
                 "type": "string",
                 "description": (
@@ -144,8 +191,6 @@ CREATE_TASK_TOOL = {
             },
             "confidence": {
                 "type": "number",
-                "minimum": 0,
-                "maximum": 1,
                 "description": (
                     "Confidence that the task status is correct. Use >=0.85 only when the wording clearly says the "
                     "work already happened. Use lower confidence for ambiguous tense or mixed notes."
@@ -174,8 +219,37 @@ CREATE_TASK_TOOL = {
                 ),
             },
         },
-        "required": ["title", "job_context", "priority"],
+        "required": ["title", "job_context", "priority", "subtasks"],
+        "additionalProperties": False,
     },
+    "input_examples": [
+        {
+            "title": "Publish secure development standards",
+            "job_context": "canonical",
+            "priority": 3,
+            "estimated_minutes": 120,
+            "new_project": {
+                "title": "SSDLC",
+                "description": "Document and roll out the organisation's secure development standards.",
+            },
+            "subtasks": [
+                {"title": "Draft security standards document"},
+                {"title": "Request engineering review"},
+                {"title": "Publish approved security standards"},
+            ],
+            "status": "active",
+            "confidence": 0.96,
+        },
+        {
+            "title": "Review authentication pull request",
+            "job_context": "canonical",
+            "priority": 3,
+            "project_slug": "platform-security",
+            "subtasks": [],
+            "status": "active",
+            "confidence": 0.95,
+        },
+    ],
 }
 
 CREATE_TRANSACTION_TOOL = {

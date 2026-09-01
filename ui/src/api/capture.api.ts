@@ -1,9 +1,11 @@
-import { post } from './utils';
 import type { JobContext } from '@/types';
+
+import { post } from './utils';
 
 export interface CaptureTaskPreview {
   title: string;
-  job_context: JobContext;
+  context_slug?: JobContext | null;
+  job_context?: JobContext;
   priority: 1 | 2 | 3 | 4 | 5;
   deadline?: string | null;
   estimated_minutes: number;
@@ -15,6 +17,8 @@ export interface CaptureTaskPreview {
   completion_signal?: string;
   is_high_stakes?: boolean;
   stakes_reason?: string;
+  subtasks?: { title: string; order?: number }[];
+  new_project?: { title: string; description?: string };
 }
 
 export interface CaptureWarnings {

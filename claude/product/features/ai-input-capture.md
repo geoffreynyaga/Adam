@@ -84,7 +84,9 @@ If the slug doesn't match any project, it is flagged in the preview as unresolve
 | No urgency signal | Infer from content weight — compliance deadline > casual reminder |
 | `30 mins`, `quick call`, `half a day` | Convert to `estimated_minutes` integer |
 | No duration | Infer by task type: follow-up 10 min, call 30 min, review 45 min, draft 60 min |
-| Multiple distinct actions | Return one tool call per action |
+| Multiple independent outcomes | Return one tool call per outcome |
+| Ordered/dependent actions toward one outcome | Return one parent call with an ordered `subtasks` array |
+| Explicit request for a new named project | Return `new_project`; confirmation creates it and attaches the hierarchy |
 | Project context provided | Use open tasks list to avoid duplicating existing work |
 
 ---
