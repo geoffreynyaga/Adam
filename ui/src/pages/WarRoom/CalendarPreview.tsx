@@ -1,13 +1,9 @@
-import { format, startOfDay, endOfDay } from 'date-fns';
+import { endOfDay, format, startOfDay } from 'date-fns';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { Meeting, getMeetingDetail, getMeetings, getMeetingSuggestions } from '@/api/calendar.api';
+import { getMeetingDetail, getMeetings, getMeetingSuggestions } from '@/api/calendar.api';
 import { EventDetailPanel } from '@/components/calendar/EventDetailPanel';
-
-function notesFileName(path: string): string {
-  return path.split('/').pop() ?? path;
-}
 
 export function CalendarPreview() {
   const [selectedMeetingId, setSelectedMeetingId] = useState<number | null>(null);
@@ -43,103 +39,46 @@ export function CalendarPreview() {
 
   return (
     <>
-      <div
-        className="relative overflow-hidden border border-ink/10 rounded-[18px] p-4"
-        style={{
-          background: 'linear-gradient(160deg, rgba(228,236,243,.85), rgba(255,255,255,.55))',
-          backdropFilter: 'blur(14px)',
-          WebkitBackdropFilter: 'blur(14px)',
-        }}
-      >
-        <p className="eyebrow mb-3">Today</p>
+      <section>
+        <h2 className="mb-3 text-[13px] font-medium text-ink-2">Meetings</h2>
 
-        {isLoading && (
-          <div className="space-y-1.5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-10 bg-white/60 rounded-md animate-pulse" />
-            ))}
-          </div>
-        )}
+        {isLoading && <div className="h-10 w-1/3 bg-paper-2" />}
 
         {!isLoading && sorted.length === 0 && (
-          <p
-            className="text-mute italic px-1 py-1"
-            style={{ fontFamily: 'Fraunces, ui-serif', fontSize: 16 }}
-          >
-            No meetings today.
-          </p>
+          <p className="border-t border-rule pt-3 text-[15px] text-ink-2">None today.</p>
         )}
 
-        {!isLoading && sorted.length > 0 && (
-          <div className="space-y-1.5">
-            {sorted.map((meeting) => {
-              const startDate = new Date(meeting.starts_at);
-              const timeFmt = !isNaN(startDate.getTime()) ? format(startDate, 'HH:mm') : '';
-              const dotColor = meeting.job_context?.color_hex ?? '#78716c';
-              const pendingCount = pendingByMeeting[meeting.id] ?? 0;
-              return (
-                <button
-                  key={meeting.id}
-                  onClick={() => setSelectedMeetingId(meeting.id)}
-                  className="w-full flex items-start gap-3 bg-white/55 hover:bg-white border border-ink/[0.08] rounded-[10px] px-3 py-2.5 text-left transition-colors"
-                >
-                  <span
-                    className="mt-1 w-1.5 h-1.5 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: dotColor }}
-                  />
-                  <span
-                    className="text-[11px] text-ink-2 w-12 flex-shrink-0 mt-px font-medium"
-                    style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-                  >
-                    {timeFmt}
+        {!isLoading &&
+          sorted.map((meeting) => {
+            const pending = pendingByMeeting[meeting.id] ?? 0;
+            return (
+              <button
+                key={meeting.id}
+                type="button"
+                onClick={() => setSelectedMeetingId(meeting.id)}
+                className="group grid w-full grid-cols-[64px_1fr] gap-x-5 border-t border-rule py-3 text-left transition-colors duration-150 hover:border-rule-2"
+              >
+                <span className="measure pt-px text-[13px] text-ink-2">
+                  {format(new Date(meeting.starts_at), 'HH:mm')}
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[15px] font-medium text-sumi transition-colors duration-150 group-hover:text-primary">
+                    {meeting.title}
                   </span>
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-[13px] text-ink truncate">{meeting.title}</span>
-                    {meeting.notes_file_path && (
-                      <span className="block text-[10px] text-mute font-mono truncate mt-0.5">
-                        {notesFileName(meeting.notes_file_path)}
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex items-center gap-1.5 flex-shrink-0 mt-px">
-                    {meeting.is_cancelled && (
-                      <span className="text-[10px] text-stone-400 line-through">Cancelled</span>
-                    )}
-                    {pendingCount > 0 && (
-                      <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold">
-                        {pendingCount}
-                      </span>
-                    )}
-                    {meeting.notes_saved_at && (
-                      <span className="text-[10px] text-green-600 font-medium">Notes</span>
-                    )}
-                    {meeting.meeting_url && (
-                      <svg
-                        width="11"
-                        height="11"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="text-stone-300"
-                      >
-                        <polygon points="23 7 16 12 23 17 23 7" />
-                        <rect x="1" y="5" width="15" height="14" rx="2" ry="2" />
-                      </svg>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                  {pending > 0 && (
+                    <span className="measure mt-1 block text-[13px] text-ink-2">
+                      {pending === 1 ? '1 action item' : `${pending} action items`}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+      </section>
 
-      {selectedMeetingId !== null && (selectedMeeting || detailLoading) && (
+      {selectedMeeting && (
         <EventDetailPanel
-          event={selectedMeeting ?? ({ id: selectedMeetingId } as Meeting)}
+          event={selectedMeeting}
           isLoading={detailLoading}
           onClose={() => setSelectedMeetingId(null)}
         />

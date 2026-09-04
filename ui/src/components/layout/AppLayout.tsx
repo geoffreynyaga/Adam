@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Orbs } from './Orbs';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { BrandLogo } from '@/components/ui/BrandLogo';
@@ -8,8 +7,7 @@ export function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="relative flex h-[100dvh] w-full max-w-full overflow-hidden">
-      <Orbs />
+    <div className="relative flex h-[100dvh] w-full max-w-full overflow-hidden bg-paper">
       {/* Desktop sidebar — always visible */}
       <div className="hidden md:flex">
         <Sidebar />
@@ -31,10 +29,10 @@ export function AppLayout() {
       {/* Main content */}
       <div className="flex-1 overflow-y-auto md:overflow-hidden flex flex-col min-w-0">
         {/* Mobile top bar */}
-        <div className="md:hidden flex items-center gap-3 px-4 py-3 bg-white border-b border-stone-200 flex-shrink-0">
+        <div className="md:hidden flex items-center gap-3 px-4 py-3 bg-paper border-b border-rule flex-shrink-0">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="text-stone-600 hover:text-stone-900 transition-colors p-1 -ml-1"
+            className="text-ink-2 hover:text-sumi transition-colors p-1 -ml-1"
             aria-label="Open menu"
           >
             <svg

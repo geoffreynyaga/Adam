@@ -1,4 +1,3 @@
-import { StaleItemRow } from '@/components/tasks/StaleItemRow';
 import type { Task } from '@/types';
 
 interface StaleItemsSectionProps {
@@ -11,76 +10,30 @@ function daysSince(iso: string): number {
 }
 
 export function StaleItemsSection({ tasks, onTaskClick }: StaleItemsSectionProps) {
-  return (
-    <section
-      className="mt-8 px-5 py-5 md:px-6 md:py-5 border rounded-[20px] backdrop-blur-[10px]"
-      style={{
-        background: 'linear-gradient(180deg, rgba(229,237,223,.65), rgba(229,237,223,.85))',
-        borderColor: 'rgba(90,138,110,.18)',
-      }}
-    >
-      <div className="flex items-center justify-between gap-4">
-        <h3
-          className="m-0 text-[#3F5944]"
-          style={{
-            fontFamily: 'Fraunces, ui-serif',
-            fontWeight: 300,
-            fontSize: 24,
-            fontVariationSettings: '"opsz" 144, "SOFT" 80',
-          }}
-        >
-          Going{' '}
-          <em className="not-italic" style={{ fontStyle: 'italic', color: '#5A8A6E', fontWeight: 400 }}>
-            stale
-          </em>
-          .{' '}
-          {tasks.length > 0 && (
-            <span
-              className="ml-2 inline-block text-[#5A8A6E]"
-              style={{
-                fontFamily: 'Caveat, cursive',
-                fontSize: 18,
-                fontWeight: 500,
-                transform: 'rotate(-1deg)',
-              }}
-            >
-              they want a verdict
-            </span>
-          )}
-        </h3>
-        {tasks.length > 0 && (
-          <span
-            className="text-[11px] tracking-[.1em] text-[#5A8A6E] font-medium"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-          >
-            {tasks.length} {tasks.length === 1 ? 'ITEM' : 'ITEMS'}
-          </span>
-        )}
-      </div>
+  if (!tasks.length) return null;
 
-      {tasks.length === 0 ? (
-        <p
-          className="mt-3 text-[#5A8A6E]/70 italic"
-          style={{ fontFamily: 'Fraunces, ui-serif', fontSize: 16 }}
-        >
-          Nothing going stale. Good.
-        </p>
-      ) : (
-        <div className="flex flex-col gap-0.5 mt-4">
-          {tasks.map(task => (
-            <StaleItemRow
-              key={task.id}
-              onClick={() => onTaskClick?.(task)}
-              item={{
-                taskId: task.id,
-                title: task.title,
-                jobContext: task.jobContext,
-                daysSinceTouch: daysSince(task.createdAt),
-              }}
-            />
-          ))}
-        </div>
-      )}
+  return (
+    <section>
+      <h2 className="mb-3 text-[13px] font-medium text-ink-2">Set aside</h2>
+
+      {tasks.map((task) => {
+        const days = daysSince(task.createdAt);
+        return (
+          <button
+            key={task.id}
+            type="button"
+            onClick={() => onTaskClick?.(task)}
+            className="group grid w-full grid-cols-[1fr_auto] items-baseline gap-x-5 border-t border-rule py-3 text-left transition-colors duration-150 hover:border-rule-2"
+          >
+            <span className="min-w-0 truncate text-[15px] text-ink-2 transition-colors duration-150 group-hover:text-sumi">
+              {task.title}
+            </span>
+            <span className="measure text-[13px] text-mute">
+              {days === 1 ? '1 day old' : `${days} days old`}
+            </span>
+          </button>
+        );
+      })}
     </section>
   );
 }

@@ -9,109 +9,65 @@ interface BalanceSectionProps {
   breakdown: ContextEntry[];
 }
 
-const CTX_COLOR: Record<string, string> = {
-  canonical: '#E8540D',
-  precision_drones: '#6E66C9',
-  personal: '#5A8A6E',
+// Contexts carry no color here; the rule treatment distinguishes them, matching
+// the fold rows. Share of the week is stated as share of total work, not as a
+// completion rate mislabelled as balance.
+const CONTEXT_DASH: Record<string, string | undefined> = {
+  canonical: undefined,
+  precision_drones: '3 2',
+  personal: '1 2',
 };
 
-function ctxColor(slug: string): string {
-  return CTX_COLOR[slug] ?? '#8A8499';
-}
-
-function tiltLine(rows: { name: string; pct: number }[]): string | null {
-  if (rows.length < 2) return null;
-  const sorted = [...rows].sort((a, b) => b.pct - a.pct);
-  const top = sorted[0];
-  const bottom = sorted[sorted.length - 1];
-  if (top.pct === 0) return null;
-  return `tilt: ${Math.round(top.pct * 100)}% ${top.name.toLowerCase()}, ${Math.round(bottom.pct * 100)}% ${bottom.name.toLowerCase()}`;
-}
-
 export function BalanceSection({ breakdown }: BalanceSectionProps) {
-  if (!breakdown.length) return null;
+  const rows = breakdown.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    total: c.completed + c.active,
+    completed: c.completed,
+  }));
 
-  const rows = breakdown.map(b => {
-    const total = b.completed + b.active;
-    const pct = total > 0 ? b.completed / total : 0;
-    return { ...b, total, pct };
-  });
-
-  const tilt = tiltLine(rows);
+  const grandTotal = rows.reduce((sum, r) => sum + r.total, 0);
+  if (!grandTotal) return null;
 
   return (
-    <section
-      className="card-frost px-5 py-5 md:px-6 md:py-5"
-      style={{ borderRadius: 20 }}
-    >
-      <div className="flex flex-col items-start gap-2 mb-2 md:flex-row md:justify-between md:gap-4">
-        <div className="min-w-0 w-full md:w-auto">
-          <p className="eyebrow">Dual-job balance · this week</p>
-          <h3
-            className="mt-1 text-ink m-0 max-w-none md:max-w-[19rem]"
-            style={{ fontFamily: 'Fraunces, ui-serif', fontSize: 22, lineHeight: 1.25, fontWeight: 400 }}
-          >
-            The two flags you carry, and the third you keep dropping.
-          </h3>
-        </div>
-        {tilt && (
-          <span
-            className="text-primary flex-shrink-0 self-start md:self-auto"
-            style={{
-              fontFamily: 'Caveat, cursive',
-              fontSize: 18,
-              fontWeight: 500,
-              transform: 'rotate(-1deg)',
-              display: 'inline-block',
-            }}
-          >
-            {tilt}
-          </span>
-        )}
-      </div>
+    <section>
+      <h2 className="mb-3 text-[13px] font-medium text-ink-2">Where the week went</h2>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-4">
-        {rows.map(row => {
-          const c = ctxColor(row.slug);
-          return (
-            <div key={row.slug} className="flex flex-col gap-2">
-              <div
-                className="flex items-center gap-2 text-[10.5px] tracking-[.1em] uppercase font-medium text-ink-2"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+      {rows.map((row) => {
+        const share = Math.round((row.total / grandTotal) * 100);
+        return (
+          <div
+            key={row.slug}
+            className="grid grid-cols-[1fr_auto] items-baseline gap-x-5 border-t border-rule py-3"
+          >
+            <p className="flex min-w-0 items-center gap-2.5 text-[15px] text-sumi">
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="1"
+                viewBox="0 0 18 1"
+                className="flex-shrink-0 text-ink-2"
+                preserveAspectRatio="none"
               >
-                <span className="w-2 h-2 rounded-[2px]" style={{ background: c }} />
-                {row.name}
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span
-                  className="text-ink leading-none"
-                  style={{
-                    fontFamily: 'Fraunces, ui-serif',
-                    fontWeight: 300,
-                    fontSize: 24,
-                    fontVariationSettings: '"opsz" 144',
-                  }}
-                >
-                  {row.completed}
-                  <span className="text-mute"> / {row.total}</span>
-                </span>
-                <span
-                  className="text-[11px] text-mute font-medium"
-                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
-                >
-                  {Math.round(row.pct * 100)}% defeated
-                </span>
-              </div>
-              <div className="h-1.5 rounded-[3px] bg-ink/[0.06] overflow-hidden">
-                <div
-                  className="h-full rounded-[3px] transition-[width]"
-                  style={{ width: `${row.pct * 100}%`, background: c, transitionDuration: '1200ms' }}
+                <line
+                  x1="0"
+                  y1="0.5"
+                  x2="18"
+                  y2="0.5"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  strokeDasharray={CONTEXT_DASH[row.slug]}
                 />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+              </svg>
+              <span className="truncate">{row.name}</span>
+            </p>
+            <p className="measure text-[13px] text-ink-2">
+              <span className="text-sumi">{share}%</span> of the week ·{' '}
+              {row.completed} of {row.total} done
+            </p>
+          </div>
+        );
+      })}
     </section>
   );
 }
