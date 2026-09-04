@@ -186,9 +186,8 @@ export function Sidebar({ onClose }: SidebarProps) {
 
   return (
     <aside
-      className="relative z-10 flex flex-col flex-shrink-0 w-56 h-full px-4 py-5 border-r border-ink/10 backdrop-blur-md"
+      className="relative z-10 flex flex-col flex-shrink-0 w-56 h-full px-4 py-5 border-r border-rule bg-paper"
       style={{
-        background: 'linear-gradient(180deg, rgba(255,255,255,.45) 0%, rgba(255,255,255,.20) 100%)',
       }}
     >
       {/* Brand */}
@@ -217,13 +216,13 @@ export function Sidebar({ onClose }: SidebarProps) {
             onClick={onClose}
             className={({ isActive }) =>
               cn(
-                'relative flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[13.5px] transition-all duration-300',
+                'relative flex items-center gap-3 px-3 py-2 text-[14px] transition-colors duration-150',
                 isActive
-                  ? 'text-ink bg-white/[0.78] shadow-[0_1px_0_rgba(42,36,64,.06),0_8px_22px_-12px_rgba(42,36,64,.18)] before:absolute before:left-[-16px] before:top-[9px] before:bottom-[9px] before:w-[3px] before:rounded-[2px] before:bg-primary before:content-[""]'
-                  : 'text-ink-2/80 hover:bg-white/[0.55] hover:text-ink'
+                  ? 'text-sumi font-medium before:absolute before:left-[-16px] before:top-[7px] before:bottom-[7px] before:w-[2px] before:bg-primary before:content-[""]'
+                  : 'text-ink-2 hover:text-sumi'
               )
             }
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             <span className="inline-flex items-center justify-center w-4 h-4 opacity-85">{icon}</span>
             {label}
@@ -237,22 +236,22 @@ export function Sidebar({ onClose }: SidebarProps) {
           <span
             className="flex items-center justify-center flex-shrink-0 rounded-full w-[30px] h-[30px] text-ink"
             style={{
-              background: 'linear-gradient(135deg, #C8B6D8, #FBD3B5)',
-              fontFamily: 'Fraunces, ui-serif',
+              background: '#EDEDE9',
+              fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
               fontSize: 14,
               fontWeight: 500,
             }}
           >
             {initial}
           </span>
-          <span className="text-[13px] text-ink truncate" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          <span className="text-[13px] text-ink truncate" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
             {me?.first_name || '…'}
           </span>
         </div>
         <button
           onClick={signOut}
-          className="flex items-center gap-3 px-3 py-2 text-[13px] rounded-[10px] text-ink-2/70 hover:bg-white/[0.55] hover:text-ink transition-colors"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          className="flex items-center gap-3 px-3 py-2 text-[14px] text-ink-2 hover:text-sumi transition-colors"
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         >
           <span className="inline-flex items-center justify-center w-4 h-4 opacity-85">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
