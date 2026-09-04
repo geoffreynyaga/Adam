@@ -245,7 +245,7 @@ export function TimerActive() {
         <div className="flex justify-end w-full -mb-2">
           <button
             onClick={() => setMoodSheetOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-1 text-xs text-ink-2 border border-ink/15 rounded-full hover:border-ink/20 hover:bg-white/40 transition-colors"
+            className="flex items-center gap-1.5 px-3 py-1 text-xs text-ink-2 border border-ink/15 rounded-full hover:border-ink/20 hover:bg-surface transition-colors"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
@@ -285,7 +285,7 @@ export function TimerActive() {
                   placeholder="Anything worth remembering about this block?"
                   rows={1}
                   style={{ maxHeight: '4.5rem', resize: 'none', overflow: 'auto', fieldSizing: 'content' } as React.CSSProperties}
-                  className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 pr-9 text-xs text-ink-2 outline-none focus:border-stone-400"
+                  className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 pr-9 text-xs text-ink-2 outline-none focus:border-stone-400"
                 />
                 {notes.trim() && (
                   <button

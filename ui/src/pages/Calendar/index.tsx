@@ -164,7 +164,7 @@ export function Calendar() {
       return {
         style: {
           backgroundColor: 'rgba(255,255,255,.55)',
-          color: meetingIsh ? '#3D3656' : STAGED_COLOR,
+          color: meetingIsh ? '#6E6B66' : STAGED_COLOR,
           border: `1px dashed rgba(42,36,64,.22)`,
           borderRadius: '8px',
           opacity: meetingIsh ? 0.85 : 0.35,
@@ -179,8 +179,8 @@ export function Calendar() {
     const highlighted = meeting.is_done || isCurrent;
     return {
       style: {
-        backgroundColor: highlighted ? '#E8540D' : dim ? 'rgba(255,255,255,.55)' : color,
-        color: dim && !highlighted ? '#3D3656' : '#fff',
+        backgroundColor: highlighted ? '#D83A2E' : dim ? 'rgba(255,255,255,.55)' : color,
+        color: dim && !highlighted ? '#6E6B66' : '#fff',
         border: dim && !highlighted ? '1px dashed rgba(42,36,64,.22)' : '1px solid transparent',
         borderRadius: '8px',
         opacity: meeting.is_cancelled ? 0.45 : 1,
@@ -220,7 +220,7 @@ export function Calendar() {
             size="sm"
             variant="light"
             onClick={() => setSettingsOpen(true)}
-            className="border border-ink/10 bg-white/55 px-2 text-ink-2 shadow-sm hover:bg-white/75 sm:px-3"
+            className="border border-ink/10 bg-surface px-2 text-ink-2 shadow-sm hover:bg-surface-2 sm:px-3"
             aria-label="Calendar settings"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -234,27 +234,27 @@ export function Calendar() {
         <section className="grid gap-3 sm:grid-cols-3">
           <div className="card-frost px-4 py-3">
             <p className="eyebrow">Window</p>
-            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {view === 'day' ? format(date, 'd MMM') : format(startOfWeek(date), 'd MMM')}
             </p>
-            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {view === 'day' ? format(date, 'EEEE') : `through ${format(endOfWeek(date), 'd MMM')}`}
             </p>
           </div>
           <div className="card-frost px-4 py-3">
             <p className="eyebrow">Synced</p>
-            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+            <p className="mt-2 text-2xl text-ink" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {confirmedCount}
               <span className="text-mute"> / {stagedCount}</span>
             </p>
-            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>confirmed / staged events</p>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>confirmed / staged events</p>
           </div>
           <div className="card-frost bg-gradient-to-br from-sky/70 to-white/55 px-4 py-3">
             <p className="eyebrow">Up next</p>
-            <p className="mt-2 truncate text-sm font-semibold text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <p className="mt-2 truncate text-sm font-semibold text-ink" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {nextEvent ? nextEvent.title : 'Clear runway'}
             </p>
-            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+            <p className="mt-1 text-xs text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
               {nextEvent ? `${format(nextEvent.start, 'EEE HH:mm')} - ${format(nextEvent.end, 'HH:mm')}` : 'No upcoming event in this view'}
             </p>
           </div>
@@ -278,7 +278,7 @@ export function Calendar() {
               {noEventsToday ? (
                 <div className="card-frost flex flex-col items-center justify-center py-20 text-mute">
                   <CalendarGlyph width={32} height={32} strokeWidth={1.5} className="mb-3 opacity-40" />
-                  <p className="text-sm font-medium text-ink" style={{ fontFamily: 'Geist, ui-sans-serif' }}>Nothing on this day</p>
+                  <p className="text-sm font-medium text-ink" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>Nothing on this day</p>
                   <p className="mt-1 text-xs opacity-70">Clear calendar — use the time well.</p>
                 </div>
               ) : (

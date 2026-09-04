@@ -40,14 +40,14 @@ export function MoodPatternCard() {
 
   if (isLoading) {
     return (
-      <div className="rounded-xl border border-stone-200 bg-white p-5">
+      <div className="rounded-xl border border-stone-200 bg-surface p-5">
         <p className="text-sm text-stone-400">Loading...</p>
       </div>
     );
   }
 
   return (
-    <div className="rounded-xl border border-stone-200 bg-white p-5">
+    <div className="rounded-xl border border-stone-200 bg-surface p-5">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-stone-900">Mood pattern</p>
@@ -117,7 +117,7 @@ export function MoodPatternCard() {
         <p className="text-xs font-medium text-stone-700">Top labels + latest AI read</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {topLabels.length ? topLabels.map(item => (
-            <span key={item.label} className="rounded-full border border-stone-200 bg-white px-2 py-0.5 text-[11px] text-stone-600">
+            <span key={item.label} className="rounded-full border border-stone-200 bg-surface px-2 py-0.5 text-[11px] text-stone-600">
               {labelMap[item.label] ?? item.label} x{item.count}
             </span>
           )) : <span className="text-xs text-stone-400">No labels logged.</span>}

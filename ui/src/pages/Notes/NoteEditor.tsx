@@ -57,7 +57,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
   };
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden bg-white">
+    <div className="flex-1 flex flex-col overflow-hidden bg-surface">
       {/* Header */}
       <div className="px-8 py-4 border-b border-ink/10 flex items-center justify-between gap-4">
         <div className="min-w-0">
@@ -89,7 +89,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
               <button
                 onClick={handleSave}
                 disabled={saving}
-                className="text-xs bg-[#EA580C] text-white px-3 py-1.5 rounded font-medium hover:bg-[#C2400A] transition-colors disabled:opacity-50"
+                className="text-xs bg-[#D83A2E] text-white px-3 py-1.5 rounded font-medium hover:bg-[#B92E24] transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save'}
               </button>
@@ -114,7 +114,7 @@ export function NoteEditor({ note, onSave }: NoteEditorProps) {
         <textarea
           value={draft}
           onChange={e => setDraft(e.target.value)}
-          className="flex-1 w-full resize-none px-8 py-6 text-sm text-ink-2 leading-relaxed bg-white border-none outline-none font-mono"
+          className="flex-1 w-full resize-none px-8 py-6 text-sm text-ink-2 leading-relaxed bg-surface border-none outline-none font-mono"
           spellCheck={false}
           autoFocus
         />

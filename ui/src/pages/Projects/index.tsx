@@ -211,7 +211,7 @@ function ProjectList({
               key={p.id}
               onClick={() => onSelect(p.id)}
               className={`w-full border-b border-stone-50 px-4 py-3 text-left transition-colors ${
-                selected ? 'bg-orange-50' : 'hover:bg-white/40'
+                selected ? 'bg-orange-50' : 'hover:bg-surface'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -284,8 +284,8 @@ function ProjectActionButton({
   return (
     <button
       type="button"
-      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-ink/10 bg-white/30 px-3 text-xs font-medium text-ink transition-colors hover:bg-ink/5 disabled:pointer-events-none disabled:opacity-50 ${className}`}
-      style={{ fontFamily: 'Geist, ui-sans-serif' }}
+      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md border border-ink/10 bg-surface px-3 text-xs font-medium text-ink transition-colors hover:bg-ink/5 disabled:pointer-events-none disabled:opacity-50 ${className}`}
+      style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
       {...props}
     >
       <Icon size={15} strokeWidth={1.7} aria-hidden="true" className="text-ink" />
@@ -315,7 +315,7 @@ function ProjectDetail({ detail, loading, onMutated, onBack }: ProjectDetailProp
     return (
       <div
         className="card-frost flex min-h-0 flex-1 items-center justify-center text-sm text-mute italic"
-        style={{ fontFamily: 'Fraunces, ui-serif' }}
+        style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
       >
         Pick a project on the left.
       </div>
@@ -375,7 +375,7 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
 
   return (
     <div className="card-frost flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-[24px] border-x-0 md:rounded-[18px] md:border-x">
-      <header className="flex flex-col gap-3 border-b border-ink/10 bg-white/40 px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
+      <header className="flex flex-col gap-3 border-b border-ink/10 bg-surface px-4 py-4 md:flex-row md:items-start md:justify-between md:px-5">
         <button
           type="button"
           onClick={onBack}
@@ -390,18 +390,16 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
             <input
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
-              className="w-full rounded border border-ink/15 bg-white/70 px-2 py-1 text-lg text-ink focus:border-orange-300 focus:outline-none"
+              className="w-full rounded border border-ink/15 bg-surface-2 px-2 py-1 text-lg text-ink focus:border-orange-300 focus:outline-none"
               style={{
-                fontFamily: 'Fraunces, ui-serif',
-                fontVariationSettings: '"opsz" 144, "SOFT" 80',
+                fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
               }}
             />
           ) : (
             <h2
               className="text-xl leading-tight text-ink md:truncate md:text-2xl"
               style={{
-                fontFamily: 'Fraunces, ui-serif',
-                fontVariationSettings: '"opsz" 144, "SOFT" 80',
+                fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
               }}
             >
               {detail.title}
@@ -409,7 +407,7 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
           )}
           <div
             className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-mute"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             <StatusPill status={detail.status} />
             {detail.context && (
@@ -510,19 +508,19 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
               value={draftDescription}
               onChange={(e) => setDraftDescription(e.target.value)}
               rows={5}
-              className="w-full rounded border border-ink/15 bg-white/70 px-3 py-2 text-sm text-ink focus:border-orange-300 focus:outline-none"
-              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              className="w-full rounded border border-ink/15 bg-surface-2 px-3 py-2 text-sm text-ink focus:border-orange-300 focus:outline-none"
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
               placeholder="What is this project, what's the goal, what's the scope?"
             />
           ) : detail.description ? (
             <p
               className="whitespace-pre-wrap text-sm text-ink-2"
-              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
             >
               {detail.description}
             </p>
           ) : (
-            <p className="text-sm italic text-mute" style={{ fontFamily: 'Fraunces, ui-serif' }}>
+            <p className="text-sm italic text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               No description yet.
             </p>
           )}
@@ -534,7 +532,7 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
             <p className="eyebrow mb-1.5">Notes file</p>
             <code
               className="block truncate rounded bg-ink/5 px-2 py-1 text-[11px] text-ink-2"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               {detail.notes_path}
             </code>
@@ -545,7 +543,7 @@ function ProjectDetailLoaded({ detail, onMutated, onBack }: LoadedProps) {
         <section className="mt-6">
           <div className="mb-2 flex items-baseline justify-between">
             <p className="eyebrow">Tasks</p>
-            <span className="text-[11px] text-mute" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <span className="text-[11px] text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {detail.active_task_count ?? 0} open · {detail.completed_task_count ?? 0} done
             </span>
           </div>
@@ -580,11 +578,11 @@ function DateField({
           type="date"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full rounded border border-ink/15 bg-white/70 px-2 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          className="w-full rounded border border-ink/15 bg-surface-2 px-2 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none"
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         />
       ) : (
-        <p className="text-sm text-ink-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+        <p className="text-sm text-ink-2" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
           {value || '—'}
         </p>
       )}
@@ -639,28 +637,28 @@ function ProjectTaskComposer({
 
   return (
     <form onSubmit={handleSubmit} className="mb-3">
-      <div className="flex flex-col gap-2 rounded-md bg-white/45 p-2 sm:flex-row">
+      <div className="flex flex-col gap-2 rounded-md bg-surface p-2 sm:flex-row">
         <input
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add related task"
-          className="min-h-[36px] flex-1 rounded border border-ink/10 bg-white/70 px-3 text-sm text-ink outline-none transition-colors placeholder:text-mute focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          className="min-h-[36px] flex-1 rounded border border-ink/10 bg-surface-2 px-3 text-sm text-ink outline-none transition-colors placeholder:text-mute focus:border-orange-300 focus:ring-2 focus:ring-orange-100"
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         />
         <Button
           type="submit"
           size="sm"
           variant="ghost"
           disabled={!title.trim() || mutation.isPending}
-          className="gap-1.5 border border-ink/10 bg-white/60 hover:bg-ink/5"
+          className="gap-1.5 border border-ink/10 bg-surface-2 hover:bg-ink/5"
         >
           <Plus size={14} strokeWidth={2.4} aria-hidden="true" />
           {mutation.isPending ? 'Adding...' : 'Add'}
         </Button>
       </div>
       {error && (
-        <p className="mt-1.5 text-xs text-red-500" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+        <p className="mt-1.5 text-xs text-red-500" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
           {error}
         </p>
       )}
@@ -720,7 +718,7 @@ function ProjectCaptureComposer({
   }
 
   return (
-    <div className="space-y-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+    <div className="space-y-2" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
       <p className="eyebrow mb-2">Adam</p>
       <CaptureInput
         onCapture={handleCapture}
@@ -759,7 +757,7 @@ function TaskList({ detail, onMutated }: { detail: ApiProjectDetail; onMutated: 
 
   if (!detail.tasks?.length) {
     return (
-      <p className="text-sm italic text-mute" style={{ fontFamily: 'Fraunces, ui-serif' }}>
+      <p className="text-sm italic text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
         No tasks linked yet.
       </p>
     );
@@ -777,8 +775,8 @@ function TaskList({ detail, onMutated }: { detail: ApiProjectDetail; onMutated: 
         return (
           <li
             key={t.id}
-            className="rounded-md border border-ink/8 bg-white/55 px-3 py-2"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            className="rounded-md border border-ink/8 bg-surface px-3 py-2"
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             <div className="flex items-center justify-between gap-2">
               <span
@@ -795,7 +793,7 @@ function TaskList({ detail, onMutated }: { detail: ApiProjectDetail; onMutated: 
                     type="button"
                     onClick={() => complete.mutate(t.id)}
                     disabled={complete.isPending}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-ink/10 bg-white/45 text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
+                    className="inline-flex h-6 w-6 items-center justify-center rounded border border-ink/10 bg-surface text-ink transition-colors hover:bg-ink/5 disabled:opacity-50"
                     aria-label={`Mark ${t.title} done`}
                     title="Mark done"
                   >
@@ -804,7 +802,7 @@ function TaskList({ detail, onMutated }: { detail: ApiProjectDetail; onMutated: 
                 )}
                 <span
                   className="rounded-full bg-ink/5 px-2 py-0.5 text-[10px] uppercase tracking-wider text-mute"
-                  style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                  style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
                 >
                   {t.status}
                 </span>

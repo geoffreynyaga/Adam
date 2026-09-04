@@ -41,7 +41,7 @@ export function StaleItemRow({ item, onClick, onDismiss, onReactivate }: StaleIt
       <span
         className="text-[11px] tracking-[.04em] font-medium flex-shrink-0"
         style={{
-          fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+          fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace',
           color: isCritical ? '#B45309' : '#6F8973',
         }}
       >
@@ -55,7 +55,7 @@ export function StaleItemRow({ item, onClick, onDismiss, onReactivate }: StaleIt
             event.stopPropagation();
             onReactivate?.();
           }}
-          className="text-xs text-[#3F5944] font-medium px-2.5 py-1.5 rounded-[8px] border bg-white/60 hover:bg-white transition-colors"
+          className="text-xs text-[#3F5944] font-medium px-2.5 py-1.5 rounded-[8px] border bg-surface-2 hover:bg-surface transition-colors"
           style={{ borderColor: 'rgba(90,138,110,.25)' }}
         >
           Reactivate

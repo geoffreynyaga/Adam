@@ -41,7 +41,7 @@ const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed z-50 flex flex-col bg-white shadow-xl outline-none',
+        'fixed z-50 flex flex-col bg-surface shadow-xl outline-none',
         sheetVariants[side],
         className,
       )}

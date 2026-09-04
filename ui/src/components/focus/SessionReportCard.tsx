@@ -12,9 +12,9 @@ export function SessionReportCard({ session, taskTitle, onDone }: SessionReportC
   const totalDistractions = session.distractions.reduce((sum, d) => sum + d.count, 0);
 
   return (
-    <div className="bg-white border border-stone-200 rounded-lg p-6 max-w-sm mx-auto text-center">
-      <div className="w-12 h-12 rounded-full bg-[#EA580C]/10 flex items-center justify-center mx-auto mb-4">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <div className="bg-surface border border-stone-200 rounded-lg p-6 max-w-sm mx-auto text-center">
+      <div className="w-12 h-12 rounded-full bg-[#D83A2E]/10 flex items-center justify-center mx-auto mb-4">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D83A2E" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <polyline points="20 6 9 17 4 12" />
         </svg>
       </div>

@@ -19,7 +19,7 @@ const PAYMENT_METHODS = ['mpesa', 'card', 'credit_card', 'cash', 'bank_transfer'
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+      <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
         {label}
       </p>
       {children}
@@ -45,7 +45,7 @@ function Select({ value, onChange, children }: { value: string; onChange: (v: st
     <select
       value={value}
       onChange={e => onChange(e.target.value)}
-      className="w-full rounded-lg border border-ink/15 bg-white px-3 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+      className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-1.5 text-sm text-ink focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {children}
@@ -99,8 +99,8 @@ function ContactPicker({ contacts, value, onChange }: { contacts: ContactRow[]; 
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-48 overflow-y-auto">
-          <button type="button" onMouseDown={() => pick(null)} className="w-full text-left px-3 py-2 text-xs text-mute hover:bg-white/40">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border border-ink/15 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          <button type="button" onMouseDown={() => pick(null)} className="w-full text-left px-3 py-2 text-xs text-mute hover:bg-surface">
             No contact
           </button>
           {filtered.map(c => (
@@ -108,7 +108,7 @@ function ContactPicker({ contacts, value, onChange }: { contacts: ContactRow[]; 
               key={c.id}
               type="button"
               onMouseDown={() => pick(c.id)}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-surface ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {c.full_name}
               {c.handle && <span className="ml-1 text-xs text-mute">@{c.handle}</span>}
@@ -240,7 +240,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
         type="button"
         onClick={onClose}
         disabled={confirming}
-        className="flex-1 rounded-lg border border-ink/15 px-4 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-white/40 disabled:opacity-50"
+        className="flex-1 rounded-lg border border-ink/15 px-4 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-surface disabled:opacity-50"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       >
         Cancel
@@ -249,7 +249,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
         type="button"
         onClick={handleConfirm}
         disabled={confirming}
-        className="flex-1 rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+        className="flex-1 rounded-lg bg-[#D83A2E] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       >
         {confirming ? 'Saving...' : 'Confirm'}
@@ -312,7 +312,7 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
                       type="button"
                       onClick={() => setDirection(d)}
                       className={`px-3 py-1.5 text-xs font-bold transition-colors ${
-                        direction === d ? 'bg-[#EA580C] text-white' : 'bg-white text-ink-2 hover:bg-white/40'
+                        direction === d ? 'bg-[#D83A2E] text-white' : 'bg-surface text-ink-2 hover:bg-surface'
                       }`}
                       style={{ fontFamily: 'Inter, ui-sans-serif' }}
                     >
@@ -359,8 +359,8 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
 
             {/* Debt section */}
             {preview.debt_action === 'new_debt' && (
-              <div className="rounded-lg border border-ink/10 bg-white/40 p-3 space-y-3">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+              <div className="rounded-lg border border-ink/10 bg-surface p-3 space-y-3">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
                   Also creating debt record
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -388,8 +388,8 @@ export function FinanceCapturePreviewSheet({ preview, open, onClose, onConfirm, 
             )}
 
             {preview.debt_action === 'repayment' && preview.all_debts.length > 0 && (
-              <div className="rounded-lg border border-ink/10 bg-white/40 p-3 space-y-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+              <div className="rounded-lg border border-ink/10 bg-surface p-3 space-y-2">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
                   Repaying debt
                 </p>
                 <Select value={String(debtId ?? '')} onChange={v => setDebtId(v ? Number(v) : null)}>

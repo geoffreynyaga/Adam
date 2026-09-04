@@ -11,7 +11,7 @@ interface DropdownProps {
   footerHint?: string;
 }
 
-const wrapperCls = 'absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-white border rounded-lg shadow-lg top-full border-stone-200';
+const wrapperCls = 'absolute left-0 right-0 z-50 mt-1 overflow-hidden bg-surface border rounded-lg shadow-lg top-full border-stone-200';
 const wrapperAnim = { initial: { opacity: 0, y: -4 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -4 }, transition: { duration: 0.1 } };
 
 export function AutocompleteDropdown({

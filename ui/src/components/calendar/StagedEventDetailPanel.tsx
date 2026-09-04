@@ -319,7 +319,7 @@ function NotesForm({
             >
               None
               {projectId === null && (
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12" /></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#D83A2E" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12" /></svg>
               )}
             </button>
             {visibleProjects.map((p) => (
@@ -330,7 +330,7 @@ function NotesForm({
               >
                 <span className="truncate">{p.title}</span>
                 {projectId === p.id && (
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#EA580C" strokeWidth="2.5" strokeLinecap="round" className="flex-shrink-0"><polyline points="20 6 9 17 4 12" /></svg>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#D83A2E" strokeWidth="2.5" strokeLinecap="round" className="flex-shrink-0"><polyline points="20 6 9 17 4 12" /></svg>
                 )}
               </button>
             ))}
@@ -352,8 +352,8 @@ function NotesForm({
             Saves to the contact meeting log when there is a single matched attendee.
           </p>
         </div>
-        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isOneOnOne ? 'bg-[#EA580C]' : 'bg-stone-200'}`}>
-          <div className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${isOneOnOne ? 'translate-x-4' : 'translate-x-0'}`} />
+        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isOneOnOne ? 'bg-[#D83A2E]' : 'bg-stone-200'}`}>
+          <div className={`w-3 h-3 rounded-full bg-surface shadow transition-transform ${isOneOnOne ? 'translate-x-4' : 'translate-x-0'}`} />
         </div>
       </button>
 
@@ -367,8 +367,8 @@ function NotesForm({
             Reuses one persistent note file for matching future occurrences.
           </p>
         </div>
-        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isRecurring ? 'bg-[#EA580C]' : 'bg-stone-200'}`}>
-          <div className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${isRecurring ? 'translate-x-4' : 'translate-x-0'}`} />
+        <div className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${isRecurring ? 'bg-[#D83A2E]' : 'bg-stone-200'}`}>
+          <div className={`w-3 h-3 rounded-full bg-surface shadow transition-transform ${isRecurring ? 'translate-x-4' : 'translate-x-0'}`} />
         </div>
       </button>
 
@@ -458,7 +458,7 @@ function PostMeetingMoodPrompt({ meetingId, onDone }: PostMeetingMoodPromptProps
                   'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
                   score === v
                     ? 'bg-stone-900 text-white'
-                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                    : 'bg-surface border border-stone-200 text-stone-600 hover:border-stone-400',
                 ].join(' ')}
               >
                 {v}
@@ -478,7 +478,7 @@ function PostMeetingMoodPrompt({ meetingId, onDone }: PostMeetingMoodPromptProps
                   'flex-1 py-1.5 rounded text-xs font-medium transition-colors',
                   energy === v
                     ? 'bg-stone-900 text-white'
-                    : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400',
+                    : 'bg-surface border border-stone-200 text-stone-600 hover:border-stone-400',
                 ].join(' ')}
               >
                 {v}
@@ -535,7 +535,7 @@ export function StagedEventDetailPanel({
       <div className="fixed inset-0 z-40" onPointerDown={onClose} />
 
       {/* Panel */}
-      <div className="fixed inset-y-0 right-0 z-50 flex flex-col bg-white border-l shadow-xl w-80 border-stone-200">
+      <div className="fixed inset-y-0 right-0 z-50 flex flex-col bg-surface border-l shadow-xl w-80 border-stone-200">
 
         {/* Header */}
         <div className="flex items-start justify-between px-4 py-4 border-b border-stone-100">
@@ -595,7 +595,7 @@ export function StagedEventDetailPanel({
                 href={event.meeting_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#EA580C] hover:bg-[#C2400A] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+                className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#D83A2E] hover:bg-[#B92E24] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>

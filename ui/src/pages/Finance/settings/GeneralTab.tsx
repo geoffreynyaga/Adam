@@ -89,7 +89,7 @@ export function GeneralTab() {
           <select
             value={String(defaultContext ?? '')}
             onChange={e => setDefaultContext(e.target.value ? Number(e.target.value) : null)}
-            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-surface px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             <option value="">Personal (system fallback)</option>
@@ -103,7 +103,7 @@ export function GeneralTab() {
             type="button"
             onClick={() => saveContext.mutate(defaultContext)}
             disabled={saveContext.isPending}
-            className="shrink-0 rounded-lg bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-[#D83A2E] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {saveContext.isPending ? 'Saving...' : savedContext ? 'Saved' : 'Save'}
@@ -119,7 +119,7 @@ export function GeneralTab() {
           <select
             value={defaultPaymentMethod}
             onChange={e => setDefaultPaymentMethod(e.target.value)}
-            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-white px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            className="min-w-0 flex-1 rounded-lg border border-ink/15 bg-surface px-2.5 py-1.5 text-xs text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             <option value="">No preference</option>
@@ -131,7 +131,7 @@ export function GeneralTab() {
             type="button"
             onClick={() => savePaymentMethod.mutate(defaultPaymentMethod)}
             disabled={savePaymentMethod.isPending}
-            className="shrink-0 rounded-lg bg-[#EA580C] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            className="shrink-0 rounded-lg bg-[#D83A2E] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {savePaymentMethod.isPending ? 'Saving...' : savedPayment ? 'Saved' : 'Save'}
@@ -145,7 +145,7 @@ export function GeneralTab() {
         </FieldLabel>
 
         <div
-          className="px-4 py-3 space-y-1 border rounded-lg border-ink/15 bg-white/40"
+          className="px-4 py-3 space-y-1 border rounded-lg border-ink/15 bg-surface"
           style={{ fontFamily: 'Inter, ui-sans-serif' }}
         >
 

@@ -34,10 +34,9 @@ export function PageWrapper({
           <h1
             className="text-ink leading-[1.1]"
             style={{
-              fontFamily: 'Fraunces, ui-serif',
+              fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
               fontWeight: 400,
               fontSize: 'clamp(22px, 2.4vw, 28px)',
-              fontVariationSettings: '"opsz" 144, "SOFT" 80',
               letterSpacing: '-0.01em',
             }}
           >

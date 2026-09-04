@@ -5,7 +5,7 @@ export function FieldLabel({ children, hint }: { children: ReactNode; hint?: str
     <div className="mb-1.5">
       <p
         className="text-[10px] font-bold uppercase tracking-widest text-mute"
-        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
       >
         {children}
       </p>
@@ -52,7 +52,7 @@ export function SelectInput(props: {
     <select
       value={props.value}
       onChange={e => props.onChange(e.target.value)}
-      className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+      className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 text-base text-ink transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {props.children}
@@ -89,7 +89,7 @@ export function PrimaryButton(props: {
       type={props.type ?? 'button'}
       onClick={props.onClick}
       disabled={props.disabled}
-      className="px-4 py-2 text-sm font-bold text-white bg-[#EA580C] rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
+      className="px-4 py-2 text-sm font-bold text-white bg-[#D83A2E] rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
       style={{ fontFamily: 'Inter, ui-sans-serif' }}
     >
       {props.children}

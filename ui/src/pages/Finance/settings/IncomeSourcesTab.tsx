@@ -34,10 +34,10 @@ function NewIncomeSourceForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <div className="rounded-lg border border-ink/15 bg-white p-4">
+    <div className="rounded-lg border border-ink/15 bg-surface p-4">
       <p
         className="mb-3 text-xs font-bold uppercase tracking-widest text-ink"
-        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
       >
         Add income source
       </p>
@@ -95,7 +95,7 @@ function IncomeSourceRow({ src }: { src: IncomeSourceOption }) {
 
   if (editing) {
     return (
-      <div className="rounded-lg border border-ink/15 bg-white p-3">
+      <div className="rounded-lg border border-ink/15 bg-surface p-3">
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
             <FieldLabel>Label</FieldLabel>
@@ -116,7 +116,7 @@ function IncomeSourceRow({ src }: { src: IncomeSourceOption }) {
   }
 
   return (
-    <div className="rounded-lg border border-ink/15 bg-white p-3">
+    <div className="rounded-lg border border-ink/15 bg-surface p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">

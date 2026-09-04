@@ -31,7 +31,7 @@ export function SwitchRow({
   return (
     <div
       className={cn(
-        'rounded-lg border bg-white px-3 py-2.5 transition-colors',
+        'rounded-lg border bg-surface px-3 py-2.5 transition-colors',
         checked && isRose && 'border-rose-200 bg-rose-50/70',
         checked && !isRose && 'border-orange-200 bg-orange-50/70',
         !checked && 'border-stone-200',

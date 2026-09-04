@@ -24,7 +24,7 @@ interface BucketDef {
 const BUCKETS: BucketDef[] = [
   { id: 'pinned', label: 'High-stakes', labelClass: 'text-rose-700' },
   { id: 'overdue', label: 'Overdue', labelClass: 'text-red-600' },
-  { id: 'soon', label: 'Today / Tomorrow', labelClass: 'text-[#C2400A]' },
+  { id: 'soon', label: 'Today / Tomorrow', labelClass: 'text-[#B92E24]' },
   { id: 'week', label: 'This week', labelClass: 'text-ink' },
   { id: 'later', label: 'Later', labelClass: 'text-ink-2' },
   { id: 'none', label: 'No deadline', labelClass: 'text-mute' },
@@ -153,7 +153,7 @@ function TaskCard({ task, context, onClick }: TaskCardProps) {
           : undefined
       }
       className={cn(
-        'group grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 overflow-hidden rounded-2xl border border-[rgba(42,36,64,.10)] bg-white/55 px-3.5 py-3 transition-colors hover:bg-white hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
+        'group grid w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 overflow-hidden rounded-2xl border border-[rgba(42,36,64,.10)] bg-surface px-3.5 py-3 transition-colors hover:bg-surface hover:border-[rgba(42,36,64,.18)] hover:shadow-[0_10px_24px_-20px_rgba(42,36,64,.25)]',
         isBoss && 'bg-gradient-to-br from-peach/55 to-white/70',
         task.isHighStakes && 'ring-1 ring-rose-300/60',
       )}
@@ -317,14 +317,14 @@ export function MissionBoard({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search tasks, @people, or /projects"
-          className="min-h-[40px] w-full rounded-xl border border-[rgba(42,36,64,.10)] bg-white/65 px-3 text-[13px] text-ink placeholder:text-mute focus:border-ink focus:bg-white focus:outline-none md:w-[280px]"
+          className="min-h-[40px] w-full rounded-xl border border-[rgba(42,36,64,.10)] bg-surface-2 px-3 text-[13px] text-ink placeholder:text-mute focus:border-ink focus:bg-surface focus:outline-none md:w-[280px]"
         />
         {contextsLoading ? (
           <div className="h-10 w-full animate-pulse rounded-xl bg-stone-100 md:w-[280px]" />
         ) : (
           <div
             role="radiogroup"
-            className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[rgba(42,36,64,.10)] bg-white/55 p-[3px]"
+            className="flex items-center gap-1 overflow-x-auto rounded-xl border border-[rgba(42,36,64,.10)] bg-surface p-[3px]"
             style={{ scrollbarWidth: 'none' }}
           >
             {[{ slug: 'all', name: 'All contexts' }, ...jobContexts].map((opt) => {

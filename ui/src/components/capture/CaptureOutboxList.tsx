@@ -25,7 +25,7 @@ export function CaptureOutboxList<TPayload>({
           <div
             key={item.id}
             className={[
-              'overflow-hidden rounded-lg border bg-white px-3 py-2.5 shadow-sm',
+              'overflow-hidden rounded-lg border bg-surface px-3 py-2.5 shadow-sm',
               failed ? 'border-red-200' : 'border-amber-100',
             ].join(' ')}
           >
@@ -59,7 +59,7 @@ export function CaptureOutboxList<TPayload>({
             {!failed && (
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-amber-100">
                 <motion.div
-                  className="h-full w-1/3 rounded-full bg-[#EA580C]"
+                  className="h-full w-1/3 rounded-full bg-[#D83A2E]"
                   animate={{ x: ['-120%', '320%'] }}
                   transition={{ duration: 1.25, repeat: Infinity, ease: 'easeInOut' }}
                 />

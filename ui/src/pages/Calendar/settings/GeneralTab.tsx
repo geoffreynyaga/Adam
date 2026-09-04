@@ -56,7 +56,7 @@ export function GeneralTab() {
         <select
           value={defaultCalendarId}
           onChange={e => setDefaultCalendarId(e.target.value)}
-          className="w-full rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+          className="w-full rounded-lg border border-stone-200 bg-surface px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
         >
           <option value="">All synced calendars</option>
           {(settings?.available_calendars ?? []).map(calendar => (
@@ -71,7 +71,7 @@ export function GeneralTab() {
         <div className="mb-1.5">
           <p
             className="text-[10px] font-bold uppercase tracking-widest text-stone-400"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             Default job context for meeting notes
           </p>
@@ -87,7 +87,7 @@ export function GeneralTab() {
           <select
             value={String(defaultContextId ?? '')}
             onChange={e => setDefaultContextId(e.target.value ? Number(e.target.value) : null)}
-            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+            className="min-w-0 flex-1 rounded-lg border border-stone-200 bg-surface px-2.5 py-1.5 text-xs text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             <option value="">None</option>

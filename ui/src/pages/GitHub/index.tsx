@@ -100,7 +100,7 @@ function parseSelectionParams(
 
 function StatTile({ label, value }: { label: string; value: number }) {
   return (
-    <div className="flex flex-col gap-0.5 px-4 py-3 bg-white rounded-lg border border-ink/10">
+    <div className="flex flex-col gap-0.5 px-4 py-3 bg-surface rounded-lg border border-ink/10">
       <span className="text-xl font-bold text-ink tabular-nums">{value}</span>
       <span className="text-xs text-mute">{label}</span>
     </div>
@@ -131,7 +131,7 @@ function TerminalAttentionMark({ label, merged }: { label: string; merged: boole
       aria-label={`${label} with open related tasks`}
     >
       <BaseIcon size={13} strokeWidth={2.3} aria-hidden="true" />
-      <span className="absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-white">
+      <span className="absolute -right-1 -top-1 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-surface">
         <CircleX size={13} className="text-[#B42318]" strokeWidth={2.8} aria-hidden="true" />
       </span>
     </span>
@@ -173,7 +173,7 @@ function ItemRow({
           ? 'bg-orange-50'
           : needsAttention
             ? 'bg-[#B42318]/[0.04] hover:bg-[#B42318]/[0.07]'
-            : 'hover:bg-white/40'
+            : 'hover:bg-surface'
       }`}
     >
       {needsAttention && (
@@ -196,7 +196,7 @@ function ItemRow({
               </span>
             )}
             {item.has_suggestion && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[#EA580C] flex-shrink-0" title="New activity needs response" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D83A2E] flex-shrink-0" title="New activity needs response" />
             )}
           </div>
           <p className="text-sm text-ink font-medium leading-snug line-clamp-2">{item.title}</p>
@@ -228,7 +228,7 @@ const proseClasses =
 
 function Md({ children }: { children: string }) {
   return (
-    <Markdown className={proseClasses} style={{ fontFamily: 'Fraunces, serif' }}>
+    <Markdown className={proseClasses} style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
       {children}
     </Markdown>
   );
@@ -245,7 +245,7 @@ function CommentBubble({ comment }: { comment: GitHubComment }) {
           <span className="text-[10px] text-mute">{timeAgo(comment.created_at)}</span>
         )}
       </div>
-      <div className="bg-white/40 rounded-lg px-3 py-2.5 border border-ink/10">
+      <div className="bg-surface rounded-lg px-3 py-2.5 border border-ink/10">
         <Md>{comment.body}</Md>
       </div>
     </div>
@@ -279,7 +279,7 @@ function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
             {task.status === 'completed' ? (
               <CheckCircle2 size={13} className="flex-shrink-0 text-[#4F8A67]" aria-hidden="true" />
             ) : task.is_boss_of_day ? (
-              <AlertTriangle size={13} className="flex-shrink-0 text-[#E8540D]" aria-hidden="true" />
+              <AlertTriangle size={13} className="flex-shrink-0 text-[#D83A2E]" aria-hidden="true" />
             ) : (
               <Circle size={13} className="flex-shrink-0 text-[#B45309]" aria-hidden="true" />
             )}
@@ -289,7 +289,7 @@ function RelatedTasksHeader({ tasks }: { tasks: LinkedTask[] }) {
                 task.status === 'completed'
                   ? 'bg-[#4F8A67]/10 text-[#3D6F53]'
                   : task.is_boss_of_day
-                    ? 'bg-[#E8540D]/10 text-[#C2400A]'
+                    ? 'bg-[#D83A2E]/10 text-[#B92E24]'
                     : 'bg-[#B45309]/10 text-[#8A3D06]'
               }`}
             >
@@ -403,9 +403,9 @@ function DetailPanel({
   const relatedTasks = data.related_tasks ?? [];
 
   return (
-    <div className="flex-1 overflow-y-auto rounded-t-[24px] bg-white/60 md:rounded-none md:bg-transparent">
+    <div className="flex-1 overflow-y-auto rounded-t-[24px] bg-surface-2 md:rounded-none md:bg-transparent">
       {/* Header */}
-      <div className="sticky top-0 z-10 border-b border-ink/10 bg-white px-4 py-4 md:px-5">
+      <div className="sticky top-0 z-10 border-b border-ink/10 bg-surface px-4 py-4 md:px-5">
         <button
           type="button"
           onClick={onBack}
@@ -461,7 +461,7 @@ function DetailPanel({
         {/* Needs response — shown prominently when there's a suggestion */}
         {data.has_suggestion && data.ai_suggestion && (
           <section>
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#EA580C] mb-2">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#D83A2E] mb-2">
               New activity — suggested response
             </p>
             <div className="bg-orange-50 rounded-lg px-3 py-3 border border-orange-100">
@@ -713,7 +713,7 @@ export function GitHub() {
         </div>
 
         {/* Right: detail */}
-        <div className={`${selected ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden bg-white/35 md:bg-transparent`}>
+        <div className={`${selected ? 'flex' : 'hidden md:flex'} min-w-0 flex-1 flex-col overflow-hidden bg-surface md:bg-transparent`}>
           <DetailPanel selected={selected} onBack={clearSelection} />
         </div>
       </div>

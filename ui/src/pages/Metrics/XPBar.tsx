@@ -9,10 +9,10 @@ export function XPBar({ user }: XPBarProps) {
   const pct = Math.round((user.xp / (user.xp + user.xpToNextLevel)) * 100);
 
   return (
-    <div className="bg-white border border-ink/15 rounded-lg p-4">
+    <div className="bg-surface border border-ink/15 rounded-lg p-4">
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
-          <span className="w-7 h-7 rounded-full bg-[#EA580C] flex items-center justify-center text-white text-xs font-bold">
+          <span className="w-7 h-7 rounded-full bg-[#D83A2E] flex items-center justify-center text-white text-xs font-bold">
             {user.level}
           </span>
           <span className="text-sm font-semibold text-ink">Level {user.level}</span>

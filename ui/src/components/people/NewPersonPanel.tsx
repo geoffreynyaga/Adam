@@ -13,7 +13,7 @@ import { PanelCloseButton } from '@/components/ui/PanelCloseButton';
 function FieldLabel({ children }: { children: string }) {
   return (
     <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-       style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+       style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
       {children}
     </p>
   );
@@ -111,13 +111,13 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
 
           {/* Panel */}
           <motion.div
-            className="fixed right-0 top-0 bottom-0 z-50 w-[400px] bg-white shadow-xl flex flex-col"
+            className="fixed right-0 top-0 bottom-0 z-50 w-[400px] bg-surface shadow-xl flex flex-col"
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
           >
             {/* Header */}
             <div className="flex items-center justify-between flex-shrink-0 px-6 py-5 border-b border-stone-100">
-              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+              <p className="text-sm font-bold text-stone-900" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                 New Person
               </p>
               <PanelCloseButton onClick={handleClose} ariaLabel="Close new person panel" />
@@ -175,7 +175,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
                           'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                           contextSlug === ctx.slug
                             ? 'bg-ink text-white border-ink'
-                            : 'bg-white text-stone-500 border-stone-200 hover:border-ink/30',
+                            : 'bg-surface text-stone-500 border-stone-200 hover:border-ink/30',
                         )}
                       >
                         {ctx.name}
@@ -202,7 +202,7 @@ export function NewPersonPanel({ open, onClose }: NewPersonPanelProps) {
                 type="submit"
                 onClick={handleSubmit}
                 disabled={mutation.isPending}
-                className="flex items-center gap-2 px-4 py-2 bg-[#EA580C] hover:bg-[#C2400A] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 bg-[#D83A2E] hover:bg-[#B92E24] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
               >
                 {mutation.isPending ? 'Creating…' : 'Add person'}
                 {!mutation.isPending && (

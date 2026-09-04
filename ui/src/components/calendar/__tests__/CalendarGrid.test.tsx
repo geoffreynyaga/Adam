@@ -10,7 +10,7 @@ function localDate(year: number, month: number, day: number, hours: number, minu
 function renderCalendarGrid(events: CalendarGridEvent[], onSelectEvent = jest.fn()) {
   const eventStyleGetter = jest.fn(() => ({
     style: {
-      backgroundColor: '#EA580C',
+      backgroundColor: '#D83A2E',
       border: 'none',
       borderRadius: '4px',
       color: '#fff',
@@ -73,7 +73,7 @@ describe('CalendarGrid', () => {
   it('renders a week header when week view is used', () => {
     const eventStyleGetter = jest.fn(() => ({
       style: {
-        backgroundColor: '#EA580C',
+        backgroundColor: '#D83A2E',
         border: 'none',
         borderRadius: '4px',
         color: '#fff',

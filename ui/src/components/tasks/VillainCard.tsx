@@ -52,13 +52,13 @@ function HandDrawnBadge({ label }: { label: string }) {
       >
         <path
           d="M3 3 C40 1, 80 1, 117 3 C119 9, 119 16, 117 21 C80 23, 40 23, 3 21 C1 16, 1 9, 3 3Z"
-          stroke="#EA580C"
+          stroke="#D83A2E"
           strokeWidth="1.5"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
       </svg>
-      <span className="text-[9px] font-bold uppercase tracking-widest text-[#EA580C] relative whitespace-nowrap">
+      <span className="text-[9px] font-bold uppercase tracking-widest text-[#D83A2E] relative whitespace-nowrap">
         {label}
       </span>
     </div>
@@ -134,7 +134,7 @@ function TimeRow({
   const borderClass = dark ? 'border-[#1F2937]' : 'border-stone-100';
   const countdownClass = dark
     ? countdown.overdue
-      ? 'text-[#EA580C]'
+      ? 'text-[#D83A2E]'
       : 'text-[#6B7280]'
     : countdown.overdue
       ? critical
@@ -165,7 +165,7 @@ function FeaturedVillainCard({
   return (
     <div
       onClick={onClick}
-      className="bg-[#111827] rounded-xl p-6 cursor-pointer transition-all hover:shadow-xl group"
+      className="bg-[#F4F4F1] rounded-xl p-6 cursor-pointer transition-all hover:shadow-xl group"
     >
       <div className="flex items-start justify-between mb-5">
         <div className="flex items-center gap-2.5">
@@ -175,7 +175,7 @@ function FeaturedVillainCard({
         {urgencyLabel && <HandDrawnBadge label={urgencyLabel} />}
       </div>
 
-      <p className="text-white font-bold text-xl leading-snug group-hover:text-[#EA580C] transition-colors duration-200">
+      <p className="text-white font-bold text-xl leading-snug group-hover:text-[#D83A2E] transition-colors duration-200">
         {task.title}
       </p>
 
@@ -230,7 +230,7 @@ function StandardVillainCard({
 
       <p
         className={`text-sm leading-snug ${
-          urgency.isOverdue ? 'font-bold text-[#111827]' : 'font-medium text-[#374151]'
+          urgency.isOverdue ? 'font-bold text-[#F4F4F1]' : 'font-medium text-[#374151]'
         }`}
       >
         {task.title}

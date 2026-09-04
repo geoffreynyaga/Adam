@@ -36,7 +36,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-      style={{ fontFamily: 'Geist, ui-sans-serif' }}
+      style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
     >
       {children}
     </p>
@@ -95,7 +95,7 @@ function ProjectOption({
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="shrink-0 text-[#EA580C]"
+          className="shrink-0 text-[#D83A2E]"
         >
           <polyline points="20 6 9 17 4 12" />
         </svg>
@@ -136,7 +136,7 @@ function CollaboratorOption({
           strokeWidth="2.5"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="shrink-0 text-[#EA580C]"
+          className="shrink-0 text-[#D83A2E]"
         >
           <polyline points="20 6 9 17 4 12" />
         </svg>
@@ -366,7 +366,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
             form="new-task-form"
             onClick={handleSubmit}
             disabled={mutation.isPending}
-            className="flex items-center gap-2 rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#C2400A] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-[#D83A2E] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#B92E24] disabled:opacity-50"
           >
             {mutation.isPending ? 'Creating…' : 'Create task'}
             {!mutation.isPending && (
@@ -432,7 +432,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                     'flex-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors',
                     jobContext === ctx.slug
                       ? 'bg-stone-900 text-white border-stone-900'
-                      : 'bg-white text-stone-500 border-stone-200 hover:border-stone-300',
+                      : 'bg-surface text-stone-500 border-stone-200 hover:border-stone-300',
                   )}
                 >
                   {ctx.name}
@@ -462,7 +462,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                   ? 'Search projects in this context'
                   : 'Choose a context to narrow projects'
               }
-              className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-20 text-base text-stone-900 transition-colors placeholder:text-sm placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+              className="w-full rounded-lg border border-stone-200 bg-surface px-3 py-2 pr-20 text-base text-stone-900 transition-colors placeholder:text-sm placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
             />
             {projectId !== null && (
               <button
@@ -475,7 +475,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
             )}
 
             {projectPickerOpen && (
-              <div className="absolute left-0 right-0 z-10 mt-2 overflow-hidden bg-white border rounded-lg shadow-lg border-stone-200">
+              <div className="absolute left-0 right-0 z-10 mt-2 overflow-hidden bg-surface border rounded-lg shadow-lg border-stone-200">
                 <button
                   type="button"
                   onClick={clearProjectSelection}
@@ -526,7 +526,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                     'flex-1 py-2 rounded-lg border text-xs font-semibold transition-colors flex flex-col items-center gap-0.5',
                     active
                       ? 'border-transparent text-white'
-                      : 'bg-white border-stone-200 text-stone-500 hover:border-stone-300',
+                      : 'bg-surface border-stone-200 text-stone-500 hover:border-stone-300',
                   )}
                   style={active ? { backgroundColor: meta.color, borderColor: meta.color } : {}}
                 >
@@ -647,7 +647,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
                 }}
                 onFocus={() => setCollaboratorPickerOpen(true)}
                 placeholder="Search collaborators by name, handle, or org"
-                className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 pr-16 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
+                className="w-full rounded-lg border border-stone-200 bg-surface px-3 py-2 pr-16 text-base text-stone-900 transition-colors focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200 sm:text-sm"
               />
               {collaboratorIds.length > 0 && (
                 <button
@@ -660,7 +660,7 @@ export function NewTaskPanel({ open, onClose }: NewTaskPanelProps) {
               )}
 
               {collaboratorPickerOpen && (
-                <div className="absolute left-0 right-0 z-10 py-1 mt-2 overflow-y-auto bg-white border rounded-lg shadow-lg max-h-56 border-stone-200">
+                <div className="absolute left-0 right-0 z-10 py-1 mt-2 overflow-y-auto bg-surface border rounded-lg shadow-lg max-h-56 border-stone-200">
                   {searchableContacts.length > 0 ? (
                     searchableContacts.map((contact: ApiContact) => (
                       <CollaboratorOption

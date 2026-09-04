@@ -22,7 +22,7 @@ export function InterContextTransferList({ transfers, contexts }: InterContextTr
   return (
     <div className="space-y-2">
       {openLoans.map(transfer => (
-        <div key={transfer.id} className="rounded-lg border border-ink/15 bg-white px-4 py-3">
+        <div key={transfer.id} className="rounded-lg border border-ink/15 bg-surface px-4 py-3">
           <div className="flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-medium text-ink">

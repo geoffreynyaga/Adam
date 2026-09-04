@@ -46,7 +46,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         return (
           <span
             className={cn('text-[13px] font-semibold tracking-[0.01em]', colourClass, pending && 'italic', voided && 'line-through opacity-50')}
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             {tx.direction === 'in' && '+'}{parseFloat(tx.amount_kes).toLocaleString()} KES
           </span>
@@ -70,7 +70,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         return (
           <span
             className="inline-flex rounded-full bg-ink/5 px-2 py-1 text-[10px] font-medium uppercase tracking-[0.04em] text-ink"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             {envelope.name}
           </span>
@@ -88,7 +88,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
           return (
             <span
               className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-amber-700"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               pending
             </span>
@@ -98,7 +98,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
           return (
             <span
               className="rounded-full border border-ink/20 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-mute"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               voided
             </span>
@@ -131,7 +131,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
             {tx.alcohol_involved && tx.location_class === 'out_of_home' && (
               <span
                 className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-amber-700"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
               >
                 trigger
               </span>
@@ -139,7 +139,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
             {tx.is_cash_advance && (
               <span
                 className="rounded-full border border-red-300 px-2 py-0.5 text-[10px] uppercase tracking-[0.06em] text-red-700"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
               >
                 cash adv.
               </span>
@@ -156,7 +156,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
       cell: ({ getValue }) => (
         <span
           className="block text-right text-[10.5px] font-medium tracking-[0.04em] text-mute"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           {new Date(String(getValue())).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
         </span>
@@ -185,7 +185,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
           <p className="text-sm text-mute">No transactions yet this cycle.</p>
         ) : (
           <>
-            <div className="divide-y divide-stone-100 overflow-hidden rounded-[16px] border border-ink/15 bg-white md:hidden">
+            <div className="divide-y divide-stone-100 overflow-hidden rounded-[16px] border border-ink/15 bg-surface md:hidden">
               {rows.map((row, index) => {
                 const tx = row.original;
                 const envelope = tx.envelope ? envelopeById.get(tx.envelope) : null;
@@ -201,7 +201,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.15, delay: index * 0.02 }}
                     onClick={() => setSelected(tx)}
-                    className="block w-full appearance-none border-0 bg-white px-4 py-3.5 text-left outline-none transition-colors active:bg-white/40"
+                    className="block w-full appearance-none border-0 bg-surface px-4 py-3.5 text-left outline-none transition-colors active:bg-surface"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -231,7 +231,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
 
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-ink-2">
                       {envelope && (
-                        <span className="inline-flex rounded-full border border-ink/15 bg-white/40 px-2 py-1">
+                        <span className="inline-flex rounded-full border border-ink/15 bg-surface px-2 py-1">
                           {envelope.name}
                         </span>
                       )}
@@ -251,7 +251,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
               })}
             </div>
 
-            <div className="hidden overflow-hidden rounded-[16px] border border-ink/15 bg-white md:block">
+            <div className="hidden overflow-hidden rounded-[16px] border border-ink/15 bg-surface md:block">
               <table className="w-full border-separate border-spacing-0">
               <thead>
                 {table.getHeaderGroups().map(hg => (
@@ -259,8 +259,8 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                     {hg.headers.map(h => (
                       <th
                         key={h.id}
-                        className="border-b border-ink/15 bg-white/40 px-4 py-2.5 text-left text-[10px] font-medium uppercase tracking-[0.12em] text-mute first:pl-4 last:pr-4"
-                        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                        className="border-b border-ink/15 bg-surface px-4 py-2.5 text-left text-[10px] font-medium uppercase tracking-[0.12em] text-mute first:pl-4 last:pr-4"
+                        style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
                       >
                         {h.isPlaceholder ? null : h.column.getCanSort() ? (
                           <button
@@ -288,7 +288,7 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
                       transition={{ duration: 0.15, delay: index * 0.02 }}
                       whileHover={{ x: 3, transition: { duration: 0.12 } }}
                       onClick={() => setSelected(row.original)}
-                      className="transition-colors cursor-pointer hover:bg-white/40"
+                      className="transition-colors cursor-pointer hover:bg-surface"
                     >
                       {row.getVisibleCells().map(cell => (
                         <td
@@ -310,8 +310,8 @@ export function RecentTransactions({ transactions, envelopes }: RecentTransactio
         {(hasMore || canCollapse) && (
           <button
             onClick={() => setExpanded(v => !v)}
-            className="mt-2 text-[12px] font-medium text-[#EA580C] hover:text-[#D44A07] md:ml-4"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            className="mt-2 text-[12px] font-medium text-[#D83A2E] hover:text-[#D44A07] md:ml-4"
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             {hasMore
               ? `Show ${Math.min(MAX_LIMIT, transactions.length) - DEFAULT_LIMIT} more`

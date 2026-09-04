@@ -19,7 +19,7 @@ function TokenHelp() {
     <div className="px-5 pb-4">
       <button
         onClick={() => setOpen(v => !v)}
-        className="text-xs text-[#EA580C] hover:underline transition-colors"
+        className="text-xs text-[#D83A2E] hover:underline transition-colors"
       >
         {open ? 'Hide token instructions' : 'How do I get a token?'}
       </button>
@@ -97,12 +97,12 @@ function AddRepoForm({ onAdded }: { onAdded: () => void }) {
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && submit()}
           placeholder="owner/repo or full GitHub URL"
-          className="flex-1 min-h-[36px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+          className="flex-1 min-h-[36px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#D83A2E] focus:outline-none focus:ring-2 focus:ring-orange-100"
         />
         <select
           value={contextSlug}
           onChange={e => setContextSlug(e.target.value)}
-          className="min-h-[36px] rounded-lg border border-ink/15 px-2 text-sm text-ink focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100 bg-white"
+          className="min-h-[36px] rounded-lg border border-ink/15 px-2 text-sm text-ink focus:border-[#D83A2E] focus:outline-none focus:ring-2 focus:ring-orange-100 bg-surface"
         >
           <option value="">Context</option>
           {contexts.map(c => (
@@ -112,7 +112,7 @@ function AddRepoForm({ onAdded }: { onAdded: () => void }) {
         <button
           onClick={submit}
           disabled={mutation.isPending}
-          className="px-3 py-1.5 bg-[#111827] text-white text-xs font-semibold rounded-lg hover:bg-ink-2 transition-colors disabled:opacity-50"
+          className="px-3 py-1.5 bg-[#F4F4F1] text-white text-xs font-semibold rounded-lg hover:bg-ink-2 transition-colors disabled:opacity-50"
         >
           {mutation.isPending ? 'Adding…' : 'Add'}
         </button>
@@ -186,7 +186,7 @@ export function GitHubConfigSection() {
             value={username || configStatus?.github_username || ''}
             onChange={e => setUsername(e.target.value.replace(/^@+/, ''))}
             placeholder="e.g. octocat (not @octocat or email)"
-            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#D83A2E] focus:outline-none focus:ring-2 focus:ring-orange-100"
           />
         </SettingsRow>
 
@@ -200,7 +200,7 @@ export function GitHubConfigSection() {
             value={token}
             onChange={e => setToken(e.target.value)}
             placeholder={configStatus?.has_token ? '●●●●●●●● (set)' : 'ghp_...'}
-            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#EA580C] focus:outline-none focus:ring-2 focus:ring-orange-100"
+            className="w-44 min-h-[34px] rounded-lg border border-ink/15 px-3 text-sm text-ink placeholder:text-mute focus:border-[#D83A2E] focus:outline-none focus:ring-2 focus:ring-orange-100"
           />
         </SettingsRow>
 
@@ -209,7 +209,7 @@ export function GitHubConfigSection() {
           <button
             onClick={handleSave}
             disabled={saveMutation.isPending}
-            className="px-4 py-1.5 bg-[#EA580C] text-white text-xs font-bold rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
+            className="px-4 py-1.5 bg-[#D83A2E] text-white text-xs font-bold rounded-lg hover:bg-orange-700 transition-colors disabled:opacity-50"
           >
             {saveMutation.isPending ? 'Saving…' : 'Save'}
           </button>

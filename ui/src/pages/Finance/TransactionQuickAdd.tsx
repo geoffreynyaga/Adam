@@ -104,7 +104,7 @@ export function TransactionQuickAdd({ cycleId, onCreated }: TransactionQuickAddP
   return (
     <section className="space-y-2.5">
       <div className="flex items-center gap-3 px-1">
-        <span className="h-px w-3 bg-[#EA580C]" />
+        <span className="h-px w-3 bg-[#D83A2E]" />
         <h2 className="text-sm font-semibold text-ink">Capture a money event</h2>
       </div>
 

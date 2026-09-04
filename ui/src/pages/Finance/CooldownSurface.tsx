@@ -15,9 +15,9 @@ export function CooldownSurface({ items }: CooldownSurfaceProps) {
   if (actionable.length === 0) return null;
 
   return (
-    <section className="bg-white border border-ink/15 rounded-xl px-4 py-3">
+    <section className="bg-surface border border-ink/15 rounded-xl px-4 py-3">
       <div className="flex items-center gap-3 mb-2.5">
-        <span className="h-px w-3 bg-[#EA580C]" />
+        <span className="h-px w-3 bg-[#D83A2E]" />
         <div>
           <h2 className="text-sm font-semibold text-ink">
             Sober review{items.length > 1 ? ` (${items.length})` : ''}

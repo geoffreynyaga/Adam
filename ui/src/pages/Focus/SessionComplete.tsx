@@ -67,7 +67,7 @@ function PostSessionMoodPrompt({
   const canSave = score !== null || energy !== null;
 
   return (
-    <div className="border border-ink/10 rounded-xl bg-white/40 p-5 max-w-sm mx-auto space-y-4">
+    <div className="border border-ink/10 rounded-xl bg-surface p-5 max-w-sm mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-ink">How did that session feel?</p>
         <button onClick={onSkip} className="text-xs text-mute hover:text-ink-2">Skip</button>
@@ -82,8 +82,8 @@ function PostSessionMoodPrompt({
               onClick={() => setScore(v as MoodScore)}
               className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
                 score === v
-                  ? 'border-stone-400 bg-white text-ink font-semibold'
-                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
+                  ? 'border-stone-400 bg-surface text-ink font-semibold'
+                  : 'border-ink/15 bg-surface text-ink-2 hover:border-ink/20'
               }`}
             >
               {v}
@@ -102,7 +102,7 @@ function PostSessionMoodPrompt({
               className={`flex-1 py-1.5 text-xs rounded-md border transition-colors ${
                 energy === v
                   ? 'border-stone-400 bg-ink/5 text-ink font-semibold'
-                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/20'
+                  : 'border-ink/15 bg-surface text-ink-2 hover:border-ink/20'
               }`}
             >
               {v}
@@ -125,7 +125,7 @@ function PostSessionMoodPrompt({
             onChange={e => setSentence(e.target.value)}
             placeholder="e.g. got distracted by Slack and felt anxious about the deploy"
             rows={2}
-            className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
+            className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
             autoFocus
           />
           {parseResult && (
@@ -157,7 +157,7 @@ function PostSessionMoodPrompt({
           onChange={e => setNote(e.target.value)}
           placeholder="Optional. A sentence is enough."
           rows={2}
-          className="w-full rounded-lg border border-ink/15 bg-white px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
+          className="w-full rounded-lg border border-ink/15 bg-surface px-3 py-2 text-xs text-ink-2 outline-none focus:border-stone-400 resize-none"
         />
       )}
 
