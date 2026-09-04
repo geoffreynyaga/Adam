@@ -38,7 +38,7 @@ export interface FinanceCapturePayload {
   };
 }
 
-const ENVELOPE_COLOR = '#EA580C';
+const ENVELOPE_COLOR = '#D83A2E';
 
 function envelopeToCommand(e: Envelope): CommandOption {
   return { slug: slugify(e.name), label: e.name, color: ENVELOPE_COLOR, contextSlug: e.context_slug ?? null };
@@ -225,13 +225,13 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
           return {
             id: { default: null, parseHTML: el => (el as HTMLElement).getAttribute('data-id'), renderHTML: attrs => ({ 'data-id': attrs.id }) },
             label: { default: null, parseHTML: el => (el as HTMLElement).getAttribute('data-label'), renderHTML: attrs => ({ 'data-label': attrs.label }) },
-            color: { default: '#E8540D', parseHTML: el => (el as HTMLElement).getAttribute('data-color') ?? '#E8540D', renderHTML: attrs => ({ 'data-color': attrs.color }) },
+            color: { default: '#D83A2E', parseHTML: el => (el as HTMLElement).getAttribute('data-color') ?? '#D83A2E', renderHTML: attrs => ({ 'data-color': attrs.color }) },
             jobContext: { default: null, parseHTML: el => (el as HTMLElement).getAttribute('data-context'), renderHTML: attrs => ({ 'data-context': attrs.jobContext }) },
           };
         },
         renderText({ node }) { return `@${node.attrs.id}`; },
         renderHTML({ node, HTMLAttributes }) {
-          const color = node.attrs.color || '#E8540D';
+          const color = node.attrs.color || '#D83A2E';
           return [
             'span',
             { ...HTMLAttributes, class: 'mention-chip', style: `background:${color}1F;color:${color};` },
@@ -327,7 +327,7 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
   return (
     <div
       ref={containerRef}
-      className={`card-frost relative z-30 transition-all duration-150 ${focused ? 'bg-white/80 shadow-[0_8px_22px_-12px_rgba(42,36,64,.18)]' : ''}`}
+      className={`card-frost relative z-30 transition-all duration-150 ${focused ? 'bg-surface-2 shadow-[0_8px_22px_-12px_rgba(42,36,64,.18)]' : ''}`}
     >
       <div className="flex flex-wrap items-center gap-1.5 border-b border-ink/10 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
         {contextPills.map(({ context, label, color }) => (
@@ -344,19 +344,19 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
           />
         ))}
         {autoSources.length > 0 && !contextConflict && (
-          <span className="ml-0.5 hidden text-[10px] italic text-mute md:inline" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          <span className="ml-0.5 hidden text-[10px] italic text-mute md:inline" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
             set by {autoSources.map(source => source.type === 'person' ? `@${source.label}` : `/${source.label}`).join(', ')}
           </span>
         )}
         {contextConflict && (
-          <span className="ml-0.5 text-[10px] font-medium text-amber-600" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          <span className="ml-0.5 text-[10px] font-medium text-amber-600" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
             {contextConflict}
           </span>
         )}
         <span className="ml-auto hidden items-center gap-1.5 md:flex">
-          <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">/envelope</kbd>
-          <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">@person</kbd>
-          <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">⌘ ↩</kbd>
+          <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">/envelope</kbd>
+          <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">@person</kbd>
+          <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">⌘ ↩</kbd>
         </span>
       </div>
 
@@ -372,10 +372,10 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.1 }}
               style={popoverStyle}
-              className="overflow-hidden bg-white border rounded-lg shadow-lg border-stone-200"
+              className="overflow-hidden bg-surface border rounded-lg shadow-lg border-stone-200"
             >
               {suggestion.items.length === 0 && suggestion.type === 'command' && (
-                <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+                <div className="px-3 py-2.5 text-xs italic text-stone-400" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                   No envelopes in the current cycle yet.
                 </div>
               )}
@@ -388,14 +388,14 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
                 >
                   <div
                     className="flex items-center justify-center flex-shrink-0 w-6 h-6 text-white rounded-full"
-                    style={{ background: option.color, fontSize: 9, fontFamily: 'Geist, ui-sans-serif', fontWeight: 700 }}
+                    style={{ background: option.color, fontSize: 9, fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui', fontWeight: 700 }}
                   >
                     {option.initials}
                   </div>
-                  <span className="text-sm font-medium text-stone-800" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+                  <span className="text-sm font-medium text-stone-800" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                     {option.name}
                   </span>
-                  <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+                  <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                     {option.org}
                   </span>
                 </button>
@@ -409,14 +409,14 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
                 >
                   <div className="flex-shrink-0 w-2 h-2 rounded-full" style={{ background: option.color }} />
                   <span className="font-mono text-sm text-stone-500">/{option.slug}</span>
-                  <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+                  <span className="ml-1 text-xs text-stone-400" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                     {option.label}
                   </span>
                 </button>
               ))}
 
               {suggestion.footerHint && (
-                <div className="border-t border-stone-100 px-3 py-2 text-[11px] italic text-stone-400" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+                <div className="border-t border-stone-100 px-3 py-2 text-[11px] italic text-stone-400" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                   {suggestion.footerHint}
                 </div>
               )}
@@ -434,15 +434,15 @@ export function FinanceCaptureInput({ onCapture }: FinanceCaptureInputProps) {
             transition={{ duration: 0.12 }}
             className="flex items-center justify-between gap-3 px-3 pt-2 pb-3 overflow-hidden border-t border-dashed border-ink/10 md:px-4"
           >
-            <span className="hidden text-[11px] text-mute md:inline" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
-              Press <kbd className="rounded border border-ink/10 bg-white/60 px-1 text-[10px] text-ink-2">/</kbd> for envelope ·{' '}
-              <kbd className="rounded border border-ink/10 bg-white/60 px-1 text-[10px] text-ink-2">@</kbd> for counterparty
+            <span className="hidden text-[11px] text-mute md:inline" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
+              Press <kbd className="rounded border border-ink/10 bg-surface-2 px-1 text-[10px] text-ink-2">/</kbd> for envelope ·{' '}
+              <kbd className="rounded border border-ink/10 bg-surface-2 px-1 text-[10px] text-ink-2">@</kbd> for counterparty
             </span>
             <button
               onClick={submit}
               disabled={submitting}
               className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-ink px-3.5 py-1.5 text-xs font-bold text-peach transition-colors hover:bg-evening disabled:cursor-not-allowed disabled:opacity-60"
-              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
             >
               {submitting ? 'Logging…' : 'Capture'}
               <span aria-hidden>↩</span>

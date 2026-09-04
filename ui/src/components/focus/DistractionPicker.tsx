@@ -32,7 +32,7 @@ export function DistractionPicker({ onLog }: DistractionPickerProps) {
             key={type}
             onClick={() => onLog(type)}
             title={tooltip}
-            className="px-3 py-1.5 text-xs text-stone-600 bg-white border border-stone-200 rounded-md hover:border-stone-300 hover:bg-stone-50 transition-colors"
+            className="px-3 py-1.5 text-xs text-stone-600 bg-surface border border-stone-200 rounded-md hover:border-stone-300 hover:bg-stone-50 transition-colors"
           >
             {label}
           </button>

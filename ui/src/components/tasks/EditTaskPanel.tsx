@@ -30,7 +30,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-      style={{ fontFamily: 'Geist, ui-sans-serif' }}
+      style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
     >
       {children}
     </p>
@@ -164,7 +164,7 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
 
       {/* Dropdown */}
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full bg-white border border-stone-200 rounded-lg shadow-md overflow-hidden">
+        <ul className="absolute z-10 mt-1 w-full bg-surface border border-stone-200 rounded-lg shadow-md overflow-hidden">
           {suggestions.map((c) => (
             <li key={c.id}>
               <button
@@ -187,7 +187,7 @@ function CollaboratorPicker({ contacts, selectedIds, onChange }: CollaboratorPic
       )}
 
       {open && query.trim() !== '' && suggestions.length === 0 && (
-        <div className="absolute z-10 mt-1 w-full bg-white border border-stone-200 rounded-lg shadow-md px-3 py-2 text-xs text-stone-400">
+        <div className="absolute z-10 mt-1 w-full bg-surface border border-stone-200 rounded-lg shadow-md px-3 py-2 text-xs text-stone-400">
           No matches found.
         </div>
       )}
@@ -282,7 +282,7 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
                   'absolute left-8 top-[13px] flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded border transition-colors',
                   done
                     ? 'border-ink bg-ink text-white'
-                    : 'border-stone-300 bg-white hover:border-ink/60',
+                    : 'border-stone-300 bg-surface hover:border-ink/60',
                 )}
               >
                 {done && <span className="text-[10px] leading-none">✓</span>}
@@ -296,7 +296,7 @@ function SubtaskEditor({ parentId, subtasks }: SubtaskEditorProps) {
                 {st.title}
                 {completedDate && <span className="ml-1">done {completedDate}</span>}
               </span>
-              <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 bg-white/80 pl-1">
+              <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 bg-surface-2 pl-1">
                 <button
                   type="button"
                   onClick={() => swap(idx, idx - 1)}
@@ -392,7 +392,7 @@ function HighStakesCapModal({ open, excludeTaskId, onClose, onResolved }: HighSt
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-xl bg-white shadow-xl"
+        className="w-full max-w-md rounded-xl bg-surface shadow-xl"
       >
         <div className="border-b border-stone-100 px-5 py-4">
           <h3 className="text-base font-semibold text-stone-900">Three high-stakes already</h3>
@@ -631,7 +631,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
         type="button"
         onClick={handleSubmit}
         disabled={mutation.isPending}
-        className="flex items-center gap-2 px-4 py-2 bg-[#EA580C] hover:bg-[#C2400A] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
+        className="flex items-center gap-2 px-4 py-2 bg-[#D83A2E] hover:bg-[#B92E24] text-white text-sm font-medium rounded-lg transition-colors disabled:opacity-50"
         style={{ fontFamily: 'Inter, ui-sans-serif' }}
       >
         {mutation.isPending ? 'Saving...' : 'Save changes'}
@@ -700,7 +700,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                     value={projectQuery}
                     onChange={(e) => setProjectQuery(e.target.value)}
                     placeholder="Search projects"
-                    className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
+                    className="w-full rounded-lg border border-stone-200 bg-surface px-3 py-2 text-sm text-stone-900 placeholder:text-stone-300 focus:border-orange-300 focus:outline-none focus:ring-2 focus:ring-orange-200"
                   />
                   <div className="max-h-44 overflow-y-auto">
                     {filteredProjects.length > 0 ? (
@@ -741,7 +741,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
                 status === 'completed'
                   ? 'bg-green-600 border-green-600 text-white'
-                  : 'bg-white border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
+                  : 'bg-surface border-stone-200 text-stone-600 hover:border-green-300 hover:text-green-700',
               )}
             >
               <svg
@@ -766,7 +766,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 'flex-1 flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium transition-colors',
                 status === 'snoozed'
                   ? 'bg-amber-500 border-amber-500 text-white'
-                  : 'bg-white border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
+                  : 'bg-surface border-stone-200 text-stone-600 hover:border-amber-300 hover:text-amber-700',
               )}
             >
               <svg
@@ -812,7 +812,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 onChange={(e) => setStakesReason(e.target.value)}
                 maxLength={200}
                 placeholder="What breaks if this slips?"
-                className="w-full rounded-lg border border-rose-200 bg-white px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
+                className="w-full rounded-lg border border-rose-200 bg-surface px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
             )}
@@ -860,7 +860,7 @@ export function EditTaskPanel({ task, onClose, onTaskChanged }: EditTaskPanelPro
                 type="button"
                 onClick={() => bringBackMutation.mutate()}
                 disabled={bringBackMutation.isPending}
-                className="text-xs font-medium text-[#EA580C] hover:text-[#C2400A] disabled:opacity-50"
+                className="text-xs font-medium text-[#D83A2E] hover:text-[#B92E24] disabled:opacity-50"
               >
                 {bringBackMutation.isPending ? 'Clearing…' : 'Bring back now'}
               </button>

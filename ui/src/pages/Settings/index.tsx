@@ -66,8 +66,8 @@ export function Settings() {
                       disabled={saveDefaultContext.isPending}
                       onChange={() => saveDefaultContext.mutate(ctx.id)}
                     />
-                    <span className="h-5 w-5 rounded-full border border-ink/20 bg-white transition-colors peer-checked:border-[#EA580C] peer-focus-visible:ring-2 peer-focus-visible:ring-orange-200" />
-                    <span className="pointer-events-none absolute h-2.5 w-2.5 rounded-full bg-[#EA580C] opacity-0 transition-opacity peer-checked:opacity-100" />
+                    <span className="h-5 w-5 rounded-full border border-ink/20 bg-surface transition-colors peer-checked:border-[#D83A2E] peer-focus-visible:ring-2 peer-focus-visible:ring-orange-200" />
+                    <span className="pointer-events-none absolute h-2.5 w-2.5 rounded-full bg-[#D83A2E] opacity-0 transition-opacity peer-checked:opacity-100" />
                   </label>
                 </div>
               </SettingsRow>
@@ -88,13 +88,13 @@ export function Settings() {
           <SettingsRow label="Focus timer sound" description="Play a sound when a session ends">
             <label className="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#D83A2E] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
             </label>
           </SettingsRow>
           <SettingsRow label="Daily briefing" description="Morning war room reminder at 8:00 AM">
             <label className="relative inline-flex items-center cursor-pointer">
               <input type="checkbox" defaultChecked className="sr-only peer" />
-              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#EA580C] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
+              <div className="w-9 h-5 bg-ink/10 peer-focus:outline-none rounded-full peer peer-checked:bg-[#D83A2E] after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-surface after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4" />
             </label>
           </SettingsRow>
         </SettingsSection>

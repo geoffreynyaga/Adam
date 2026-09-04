@@ -67,7 +67,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
     <div
       className="relative isolate overflow-hidden cursor-pointer text-[#F4ECDD] p-5 sm:p-7 md:p-8 mt-2"
       style={{
-        background: 'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1F1D38 100%)',
+        background: 'radial-gradient(120% 80% at 0% 0%, #3F3B68 0%, #2D2A4A 60%, #1A1A1A 100%)',
         borderRadius: 26,
         boxShadow: '0 30px 60px -30px rgba(31,29,56,.55), 0 0 0 1px rgba(255,255,255,.04) inset',
       }}
@@ -96,7 +96,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
         <div className="flex items-center justify-between gap-3 mb-5">
           <div
             className="inline-flex items-center gap-2 sm:gap-2.5 text-[9.5px] sm:text-[11px] font-medium tracking-[.12em] sm:tracking-[.16em] uppercase text-[#FFB494] whitespace-nowrap"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             <span
               className="boss-pulse inline-block w-2 h-2 rounded-full bg-primary"
@@ -111,7 +111,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             return (
               <span
                 className="inline-flex items-center gap-1.5 text-[10px] sm:text-[12px] tracking-[.04em] text-[#C4BBA9] whitespace-nowrap flex-shrink-0"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
               >
                 <TierIcon size={14} color="#C4BBA9" aria-hidden="true" />
                 {tier.shortLabel}
@@ -126,12 +126,11 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
           <h2
             className="m-0 flex-1 min-w-0"
             style={{
-              fontFamily: 'Fraunces, ui-serif',
+              fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
               fontWeight: 300,
               fontSize: 'clamp(22px, 3.4vw, 44px)',
               lineHeight: 1.1,
               letterSpacing: '-0.01em',
-              fontVariationSettings: '"opsz" 144, "SOFT" 90',
             }}
           >
             {head}
@@ -148,14 +147,14 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
             <div className="flex flex-col gap-1 md:items-end md:text-right flex-shrink-0">
               <span
                 className="text-[11px] uppercase tracking-[.18em] text-[#FFB494]"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
               >
                 {t.exceeded ? 'time exceeded' : 'time remaining'}
               </span>
               <div
                 className="flex items-center gap-1.5 text-white"
                 style={{
-                  fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                  fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace',
                   fontSize: 'clamp(22px, 3vw, 40px)',
                   letterSpacing: '.04em',
                   lineHeight: 1,
@@ -173,7 +172,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
                 <span
                   className="mt-1 text-[#FFC8A8] inline-block"
                   style={{
-                    fontFamily: 'Caveat, cursive',
+                    fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
                     fontSize: 19,
                     fontWeight: 500,
                     transform: 'rotate(-1.5deg)',
@@ -189,7 +188,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
         {task.nudge && (
           <p
             className="mt-4 text-[#C4BBA9] text-[13px] leading-snug italic"
-            style={{ fontFamily: 'Fraunces, ui-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             {task.nudge}
           </p>
@@ -203,14 +202,14 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
           }}
           className="group relative w-full overflow-hidden flex items-center justify-between gap-2.5 sm:gap-3.5 mt-5 sm:mt-6 px-4 sm:px-6 py-3 sm:py-4 rounded-2xl text-white text-[13.5px] sm:text-[15.5px] font-medium transition-[transform,box-shadow] duration-300 hover:-translate-y-px"
           style={{
-            background: '#E8540D',
+            background: '#D83A2E',
             boxShadow: '0 14px 30px -14px rgba(232,84,13,.65)',
           }}
         >
           <span className="flex items-center gap-3">
             <span
-              className="px-2.5 py-1 rounded-full text-[11px] tracking-[.1em] bg-white/20"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              className="px-2.5 py-1 rounded-full text-[11px] tracking-[.1em] bg-surface"
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               25 MIN
             </span>
@@ -218,7 +217,7 @@ export function BossAlertCard({ task, onFocus, onClick }: BossAlertCardProps) {
           </span>
           <span
             className="text-[22px] leading-none transition-transform duration-200 group-hover:translate-x-1"
-            style={{ fontFamily: 'Fraunces, ui-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             →
           </span>

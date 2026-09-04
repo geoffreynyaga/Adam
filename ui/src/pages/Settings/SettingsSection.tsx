@@ -8,7 +8,7 @@ interface SettingsSectionProps {
 
 export function SettingsSection({ title, description, children }: SettingsSectionProps) {
   return (
-    <div className="bg-white border border-ink/15 rounded-lg overflow-hidden">
+    <div className="bg-surface border border-ink/15 rounded-lg overflow-hidden">
       <div className="px-5 py-4 border-b border-ink/10">
         <h3 className="text-sm font-semibold text-ink">{title}</h3>
         {description && <p className="text-xs text-mute mt-0.5">{description}</p>}

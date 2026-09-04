@@ -75,13 +75,13 @@ export function CaptureReviewQueue({ items, onChanged }: Props) {
           <div className="flex items-center gap-2">
             <h2
               className="text-[15px] font-semibold tracking-[-0.005em] text-ink"
-              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
             >
               Needs review
             </h2>
             <span
               className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               {pending.length}
             </span>
@@ -107,7 +107,7 @@ export function CaptureReviewQueue({ items, onChanged }: Props) {
                     </span>
                     <span
                       className="text-[11px] text-mute"
-                      style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                      style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
                     >
                       {new Date(item.created_at).toLocaleDateString()}
                     </span>
@@ -117,7 +117,7 @@ export function CaptureReviewQueue({ items, onChanged }: Props) {
                   {hasPreview && (
                     <button
                       onClick={() => handleOpen(item)}
-                      className="rounded-md border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-white/40"
+                      className="rounded-md border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-surface"
                       style={{ fontFamily: 'Inter, ui-sans-serif' }}
                     >
                       Review

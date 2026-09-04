@@ -118,7 +118,7 @@ function buildGraph(contacts: Contact[], contexts: JobContextSetting[]) {
       id: 'you',
       kind: 'you',
       label: 'You',
-      color: '#EA580C',
+      color: '#D83A2E',
       x: CENTER.x,
       y: CENTER.y,
       homeX: CENTER.x,
@@ -207,7 +207,7 @@ function truncateLabel(label: string, max = 18) {
 
 function contextClassName(color: string) {
   const lower = color.toLowerCase();
-  if (lower === '#e8540d' || lower === '#ea580c') return 'canonical';
+  if (lower === '#D83A2E' || lower === '#D83A2E') return 'canonical';
   if (lower === '#5a8a6e') return 'precision';
   return 'personal';
 }
@@ -433,7 +433,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
             <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(42,36,64,.045)" strokeWidth="1" />
           </pattern>
           <filter id="relationship-node-shadow" x="-50%" y="-50%" width="200%" height="200%">
-            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#2A2440" floodOpacity=".16" />
+            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1A1A1A" floodOpacity=".16" />
           </filter>
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill="url(#relationship-grid)" />
@@ -480,7 +480,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                     textAnchor="middle"
                     y="36"
                     style={{
-                      fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+                      fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace',
                       fontSize: '10px',
                       fontWeight: 600,
                       letterSpacing: '0.15em',
@@ -505,16 +505,15 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   className="cursor-grab active:cursor-grabbing"
                   onPointerDown={event => startNodeDrag(event, node)}
                 >
-                  <circle r="36" fill="#EA580C" filter="url(#relationship-node-shadow)" />
+                  <circle r="36" fill="#D83A2E" filter="url(#relationship-node-shadow)" />
                   <text
                     textAnchor="middle"
                     y="5"
                     style={{
                       fill: '#fff',
-                      fontFamily: 'Fraunces, ui-serif',
+                      fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
                       fontSize: '14px',
                       fontWeight: 600,
-                      fontVariationSettings: '"opsz" 144, "SOFT" 80',
                       pointerEvents: 'none',
                       userSelect: 'none',
                     }}
@@ -552,10 +551,10 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
                   textAnchor="middle"
                   y="30"
                   style={{
-                    fontFamily: 'Geist, ui-sans-serif',
+                    fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
                     fontSize: '11.5px',
                     fontWeight: 600,
-                    fill: '#3D3656',
+                    fill: '#6E6B66',
                     userSelect: 'none',
                     pointerEvents: 'none',
                   }}
@@ -567,7 +566,7 @@ export function RelationshipGraph({ contacts, selectedId, onSelect }: Relationsh
           })}
         </g>
       </svg>
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-xl border border-ink/10 bg-white/80 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur sm:right-auto sm:max-w-[520px]">
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 rounded-xl border border-ink/10 bg-surface-2 px-3 py-2 text-[11px] text-ink-2 shadow-sm backdrop-blur sm:right-auto sm:max-w-[520px]">
         Scroll to zoom. Drag canvas to pan. Drag any node to move it and push the graph into a clearer layout.
       </div>
     </div>

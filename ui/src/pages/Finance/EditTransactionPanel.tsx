@@ -12,7 +12,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="text-[10px] font-bold uppercase tracking-widest text-mute mb-1.5"
-      style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+      style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
     >
       {children}
     </p>
@@ -89,13 +89,13 @@ function ContactPicker({ contacts, selectedId, onChange }: ContactPickerProps) {
         />
       </div>
       {open && suggestions.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full bg-white border border-ink/15 rounded-lg shadow-md overflow-hidden">
+        <ul className="absolute z-10 mt-1 w-full bg-surface border border-ink/15 rounded-lg shadow-md overflow-hidden">
           {suggestions.map(c => (
             <li key={c.id}>
               <button
                 type="button"
                 onPointerDown={e => { e.preventDefault(); onChange(c.id); setQuery(''); setOpen(false); }}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-white/40 transition-colors text-left"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-surface transition-colors text-left"
               >
                 <span className="font-medium text-ink">{c.full_name}</span>
                 {c.handle && <span className="text-xs text-mute">@{c.handle}</span>}
@@ -105,7 +105,7 @@ function ContactPicker({ contacts, selectedId, onChange }: ContactPickerProps) {
         </ul>
       )}
       {open && query.trim() !== '' && suggestions.length === 0 && (
-        <div className="absolute z-10 mt-1 w-full bg-white border border-ink/15 rounded-lg shadow-md px-3 py-2 text-xs text-mute">
+        <div className="absolute z-10 mt-1 w-full bg-surface border border-ink/15 rounded-lg shadow-md px-3 py-2 text-xs text-mute">
           No matches found.
         </div>
       )}
@@ -180,12 +180,12 @@ function EnvelopePicker({ envelopes, selectedId, onChange }: EnvelopePickerProps
         />
       </div>
       {open && (
-        <ul className="absolute z-10 mt-1 w-full bg-white border border-ink/15 rounded-lg shadow-md overflow-hidden">
+        <ul className="absolute z-10 mt-1 w-full bg-surface border border-ink/15 rounded-lg shadow-md overflow-hidden">
           <li>
             <button
               type="button"
               onPointerDown={e => { e.preventDefault(); onChange(null); setQuery(''); setOpen(false); }}
-              className="w-full px-3 py-2 text-sm text-left text-mute hover:bg-white/40 transition-colors"
+              className="w-full px-3 py-2 text-sm text-left text-mute hover:bg-surface transition-colors"
             >
               No envelope
             </button>
@@ -195,7 +195,7 @@ function EnvelopePicker({ envelopes, selectedId, onChange }: EnvelopePickerProps
               <button
                 type="button"
                 onPointerDown={e => { e.preventDefault(); onChange(env.id); setQuery(''); setOpen(false); }}
-                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-white/40 transition-colors text-left"
+                className="w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-surface transition-colors text-left"
               >
                 <span className="font-medium text-ink">{env.name}</span>
                 <span className="text-xs text-mute">{env.category}</span>
@@ -311,7 +311,7 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
             type="submit"
             form="edit-transaction-form"
             disabled={mutation.isPending}
-            className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#C2400A] disabled:opacity-50"
+            className="rounded-lg bg-[#D83A2E] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#B92E24] disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {mutation.isPending ? 'Saving…' : 'Save changes'}
@@ -343,7 +343,7 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
                 'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
                 txStatus === 'paid'
                   ? 'border-green-600 bg-green-600 text-white'
-                  : 'border-ink/15 bg-white text-ink-2 hover:border-green-300 hover:text-green-700',
+                  : 'border-ink/15 bg-surface text-ink-2 hover:border-green-300 hover:text-green-700',
               )}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -358,7 +358,7 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
                 'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
                 txStatus === 'pending'
                   ? 'border-amber-500 bg-amber-500 text-white'
-                  : 'border-ink/15 bg-white text-ink-2 hover:border-amber-300 hover:text-amber-700',
+                  : 'border-ink/15 bg-surface text-ink-2 hover:border-amber-300 hover:text-amber-700',
               )}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -373,8 +373,8 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
               className={cn(
                 'flex-1 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors',
                 txStatus === 'voided'
-                  ? 'border-stone-500 bg-white/400 text-white'
-                  : 'border-ink/15 bg-white text-ink-2 hover:border-ink/30 hover:text-ink-2',
+                  ? 'border-stone-500 bg-surface-2 text-white'
+                  : 'border-ink/15 bg-surface text-ink-2 hover:border-ink/30 hover:text-ink-2',
               )}
             >
               Void
@@ -416,7 +416,7 @@ export function EditTransactionPanel({ transaction, envelopes, onClose }: EditTr
         {transaction?.note && (
           <div>
             <FieldLabel>Note</FieldLabel>
-            <p className="rounded-lg border border-ink/15 bg-white/40 px-3 py-2 text-sm text-ink-2">
+            <p className="rounded-lg border border-ink/15 bg-surface px-3 py-2 text-sm text-ink-2">
               {transaction.note}
             </p>
           </div>

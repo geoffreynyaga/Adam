@@ -78,11 +78,11 @@ export function Notes() {
   return (
     <div className="flex h-full overflow-hidden">
       {/* ── File tree panel ── */}
-      <div className="w-56 flex-shrink-0 border-r border-ink/15 flex flex-col bg-white overflow-hidden">
+      <div className="w-56 flex-shrink-0 border-r border-ink/15 flex flex-col bg-surface overflow-hidden">
         <div className="px-3 py-3 border-b border-ink/10 flex items-center justify-between">
           <span
             className="text-[10px] font-bold uppercase tracking-widest text-mute"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             Notes
           </span>
@@ -104,13 +104,13 @@ export function Notes() {
 
       {/* ── Editor panel ── */}
       {loadingFile ? (
-        <div className="flex-1 flex items-center justify-center bg-white">
+        <div className="flex-1 flex items-center justify-center bg-surface">
           <p className="text-sm text-mute">Loading file...</p>
         </div>
       ) : note ? (
         <NoteEditor note={note} onSave={handleSave} />
       ) : (
-        <div className="flex-1 flex items-center justify-center bg-white select-none">
+        <div className="flex-1 flex items-center justify-center bg-surface select-none">
           <p className="text-sm text-mute">Select a file to read</p>
         </div>
       )}

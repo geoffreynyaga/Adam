@@ -54,7 +54,7 @@ function AnimatedPair({ value, fontSize }: { value: number; fontSize: number }) 
         <motion.span
           key={value}
           className="absolute inset-0 flex items-center justify-center tabular-nums font-black"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace', fontSize }}
           initial={{ y: -fontSize * 0.7, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: fontSize * 0.7, opacity: 0 }}
@@ -73,7 +73,7 @@ function Sep({ color, fontSize }: { color: string; fontSize: number }) {
   return (
     <motion.span
       className="font-black select-none"
-      style={{ color, opacity: 0.45, fontSize, fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+      style={{ color, opacity: 0.45, fontSize, fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
       animate={{ opacity: [0.3, 0.7, 0.3] }}
       transition={{ repeat: Infinity, duration: 1.8, ease: 'easeInOut' }}
     >
@@ -112,18 +112,18 @@ export function CountdownTimer({ deadline, large = false }: CountdownTimerProps)
     return (
       <div className="flex items-center gap-1.5" style={{ color }}>
         {time.isOverdue && (
-          <span className="font-black" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: fs, opacity: 0.8 }}>+</span>
+          <span className="font-black" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace', fontSize: fs, opacity: 0.8 }}>+</span>
         )}
         <AnimatedPair value={time.days} fontSize={fs} />
-        <span style={{ fontFamily: 'Geist', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>d</span>
+        <span style={{ fontFamily: 'Zen Kaku Gothic New', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>d</span>
         <AnimatedPair value={time.hours} fontSize={fs} />
-        <span style={{ fontFamily: 'Geist', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>h</span>
+        <span style={{ fontFamily: 'Zen Kaku Gothic New', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>h</span>
         <AnimatedPair value={time.minutes} fontSize={fs} />
-        <span style={{ fontFamily: 'Geist', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>m</span>
+        <span style={{ fontFamily: 'Zen Kaku Gothic New', fontSize: labelFs, opacity: 0.55, fontWeight: 700 }}>m</span>
         {large && (
           <span
             className="ml-1 font-bold uppercase tracking-widest self-end mb-0.5"
-            style={{ fontFamily: 'Geist, ui-sans-serif', fontSize: labelFs, opacity: 0.55 }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui', fontSize: labelFs, opacity: 0.55 }}
           >
             {time.isOverdue ? 'exceeded' : 'remaining'}
           </span>
@@ -138,7 +138,7 @@ export function CountdownTimer({ deadline, large = false }: CountdownTimerProps)
       {time.isOverdue && (
         <span
           className="font-black leading-none"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: fs, opacity: 0.8 }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace', fontSize: fs, opacity: 0.8 }}
         >
           +
         </span>
@@ -157,7 +157,7 @@ export function CountdownTimer({ deadline, large = false }: CountdownTimerProps)
       {large && (
         <span
           className="ml-2 font-bold uppercase tracking-widest self-end mb-0.5"
-          style={{ fontFamily: 'Geist, ui-sans-serif', fontSize: labelFs, opacity: 0.55 }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui', fontSize: labelFs, opacity: 0.55 }}
         >
           {time.isOverdue ? 'exceeded' : 'remaining'}
         </span>

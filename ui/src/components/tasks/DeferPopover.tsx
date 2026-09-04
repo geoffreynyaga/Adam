@@ -57,7 +57,7 @@ export function DeferPopover({ open, busy = false, onPick, onClose, className }:
     <div
       ref={containerRef}
       className={
-        'z-20 w-[260px] rounded-xl border border-ink/10 bg-white p-3 shadow-[0_18px_40px_-20px_rgba(42,36,64,.30)] ' +
+        'z-20 w-[260px] rounded-xl border border-ink/10 bg-surface p-3 shadow-[0_18px_40px_-20px_rgba(42,36,64,.30)] ' +
         (className ?? '')
       }
     >

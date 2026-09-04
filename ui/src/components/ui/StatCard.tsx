@@ -11,7 +11,7 @@ interface StatCardProps {
 export function StatCard({ label, value, sub, icon, className = '' }: StatCardProps) {
   return (
     <div
-      className={`rounded-xl border border-ink/10 bg-white/60 hover:bg-white transition-colors p-3 flex flex-col gap-1 ${className}`}
+      className={`rounded-xl border border-ink/10 bg-surface-2 hover:bg-surface transition-colors p-3 flex flex-col gap-1 ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p
@@ -25,10 +25,9 @@ export function StatCard({ label, value, sub, icon, className = '' }: StatCardPr
       <p
         className="leading-none text-ink"
         style={{
-          fontFamily: 'Fraunces, ui-serif',
+          fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
           fontWeight: 300,
           fontSize: 30,
-          fontVariationSettings: '"opsz" 144',
         }}
       >
         {value}
@@ -36,7 +35,7 @@ export function StatCard({ label, value, sub, icon, className = '' }: StatCardPr
       {sub && (
         <p
           className="text-[10px] text-mute"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           {sub}
         </p>

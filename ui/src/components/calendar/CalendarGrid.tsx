@@ -76,15 +76,15 @@ export function CalendarGrid({ date, events, eventStyleGetter, onSelectEvent, sc
     <div className="card-frost overflow-hidden" data-testid="calendar-grid">
       <div className="overflow-x-auto">
         <div style={{ minWidth: minGridWidth }}>
-          <div className="grid border-b border-ink/10 bg-white/30" style={{ gridTemplateColumns }}>
+          <div className="grid border-b border-ink/10 bg-surface" style={{ gridTemplateColumns }}>
             <div className="border-r border-ink/10" />
             {days.map(day => (
               <div
                 key={day.toISOString()}
                 className={["border-r border-ink/10 px-2 py-3 text-center last:border-r-0", isSameDay(day, new Date()) ? 'bg-peach/45' : ''].join(' ')}
               >
-                <div className="text-[0.64rem] font-medium uppercase tracking-[0.16em] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>{format(day, 'EEE')}</div>
-                <div className={["mt-1 text-base font-medium", isSameDay(day, new Date()) ? 'text-primary' : 'text-ink'].join(' ')} style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 80' }}>
+                <div className="text-[0.64rem] font-medium uppercase tracking-[0.16em] text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>{format(day, 'EEE')}</div>
+                <div className={["mt-1 text-base font-medium", isSameDay(day, new Date()) ? 'text-primary' : 'text-ink'].join(' ')} style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                   {format(day, 'd MMM')}
                 </div>
               </div>
@@ -93,12 +93,12 @@ export function CalendarGrid({ date, events, eventStyleGetter, onSelectEvent, sc
 
           <div ref={scrollRef} className="max-h-[calc(100vh-17rem)] min-h-[28rem] overflow-y-auto" data-testid="calendar-scroll-area">
             <div className="grid" style={{ gridTemplateColumns, height: timelineHeight }}>
-              <div className="relative border-r border-ink/10 bg-white/20">
+              <div className="relative border-r border-ink/10 bg-surface">
                 {HOURS.map(hour => (
                   <div
                     key={hour}
                     className="absolute right-1 px-1 pt-0.5 text-right text-[0.62rem] font-normal tracking-[0.06em] text-mute"
-                    style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', top: hour * HOUR_HEIGHT }}
+                    style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace', top: hour * HOUR_HEIGHT }}
                   >
                     {format(new Date(2020, 0, 1, hour), 'HH:mm')}
                   </div>
@@ -138,8 +138,8 @@ export function CalendarGrid({ date, events, eventStyleGetter, onSelectEvent, sc
                         }}
                         title={title}
                       >
-                        <span className="block truncate font-medium" style={{ fontFamily: 'Geist, ui-sans-serif' }}>{title}</span>
-                        <span className="mt-0.5 block truncate opacity-80" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace', fontSize: '10px' }}>
+                        <span className="block truncate font-medium" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>{title}</span>
+                        <span className="mt-0.5 block truncate opacity-80" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace', fontSize: '10px' }}>
                           {format(event.start, 'HH:mm')} - {format(event.end, 'HH:mm')}
                         </span>
                       </button>

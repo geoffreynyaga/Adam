@@ -19,20 +19,20 @@ function EnvelopeCard({ env }: { env: Envelope }) {
   const telescoping = env.telescoping_notice;
 
   return (
-    <div className="rounded-[14px] border border-ink/15 bg-white px-4 py-3.5">
+    <div className="rounded-[14px] border border-ink/15 bg-surface px-4 py-3.5">
       <div className="mb-1.5 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className={`truncate text-[14.5px] font-medium tracking-[-0.005em] ${low ? 'text-red-700' : warn ? 'text-[#EA580C]' : 'text-ink'}`}
-              style={{ fontFamily: 'Geist, ui-sans-serif' }}
+              className={`truncate text-[14.5px] font-medium tracking-[-0.005em] ${low ? 'text-red-700' : warn ? 'text-[#D83A2E]' : 'text-ink'}`}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
             >
               {env.name}
             </span>
             {env.is_fixed && (
               <span
                 className="rounded-full border border-ink/15 px-2 py-0.5 text-[9.5px] uppercase tracking-[0.08em] text-mute"
-                style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+                style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
               >
                 fixed
               </span>
@@ -40,21 +40,21 @@ function EnvelopeCard({ env }: { env: Envelope }) {
           </div>
           <p
             className="mt-1 text-[10.5px] font-medium tracking-[0.04em] text-mute"
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             {spent.toLocaleString()} spent · {allocated.toLocaleString()} alloc
           </p>
         </div>
         <div className="shrink-0 text-right">
           <span
-            className={`text-[13px] font-semibold tracking-[0.01em] ${low ? 'text-red-600' : warn ? 'text-[#EA580C]' : 'text-ink-2'}`}
-            style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+            className={`text-[13px] font-semibold tracking-[0.01em] ${low ? 'text-red-600' : warn ? 'text-[#D83A2E]' : 'text-ink-2'}`}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
           >
             {low ? `${Math.abs(remaining).toLocaleString()}` : `${remaining.toLocaleString()}`}
           </span>
           <span
             className="ml-1 text-[11px] font-medium lowercase tracking-normal text-mute"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             {low ? 'over' : 'left'}
           </span>
@@ -63,7 +63,7 @@ function EnvelopeCard({ env }: { env: Envelope }) {
 
       <div className="h-1 overflow-hidden rounded-full bg-ink/5">
         <div
-          className={`h-full rounded-full ${low ? 'bg-red-500' : warn ? 'bg-[#EA580C]' : 'bg-stone-400'}`}
+          className={`h-full rounded-full ${low ? 'bg-red-500' : warn ? 'bg-[#D83A2E]' : 'bg-stone-400'}`}
           style={{ width: `${Math.min(100, used)}%` }}
         />
       </div>

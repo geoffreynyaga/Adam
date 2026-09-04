@@ -26,7 +26,7 @@ export interface CapturePayload {
   meta: CaptureMetadata;
 }
 
-const PROJECT_COLOR = '#EA580C';
+const PROJECT_COLOR = '#D83A2E';
 
 function projectToCommand(p: ApiProject): CommandOption {
   return {
@@ -320,8 +320,8 @@ export function CaptureInput({
                 renderHTML: (a) => ({ 'data-label': a.label }),
               },
               color: {
-                default: '#E8540D',
-                parseHTML: (el) => (el as HTMLElement).getAttribute('data-color') ?? '#E8540D',
+                default: '#D83A2E',
+                parseHTML: (el) => (el as HTMLElement).getAttribute('data-color') ?? '#D83A2E',
                 renderHTML: (a) => ({ 'data-color': a.color }),
               },
               jobContext: {
@@ -335,7 +335,7 @@ export function CaptureInput({
             return `@${node.attrs.id}`;
           },
           renderHTML({ node, HTMLAttributes }) {
-            const color = node.attrs.color || '#E8540D';
+            const color = node.attrs.color || '#D83A2E';
             return [
               'span',
               {
@@ -492,7 +492,7 @@ export function CaptureInput({
   return (
     <div
       ref={containerRef}
-      className={`card-frost relative z-30 transition-all duration-150 ${focused ? 'bg-white/80 shadow-[0_8px_22px_-12px_rgba(42,36,64,.18)]' : ''}`}
+      className={`card-frost relative z-30 transition-all duration-150 ${focused ? 'bg-surface-2 shadow-[0_8px_22px_-12px_rgba(42,36,64,.18)]' : ''}`}
     >
       {/* ── Quick context pills ─────────────────────────────────────────── */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-ink/10 px-3 pt-2.5 pb-2 md:px-4 md:pt-3 md:pb-2.5">
@@ -530,14 +530,14 @@ export function CaptureInput({
         )}
         <span className="ml-auto hidden items-center gap-1.5 md:flex">
           {showProjectHint && (
-            <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
+            <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
               /project
             </kbd>
           )}
-          <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
+          <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
             @person
           </kbd>
-          <kbd className="rounded-md border border-ink/10 bg-white/60 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
+          <kbd className="rounded-md border border-ink/10 bg-surface-2 px-1.5 py-[2px] font-mono text-[10px] font-medium text-ink-2">
             ⌘ ↩
           </kbd>
         </span>
@@ -556,7 +556,7 @@ export function CaptureInput({
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.1 }}
               style={popoverStyle}
-              className="overflow-hidden rounded-lg border border-stone-200 bg-white shadow-lg"
+              className="overflow-hidden rounded-lg border border-stone-200 bg-surface shadow-lg"
             >
               {suggestion.items.length === 0 && suggestion.type === 'command' && (
                 <div
@@ -657,13 +657,13 @@ export function CaptureInput({
               {showProjectHint && (
                 <>
                   Press{' '}
-                  <kbd className="rounded border border-ink/10 bg-white/60 px-1 font-mono text-[10px] text-ink-2">
+                  <kbd className="rounded border border-ink/10 bg-surface-2 px-1 font-mono text-[10px] text-ink-2">
                     /
                   </kbd>{' '}
                   for project ·{' '}
                 </>
               )}
-              <kbd className="rounded border border-ink/10 bg-white/60 px-1 font-mono text-[10px] text-ink-2">
+              <kbd className="rounded border border-ink/10 bg-surface-2 px-1 font-mono text-[10px] text-ink-2">
                 @
               </kbd>{' '}
               for person
@@ -671,7 +671,7 @@ export function CaptureInput({
             <button
               onClick={submit}
               disabled={submitting}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#EA580C] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-md bg-[#D83A2E] px-3.5 py-1.5 text-xs font-bold text-white transition-colors hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
               style={{ fontFamily: 'Inter, ui-sans-serif' }}
             >
               {submitting ? 'Sending…' : submitLabel}

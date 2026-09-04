@@ -33,7 +33,7 @@ function PinInput({
           onChange={e => onChange(i, e.target.value)}
           onKeyDown={e => onKeyDown(i, e)}
           disabled={disabled}
-          className="w-10 h-12 text-center text-lg border border-ink/20 rounded bg-white focus:outline-none focus:border-[#EA580C]"
+          className="w-10 h-12 text-center text-lg border border-ink/20 rounded bg-surface focus:outline-none focus:border-[#D83A2E]"
         />
       ))}
     </div>
@@ -154,7 +154,7 @@ export function PinGate({ onUnlocked }: PinGateProps) {
   if (mode === 'set') {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-6">
-        <div className="bg-white border border-ink/15 rounded-lg p-6 flex flex-col items-center gap-4 max-w-xs w-full">
+        <div className="bg-surface border border-ink/15 rounded-lg p-6 flex flex-col items-center gap-4 max-w-xs w-full">
           <p className="text-ink font-medium text-sm text-center">Set a finance PIN</p>
           <p className="text-ink-2 text-xs text-center">
             Your finance section is PIN-protected. Set a 4-digit PIN to continue.

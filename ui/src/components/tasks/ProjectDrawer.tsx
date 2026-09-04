@@ -12,7 +12,7 @@ function FieldLabel({ children }: { children: string }) {
   return (
     <p
       className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-stone-400"
-      style={{ fontFamily: 'Geist, ui-sans-serif' }}
+      style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
     >
       {children}
     </p>
@@ -117,7 +117,7 @@ export function ProjectDrawer({
         type="submit"
         form="project-drawer-form"
         disabled={mutation.isPending}
-        className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#C2400A] disabled:opacity-50"
+        className="rounded-lg bg-[#D83A2E] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#B92E24] disabled:opacity-50"
       >
         {mutation.isPending ? 'Creating...' : submitLabel}
       </button>
@@ -167,7 +167,7 @@ export function ProjectDrawer({
                     'flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors',
                     contextSlug === ctx.slug
                       ? 'border-stone-900 bg-stone-900 text-white'
-                      : 'border-stone-200 bg-white text-stone-500 hover:border-stone-300',
+                      : 'border-stone-200 bg-surface text-stone-500 hover:border-stone-300',
                   )}
                 >
                   {ctx.name}

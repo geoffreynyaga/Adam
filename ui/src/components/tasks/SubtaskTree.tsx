@@ -32,7 +32,7 @@ export function SubtaskTree({ items, busy = false, className, onToggle }: Subtas
         const isLast = index === items.length - 1;
         const checkboxClass = cn(
           'absolute left-6 top-[5px] flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-[4px] border',
-          done ? 'border-ink bg-ink text-white' : 'border-ink/30 bg-white',
+          done ? 'border-ink bg-ink text-white' : 'border-ink/30 bg-surface',
           onToggle && !done && 'transition-colors hover:border-ink/60',
         );
 

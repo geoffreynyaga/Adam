@@ -17,7 +17,7 @@ const KIND_LABEL: Record<FinanceAnalysisKind, string> = {
 const STATUS_DOT: Record<FinanceAnalysis['status'], string> = {
   pending: 'bg-stone-300',
   running: 'bg-stone-400 animate-pulse',
-  ok: 'bg-white/400',
+  ok: 'bg-surface-2',
   failed: 'bg-red-500',
 };
 
@@ -44,13 +44,13 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
       <button
         onClick={() => canExpand && setExpanded(!expanded)}
         disabled={!canExpand}
-        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors disabled:cursor-default disabled:hover:bg-transparent"
+        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-surface transition-colors disabled:cursor-default disabled:hover:bg-transparent"
       >
         <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${STATUS_DOT[analysis.status]}`} />
 
         <span
           className="text-[10px] font-bold uppercase tracking-widest text-mute w-14 flex-shrink-0"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           {KIND_LABEL[analysis.kind]}
         </span>
@@ -71,7 +71,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
 
         <span
           className="min-w-0 flex-1 truncate text-sm text-ink-2"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         >
           {analysis.status === 'ok' && analysis.summary}
           {analysis.status === 'failed' && (
@@ -100,7 +100,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
           <button
             onClick={() => retry.mutate()}
             disabled={retry.isPending}
-            className="text-[11px] font-medium px-2 py-0.5 rounded border border-ink/15 text-ink-2 hover:bg-white/40 disabled:opacity-50"
+            className="text-[11px] font-medium px-2 py-0.5 rounded border border-ink/15 text-ink-2 hover:bg-surface disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {retry.isPending ? 'Queuing...' : `Retry (attempt ${analysis.retry_count + 1})`}
@@ -109,7 +109,7 @@ function AnalysisRow({ analysis }: { analysis: FinanceAnalysis }) {
       )}
 
       {expanded && canExpand && (
-        <div className="min-w-0 overflow-hidden px-4 pb-4 pt-1 bg-white/40/50">
+        <div className="min-w-0 overflow-hidden px-4 pb-4 pt-1 bg-surface/50">
           <BriefingContent text={analysis.body_md} />
           <div className="mt-3 text-[10px] text-mute" style={{ fontFamily: 'Inter, ui-sans-serif' }}>
             {analysis.model_used} · ${analysis.cost_usd}
@@ -160,14 +160,14 @@ export function AnalysisAccordion() {
   const canShowLess = visibleCount > INITIAL_VISIBLE_COUNT;
 
   return (
-    <div className="min-w-0 overflow-hidden rounded-xl bg-white border border-ink/15">
+    <div className="min-w-0 overflow-hidden rounded-xl bg-surface border border-ink/15">
       <button
         onClick={toggle}
-        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-white/40 transition-colors"
+        className="flex w-full min-w-0 items-center gap-3 px-4 py-2.5 text-left hover:bg-surface transition-colors"
       >
         <span
           className="text-[10px] font-bold uppercase tracking-widest text-mute"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           Analysis log
         </span>

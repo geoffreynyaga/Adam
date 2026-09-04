@@ -9,16 +9,16 @@ interface ViewToggleProps {
 
 export function ViewToggle({ active, onChange }: ViewToggleProps) {
   return (
-    <div className="flex items-center rounded-xl border border-ink/10 bg-white/55 p-1 shadow-sm backdrop-blur">
+    <div className="flex items-center rounded-xl border border-ink/10 bg-surface p-1 shadow-sm backdrop-blur">
       {(['list', 'graph'] as PeopleView[]).map(v => (
         <button
           key={v}
           onClick={() => onChange(v)}
           className={cn(
             'rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition-colors',
-            active === v ? 'bg-ink text-cream shadow-sm' : 'text-ink-2 hover:bg-white/60 hover:text-ink'
+            active === v ? 'bg-ink text-cream shadow-sm' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
           )}
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         >
           {v}
         </button>

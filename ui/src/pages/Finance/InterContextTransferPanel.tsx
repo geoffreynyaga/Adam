@@ -163,7 +163,7 @@ export function InterContextTransferPanel({ open, onClose }: InterContextTransfe
             type="submit"
             form="inter-context-transfer-form"
             disabled={mutation.isPending}
-            className="rounded-lg bg-[#EA580C] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            className="rounded-lg bg-[#D83A2E] px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {mutation.isPending ? 'Saving…' : 'Save transfer'}

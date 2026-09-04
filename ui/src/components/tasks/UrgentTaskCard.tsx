@@ -12,13 +12,13 @@ import { TaskSourceIcon } from '@/components/ui/TaskSourceIcon';
 // tinted card background.
 
 const CTX_COLOR: Record<string, string> = {
-  canonical: '#E8540D',
+  canonical: '#D83A2E',
   precision_drones: '#6E66C9',
   personal: '#5A8A6E',
 };
 
 function ctxColor(slug?: string): string {
-  return (slug && CTX_COLOR[slug]) || '#8A8499';
+  return (slug && CTX_COLOR[slug]) || '#A5A29B';
 }
 
 // ─── Lateness label ──────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
       onClick={onClick}
       className={cn(
         'card-frost relative cursor-pointer transition-all duration-300 group flex flex-col gap-1.5 sm:gap-2.5 overflow-hidden',
-        'hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_18px_30px_-20px_rgba(42,36,64,.18)] hover:bg-white/80',
+        'hover:rotate-0 hover:-translate-y-1 hover:shadow-[0_18px_30px_-20px_rgba(42,36,64,.18)] hover:bg-surface-2',
         tilt,
         isLarge ? 'p-3 sm:p-5 sm:min-h-[180px]' : 'p-3 sm:p-4 sm:min-h-[160px]',
       )}
@@ -104,7 +104,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
       {/* Eyebrow row */}
       <div
         className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.1em] text-mute font-medium"
-        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
       >
         <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-[4px] bg-ink/[0.06] text-ink-2 flex-shrink-0">
           <TaskSourceIcon source={task.source} size={9} />
@@ -125,7 +125,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
         <p
           className="m-0 leading-[1.2] text-ink-2/55 truncate"
           style={{
-            fontFamily: 'Geist, ui-sans-serif',
+            fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
             fontSize: 11.5,
             letterSpacing: '-0.005em',
           }}
@@ -136,7 +136,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
       <h4
         className="m-0 leading-[1.35] text-ink"
         style={{
-          fontFamily: 'Geist, ui-sans-serif',
+          fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
           fontWeight: task.priority >= 5 ? 600 : 500,
           fontSize: isLarge ? 18 : 15.5,
           letterSpacing: '-0.005em',
@@ -163,7 +163,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
       <div className="flex items-center gap-2 mt-auto pt-1 flex-wrap">
         <span
           className="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[10px] tracking-[.04em] font-medium text-ink-2 bg-ink/[0.05]"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           <TaskDifficultyChip priority={task.priority as Priority} iconSize={10} showLabel={false} />
         </span>
@@ -173,7 +173,7 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
           return (
             <span
               className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] tracking-[.04em] font-medium text-ink-2 bg-ink/[0.05]"
-              style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+              style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
             >
               {shirt}
             </span>
@@ -183,8 +183,8 @@ export function UrgentTaskCard({ task, size = 'normal', rotation, onClick }: Urg
           <span
             className="ml-auto text-[11px] tracking-[.04em] font-medium"
             style={{
-              fontFamily: 'JetBrains Mono, ui-monospace, monospace',
-              color: isOverdue ? '#DC2626' : '#E8540D',
+              fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace',
+              color: isOverdue ? '#DC2626' : '#D83A2E',
             }}
           >
             {formatDeadline(task.deadline)}

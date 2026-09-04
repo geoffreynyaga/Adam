@@ -22,17 +22,17 @@ import { useState } from 'react';
 function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
   return (
     <div className="flex items-center gap-3 mb-3">
-      <span className="h-px w-3 bg-[#EA580C]" />
+      <span className="h-px w-3 bg-[#D83A2E]" />
       <div>
         <h2
           className="text-[15px] font-semibold tracking-[-0.005em] text-ink"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         >
           {title}
         </h2>
         <p
           className="text-[11px] font-medium uppercase tracking-[0.06em] text-mute"
-          style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
         >
           {blurb}
         </p>

@@ -96,7 +96,7 @@ describe('buildContextColorMap', () => {
 });
 
 describe('buildMentionOptions', () => {
-  const colorMap = { work: '#EA580C' };
+  const colorMap = { work: '#D83A2E' };
 
   it('maps API person to MentionOption shape', () => {
     const people = [{
@@ -114,7 +114,7 @@ describe('buildMentionOptions', () => {
       initials: 'AS',
       org: 'Acme',
       jobContext: 'work',
-      color: '#EA580C',
+      color: '#D83A2E',
     });
   });
 

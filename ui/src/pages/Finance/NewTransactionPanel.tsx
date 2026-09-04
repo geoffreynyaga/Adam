@@ -96,11 +96,11 @@ function EnvelopePicker({ envelopes, value, onChange }: EnvelopePickerProps) {
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
           <button
             type="button"
             onMouseDown={() => pick('')}
-            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-white/40"
+            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-surface"
           >
             No envelope
           </button>
@@ -109,7 +109,7 @@ function EnvelopePicker({ envelopes, value, onChange }: EnvelopePickerProps) {
               key={e.id}
               type="button"
               onMouseDown={() => pick(String(e.id))}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${String(e.id) === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-surface ${String(e.id) === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {e.name}
             </button>
@@ -183,11 +183,11 @@ function ContactPicker({ contacts, value, onChange, filterContextId }: ContactPi
         </button>
       )}
       {open && (
-        <div className="absolute z-50 left-0 right-0 mt-1 bg-white border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
+        <div className="absolute z-50 left-0 right-0 mt-1 bg-surface border border-ink/15 rounded-lg shadow-lg max-h-52 overflow-y-auto">
           <button
             type="button"
             onMouseDown={() => pick(null)}
-            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-white/40"
+            className="w-full text-left px-3 py-2 text-sm text-mute hover:bg-surface"
           >
             No contact
           </button>
@@ -196,7 +196,7 @@ function ContactPicker({ contacts, value, onChange, filterContextId }: ContactPi
               key={c.id}
               type="button"
               onMouseDown={() => pick(c.id)}
-              className={`w-full text-left px-3 py-2 text-sm hover:bg-white/40 ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
+              className={`w-full text-left px-3 py-2 text-sm hover:bg-surface ${c.id === value ? 'text-orange-600 font-medium' : 'text-ink'}`}
             >
               {c.full_name}
               {c.handle && <span className="ml-1 text-xs text-mute">@{c.handle}</span>}
@@ -330,7 +330,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
             type="submit"
             form="new-transaction-form"
             disabled={mutation.isPending}
-            className="flex-1 rounded-lg bg-[#EA580C] py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
+            className="flex-1 rounded-lg bg-[#D83A2E] py-2.5 text-sm font-bold text-white transition-colors hover:bg-orange-700 disabled:opacity-50"
             style={{ fontFamily: 'Inter, ui-sans-serif' }}
           >
             {mutation.isPending ? 'Saving...' : 'Save transaction'}
@@ -490,7 +490,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
                     type="checkbox"
                     checked={form.alcohol_involved}
                     onChange={e => set('alcohol_involved', e.target.checked)}
-                    className="w-4 h-4 rounded border-ink/20 text-[#EA580C] focus:ring-orange-200"
+                    className="w-4 h-4 rounded border-ink/20 text-[#D83A2E] focus:ring-orange-200"
                   />
                   Alcohol involved
                 </label>
@@ -504,7 +504,7 @@ export function NewTransactionPanel({ open, onClose, envelopes }: NewTransaction
                       type="checkbox"
                       checked={form.is_cash_advance}
                       onChange={e => set('is_cash_advance', e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-ink/20 text-[#EA580C] focus:ring-orange-200"
+                      className="mt-0.5 w-4 h-4 rounded border-ink/20 text-[#D83A2E] focus:ring-orange-200"
                     />
                     <span>
                       Cash advance

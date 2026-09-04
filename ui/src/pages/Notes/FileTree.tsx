@@ -55,7 +55,7 @@ function MarkdownIcon({ selected }: { selected: boolean }) {
       height="13"
       viewBox="0 0 24 24"
       fill="none"
-      stroke={selected ? '#EA580C' : '#9CA3AF'}
+      stroke={selected ? '#D83A2E' : '#9CA3AF'}
       strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -107,7 +107,7 @@ function TreeNodeRow({
       <div>
         <button
           onClick={() => setOpen(o => !o)}
-          className="w-full flex items-center gap-1.5 px-3 py-1 text-left hover:bg-white/40 transition-colors"
+          className="w-full flex items-center gap-1.5 px-3 py-1 text-left hover:bg-surface transition-colors"
           style={{ paddingLeft: `${12 + indent}px` }}
         >
           <ChevronIcon open={open} />
@@ -140,12 +140,12 @@ function TreeNodeRow({
       onClick={() => onSelect(node.path)}
       className={cn(
         'w-full flex items-center gap-1.5 px-3 py-1 text-left transition-colors',
-        isSelected ? 'bg-orange-50 text-ink' : 'hover:bg-white/40 text-ink-2'
+        isSelected ? 'bg-orange-50 text-ink' : 'hover:bg-surface text-ink-2'
       )}
       style={{ paddingLeft: `${12 + indent}px` }}
     >
       {isMd ? <MarkdownIcon selected={isSelected} /> : <MarkdownIcon selected={false} />}
-      <span className={cn('text-xs truncate', isSelected && 'text-[#EA580C] font-medium')}>
+      <span className={cn('text-xs truncate', isSelected && 'text-[#D83A2E] font-medium')}>
         {displayName}
       </span>
     </button>

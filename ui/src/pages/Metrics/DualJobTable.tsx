@@ -5,7 +5,7 @@ export function DualJobTable() {
   const { data: contexts = [] } = useQuery({ queryKey: ['job-contexts'], queryFn: getJobContexts });
 
   return (
-    <div className="bg-white border border-ink/15 rounded-lg overflow-hidden">
+    <div className="bg-surface border border-ink/15 rounded-lg overflow-hidden">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-ink/10">

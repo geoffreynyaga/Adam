@@ -13,12 +13,12 @@ jest.mock('framer-motion', () => ({
 }));
 
 const mentions: MentionOption[] = [
-  { id: '1', name: 'Alice Smith', handle: 'alice', initials: 'AS', org: 'Acme', jobContext: 'work' as any, color: '#EA580C' },
+  { id: '1', name: 'Alice Smith', handle: 'alice', initials: 'AS', org: 'Acme', jobContext: 'work' as any, color: '#D83A2E' },
   { id: '2', name: 'Bob Jones', handle: 'bob', initials: 'BJ', org: 'Corp', jobContext: 'personal' as any, color: '#3B82F6' },
 ];
 
 const commands: CommandOption[] = [
-  { slug: 'groceries', label: 'Groceries', color: '#EA580C', contextSlug: 'personal' },
+  { slug: 'groceries', label: 'Groceries', color: '#D83A2E', contextSlug: 'personal' },
   { slug: 'transport', label: 'Transport', color: '#6366F1', contextSlug: 'work' },
 ];
 

@@ -600,7 +600,7 @@ export function EventDetailPanel({
       <div className="fixed inset-0 z-40" onPointerDown={onClose} />
 
       {/* Panel */}
-      <div className="fixed inset-y-0 right-0 w-80 bg-white border-l border-stone-200 shadow-xl flex flex-col z-50">
+      <div className="fixed inset-y-0 right-0 w-80 bg-surface border-l border-stone-200 shadow-xl flex flex-col z-50">
         {/* Header */}
         <div className="flex items-start justify-between px-4 py-4 border-b border-stone-100">
           <div className="flex-1 min-w-0 pr-2 flex items-start gap-2">
@@ -669,7 +669,7 @@ export function EventDetailPanel({
                   'w-full rounded-lg border px-3 py-2 text-xs font-semibold transition-colors disabled:opacity-50',
                   event.is_done
                     ? 'border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100'
-                    : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50',
+                    : 'border-stone-200 bg-surface text-stone-700 hover:bg-stone-50',
                 )}
               >
                 {updateDone.isPending ? 'Saving...' : event.is_done ? 'Reopen meeting' : 'Mark done'}
@@ -718,7 +718,7 @@ export function EventDetailPanel({
                   href={event.meeting_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#EA580C] hover:bg-[#C2400A] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full rounded-lg bg-[#D83A2E] hover:bg-[#B92E24] text-white text-xs font-semibold px-4 py-2.5 transition-colors"
                 >
                   <svg
                     width="13"
@@ -782,10 +782,10 @@ export function EventDetailPanel({
                     </p>
                   </div>
                   <div
-                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${oneOnOne ? 'bg-[#EA580C]' : 'bg-stone-200'}`}
+                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${oneOnOne ? 'bg-[#D83A2E]' : 'bg-stone-200'}`}
                   >
                     <div
-                      className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${oneOnOne ? 'translate-x-4' : 'translate-x-0'}`}
+                      className={`w-3 h-3 rounded-full bg-surface shadow transition-transform ${oneOnOne ? 'translate-x-4' : 'translate-x-0'}`}
                     />
                   </div>
                 </button>
@@ -802,10 +802,10 @@ export function EventDetailPanel({
                     </p>
                   </div>
                   <div
-                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${recurring ? 'bg-[#EA580C]' : 'bg-stone-200'}`}
+                    className={`w-8 h-4 rounded-full flex-shrink-0 transition-colors flex items-center px-0.5 ml-4 ${recurring ? 'bg-[#D83A2E]' : 'bg-stone-200'}`}
                   >
                     <div
-                      className={`w-3 h-3 rounded-full bg-white shadow transition-transform ${recurring ? 'translate-x-4' : 'translate-x-0'}`}
+                      className={`w-3 h-3 rounded-full bg-surface shadow transition-transform ${recurring ? 'translate-x-4' : 'translate-x-0'}`}
                     />
                   </div>
                 </button>
@@ -942,7 +942,7 @@ export function EventDetailPanel({
                             <input
                               value={renameFilename}
                               onChange={(e) => setRenameFilename(e.target.value)}
-                              className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                              className="w-full rounded border border-stone-200 bg-surface px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
                               aria-label="Notes filename"
                             />
                             <div className="flex items-center gap-2">
@@ -997,10 +997,10 @@ export function EventDetailPanel({
                         value={notePathQuery}
                         onChange={(e) => setNotePathQuery(e.target.value)}
                         placeholder="Search existing note file..."
-                        className="w-full rounded border border-stone-200 bg-white px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
+                        className="w-full rounded border border-stone-200 bg-surface px-2 py-1.5 text-xs text-stone-800 focus:outline-none focus:ring-1 focus:ring-stone-400"
                       />
                       {selectedNotePath && (
-                        <div className="flex items-center justify-between gap-2 rounded border border-stone-200 bg-white px-2 py-1.5">
+                        <div className="flex items-center justify-between gap-2 rounded border border-stone-200 bg-surface px-2 py-1.5">
                           <p className="min-w-0 flex-1 truncate font-mono text-[10px] text-stone-600">
                             {selectedNotePath}
                           </p>
@@ -1015,7 +1015,7 @@ export function EventDetailPanel({
                       {!selectedNotePath &&
                         trimmedNotePathQuery.length >= 2 &&
                         notePathMatches.length > 0 && (
-                          <div className="max-h-32 overflow-y-auto rounded border border-stone-200 bg-white">
+                          <div className="max-h-32 overflow-y-auto rounded border border-stone-200 bg-surface">
                             {notePathMatches.slice(0, 8).map((path) => (
                               <button
                                 key={path}

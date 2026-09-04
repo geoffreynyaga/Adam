@@ -375,7 +375,7 @@ export function Tasks() {
                 {[0, 1, 2].map(i => (
                   <motion.span
                     key={i}
-                    className="block w-[6px] h-[6px] rounded-full bg-[#EA580C]"
+                    className="block w-[6px] h-[6px] rounded-full bg-[#D83A2E]"
                     animate={{ opacity: [0.25, 1, 0.25], scale: [0.75, 1.25, 0.75] }}
                     transition={{
                       duration: 1.1,

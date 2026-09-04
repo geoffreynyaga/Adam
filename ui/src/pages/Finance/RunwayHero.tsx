@@ -122,27 +122,27 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
           <p className="flex flex-wrap items-center gap-2 eyebrow">
             <span className="h-1.5 w-1.5 rounded-full bg-mute/50" />
             Day {cycle.day_of_cycle} of cycle
-            <span className="rounded-md border border-ink/10 bg-white/60 px-2 py-0.5 text-[10px] text-ink-2">
+            <span className="rounded-md border border-ink/10 bg-surface-2 px-2 py-0.5 text-[10px] text-ink-2">
               {formatDate(cycle.cycle_start_date)} → {formatDate(cycle.cycle_end_date)}
             </span>
           </p>
 
           <div className="flex items-center gap-3 mt-4">
             {sign && (
-              <span className="text-5xl font-light leading-none text-primary md:text-6xl" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144' }}>
+              <span className="text-5xl font-light leading-none text-primary md:text-6xl" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
                 {sign}
               </span>
             )}
-            <span className="text-6xl font-light leading-[0.9] tracking-[-0.03em] text-ink md:text-[88px]" style={{ fontFamily: 'Fraunces, ui-serif', fontVariationSettings: '"opsz" 144, "SOFT" 90' }}>
+            <span className="text-6xl font-light leading-[0.9] tracking-[-0.03em] text-ink md:text-[88px]" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               {days !== null ? Math.abs(days) : '—'}
             </span>
-            <span className="my-auto max-w-[8ch] text-sm leading-tight text-ink-2 md:text-[15px]" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <span className="my-auto max-w-[8ch] text-sm leading-tight text-ink-2 md:text-[15px]" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               days of runway
             </span>
           </div>
 
           {burn !== null && burn > 0 && (
-            <p className="mt-3 text-xs text-ink-2 md:text-[13px]" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <p className="mt-3 text-xs text-ink-2 md:text-[13px]" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               3-day average burn · <b className="font-medium text-ink">{burn.toLocaleString()} KES / day</b>
               {lastIncomeDays !== null && <> · last income {lastIncomeDays === 0 ? 'today' : `${lastIncomeDays} days ago`}</>}
             </p>
@@ -158,34 +158,34 @@ export function RunwayHero({ cycle, runway, transactions = [], actions }: Runway
               </linearGradient>
             </defs>
             <path d={spark.fillPath} fill="url(#runway-grad)" />
-            <path d={spark.path} fill="none" stroke="#E8540D" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            {lastPoint && <circle cx={lastPoint[0]} cy={lastPoint[1]} r="3" fill="#E8540D" />}
+            <path d={spark.path} fill="none" stroke="#D83A2E" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            {lastPoint && <circle cx={lastPoint[0]} cy={lastPoint[1]} r="3" fill="#D83A2E" />}
           </svg>
-          <div className="flex justify-between text-[10.5px] font-medium tracking-[0.06em] text-mute" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+          <div className="flex justify-between text-[10.5px] font-medium tracking-[0.06em] text-mute" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
             <span>{series.length}d burn</span>
             <span>{Math.max(0, Math.round(currentBalance)).toLocaleString()} KES left</span>
           </div>
         </div>
 
         <div className="rounded-[14px] border border-primary/20 bg-gradient-to-br from-[#FFE1D2]/85 to-white/50 px-4 py-3.5">
-          <div className={`text-[13.5px] font-semibold ${meta?.tone ?? 'text-mute'}`} style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+          <div className={`text-[13.5px] font-semibold ${meta?.tone ?? 'text-mute'}`} style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
             {meta?.label ?? 'Runway loading'}
           </div>
           {runway?.projected_depletion_date && runway.risk_state !== 'safe' ? (
-            <p className="mt-1 text-[13px] leading-6 text-ink-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <p className="mt-1 text-[13px] leading-6 text-ink-2" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               At current pace, funds deplete around <b className="font-semibold text-primary">{formatDate(runway.projected_depletion_date)}</b>.
             </p>
           ) : (
-            <p className="mt-1 text-[13px] leading-6 text-ink-2" style={{ fontFamily: 'Geist, ui-sans-serif' }}>
+            <p className="mt-1 text-[13px] leading-6 text-ink-2" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
               Current pace fits inside this cycle.
             </p>
           )}
           {runway && (
-            <p className="mt-1 text-[10.5px] tracking-[0.06em] text-ink-2" style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}>
+            <p className="mt-1 text-[10.5px] tracking-[0.06em] text-ink-2" style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}>
               {runway.days_remaining_in_cycle} days remain in cycle
             </p>
           )}
-          <p className="mt-2 text-lg font-medium -rotate-1 text-primary" style={{ fontFamily: 'Caveat, cursive' }}>
+          <p className="mt-2 text-lg font-medium -rotate-1 text-primary" style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}>
             {meta?.scribble ?? 'waiting for the numbers to settle.'}
           </p>
         </div>

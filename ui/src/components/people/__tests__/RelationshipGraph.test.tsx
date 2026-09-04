@@ -7,7 +7,7 @@ import React from 'react';
 
 jest.mock('@/api/contexts.api', () => ({
   getJobContexts: jest.fn(async () => [
-    { id: 1, name: 'Work', slug: 'work', colorHex: '#EA580C' },
+    { id: 1, name: 'Work', slug: 'work', colorHex: '#D83A2E' },
   ]),
 }));
 
@@ -63,7 +63,7 @@ const baseContact: Contact = {
   name: 'Ada Lovelace',
   initials: 'AL',
   org: 'Work',
-  orgColour: '#EA580C',
+  orgColour: '#D83A2E',
   jobContext: 'work',
   relationshipScore: 82,
   relationshipStrength: 'green',
@@ -119,7 +119,7 @@ describe('RelationshipGraph', () => {
   it('prefers live node positions over stale link node objects', () => {
     const staleContactNode = { id: 'c1', kind: 'contact', label: 'Ada Lovelace', color: '#16A34A', x: 200, y: 100 } as any;
     const liveContactNode = { ...staleContactNode, x: 520, y: 260 };
-    const youNode = { id: 'you', kind: 'you', label: 'You', color: '#EA580C', x: 450, y: 310 } as any;
+    const youNode = { id: 'you', kind: 'you', label: 'You', color: '#D83A2E', x: 450, y: 310 } as any;
     const nodeById = new Map([
       ['you', youNode],
       ['c1', liveContactNode],

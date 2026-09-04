@@ -99,13 +99,13 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.18 }}
-      className="bg-white border border-stone-200 rounded-lg shadow-sm overflow-hidden"
+      className="bg-surface border border-stone-200 rounded-lg shadow-sm overflow-hidden"
     >
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-stone-100 bg-stone-50">
         <span
           className="text-[11px] font-bold uppercase tracking-widest text-stone-400"
-          style={{ fontFamily: 'Geist, ui-sans-serif' }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
         >
           AI Preview
         </span>
@@ -207,7 +207,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
                       'flex-1 py-1.5 rounded border text-xs font-semibold transition-colors flex items-center justify-center',
                       priority === p
                         ? 'border-transparent text-white'
-                        : 'bg-white border-stone-200 text-stone-400',
+                        : 'bg-surface border-stone-200 text-stone-400',
                     )}
                     style={priority === p ? { backgroundColor: m.color } : {}}
                   >
@@ -250,7 +250,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
         <div>
           <label
             className="block text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-1.5"
-            style={{ fontFamily: 'Geist, ui-sans-serif' }}
+            style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui' }}
           >
             High-stakes
           </label>
@@ -271,7 +271,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
                 onChange={(e) => setStakesReason(e.target.value)}
                 maxLength={200}
                 placeholder="What breaks if this slips?"
-                className="w-full rounded-md border border-rose-200 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
+                className="w-full rounded-md border border-rose-200 bg-surface px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-rose-200 focus:border-rose-300 transition-colors"
                 style={{ fontFamily: 'Inter, ui-sans-serif' }}
               />
             )}
@@ -311,7 +311,7 @@ function CapturePreviewCard({ item, raw, job_context, onDismiss }: CapturePrevie
             disabled={
               confirmMutation.isPending || !title.trim() || (isHighStakes && !stakesReason.trim())
             }
-            className="px-4 py-1.5 bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
+            className="px-4 py-1.5 bg-[#D83A2E] hover:bg-orange-700 text-white text-xs font-bold rounded-md transition-colors disabled:opacity-50"
           >
             {confirmMutation.isPending
               ? 'Saving…'

@@ -15,13 +15,13 @@ import { useEffect, useMemo, useState } from 'react';
 // out of this view too; the list view still shows them.
 
 const CTX_COLOR: Record<string, string> = {
-  canonical: '#E8540D',
+  canonical: '#D83A2E',
   precision_drones: '#6E66C9',
   personal: '#5A8A6E',
 };
 
 function ctxColor(slug?: string): string {
-  return (slug && CTX_COLOR[slug]) || '#8A8499';
+  return (slug && CTX_COLOR[slug]) || '#A5A29B';
 }
 
 function sortByUrgency(tasks: Task[]): Task[] {
@@ -55,7 +55,7 @@ function FocusCard({ task }: FocusCardProps) {
 
       <div
         className="flex items-center gap-2 text-[10.5px] uppercase tracking-[.12em] text-mute font-medium"
-        style={{ fontFamily: 'JetBrains Mono, ui-monospace, monospace' }}
+        style={{ fontFamily: 'Zen Kaku Gothic New, ui-monospace, monospace' }}
       >
         <span style={{ color: accent }}>{ctxLabel}</span>
         {task.project && (
@@ -69,7 +69,7 @@ function FocusCard({ task }: FocusCardProps) {
       {hasRewrite && (
         <p
           className="m-0 text-ink-2/55 leading-snug truncate"
-          style={{ fontFamily: 'Geist, ui-sans-serif', fontSize: 13 }}
+          style={{ fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui', fontSize: 13 }}
         >
           {task.title}
         </p>
@@ -78,7 +78,7 @@ function FocusCard({ task }: FocusCardProps) {
       <h2
         className="m-0 leading-[1.2] text-ink"
         style={{
-          fontFamily: 'Geist, ui-sans-serif',
+          fontFamily: 'Zen Kaku Gothic New, ui-sans-serif, system-ui',
           fontWeight: 600,
           fontSize: 28,
           letterSpacing: '-0.01em',
@@ -190,7 +190,7 @@ export function VillainSelection() {
 
   return (
     <div className="max-w-2xl mx-auto py-6">
-      <h2 className="font-serif font-bold text-xl text-[#111827] mb-1">One thing at a time</h2>
+      <h2 className="font-serif font-bold text-xl text-[#F4F4F1] mb-1">One thing at a time</h2>
       <p className="text-sm text-[#6B7280] mb-4">
         Skim, then start. Not today? Push it and move on.
       </p>

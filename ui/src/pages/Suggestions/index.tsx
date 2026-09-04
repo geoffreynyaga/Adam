@@ -158,7 +158,7 @@ export function Suggestions() {
             className={[
               'px-3 py-1.5 rounded text-xs font-medium capitalize transition-colors',
               tab.value === filter
-                ? 'bg-white text-ink shadow-sm'
+                ? 'bg-surface text-ink shadow-sm'
                 : 'text-ink-2 hover:text-ink-2',
             ].join(' ')}
           >
@@ -195,9 +195,9 @@ export function Suggestions() {
       ) : (
         <div className="space-y-4">
           {groups.map(group => (
-            <div key={group.key} className="bg-white rounded-lg border border-ink/15 overflow-hidden">
+            <div key={group.key} className="bg-surface rounded-lg border border-ink/15 overflow-hidden">
               {/* Meeting header */}
-              <div className="px-4 py-2.5 bg-white/40 border-b border-ink/10 flex items-center gap-2">
+              <div className="px-4 py-2.5 bg-surface border-b border-ink/10 flex items-center gap-2">
                 <CalendarGlyph width={13} height={13} className="text-mute flex-shrink-0" />
                 <span className="text-xs font-semibold text-ink-2 truncate">{group.title}</span>
                 <span className="text-xs text-mute flex-shrink-0">
