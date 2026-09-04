@@ -8,51 +8,78 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // ADAM dawn palette
+        // ADAM Orizuru palette. Paper ground, sumi ink, one vermilion.
         primary: {
-          DEFAULT: '#E8540D',
-          hover: '#C2400A'
+          DEFAULT: '#D83A2E',
+          hover: '#B92E24'
         },
-        cream: '#F7F1E8',
-        mist: '#EFE6F0',
-        peach: '#FBE4D2',
-        sage: '#E5EDDF',
-        sky: '#E4ECF3',
+        paper: {
+          DEFAULT: '#F4F4F1',
+          2: '#EDEDE9'
+        },
+        sumi: '#1A1A1A',
+        rule: {
+          DEFAULT: '#D9D8D3',
+          2: '#C4C2BC'
+        },
+        gold: '#B08A2E',
+
+        // Legacy names kept so unswept markup stays readable. Do not use.
+        ground: '#F4F4F1',
+        surface: {
+          DEFAULT: '#F4F4F1',
+          2: '#EDEDE9'
+        },
+        line: {
+          DEFAULT: '#D9D8D3',
+          2: '#C4C2BC'
+        },
+        cream: '#F4F4F1',
+        mist: '#EDEDE9',
+        peach: '#EDEDE9',
+        sage: '#EDEDE9',
+        sky: '#EDEDE9',
         ink: {
-          DEFAULT: '#2A2440',
-          2: '#3D3656'
+          DEFAULT: '#1A1A1A',
+          2: '#6E6B66'
         },
-        mute: '#8A8499',
-        evening: '#1F1D38',
+        mute: '#A5A29B',
+        evening: '#1A1A1A',
+
         ctx: {
-          green: '#5A8A6E',
-          indigo: '#6E66C9'
+          slate: '#6E6B66',
+          indigo: '#6E6B66',
+          green: '#6E6B66'
         },
-        // Stone retained during pivot, deprecated after step 11
+
+        danger: '#C4362B',
+        warn: '#B08A2E',
+        ok: '#4A7A57',
+
         stone: {
-          50:  '#FAFAF9',
-          100: '#F5F5F4',
-          200: '#E7E5E4',
-          300: '#D6D3D1',
-          400: '#A8A29E',
-          500: '#78716C',
-          600: '#57534E',
-          700: '#44403C',
-          800: '#292524',
-          900: '#1C1917'
+          50:  '#F4F4F1',
+          100: '#EDEDE9',
+          200: '#D9D8D3',
+          300: '#C4C2BC',
+          400: '#A5A29B',
+          500: '#6E6B66',
+          600: '#57544F',
+          700: '#3D3B37',
+          800: '#2A2825',
+          900: '#1A1A1A'
         },
         brand: {
-          dark: '#111827',
-          muted: '#6B7280',
-          border: '#E5E7EB'
+          dark: '#1A1A1A',
+          muted: '#6E6B66',
+          border: '#D9D8D3'
         }
       },
       fontFamily: {
-        sans: ['Geist', 'Inter', 'ui-sans-serif', 'system-ui'],
-        serif: ['Fraunces', 'ui-serif'],
-        display: ['Fraunces', 'ui-serif'],
-        handwritten: ['Caveat', 'cursive'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+        sans: ['"Zen Kaku Gothic New"', 'ui-sans-serif', 'system-ui'],
+        serif: ['"Zen Kaku Gothic New"', 'ui-sans-serif', 'system-ui'],
+        display: ['"Zen Kaku Gothic New"', 'ui-sans-serif', 'system-ui'],
+        handwritten: ['"Zen Kaku Gothic New"', 'ui-sans-serif', 'system-ui'],
+        mono: ['"Zen Kaku Gothic New"', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
         lg: '0.5rem',

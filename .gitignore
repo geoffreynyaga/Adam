@@ -38,3 +38,6 @@ staticfiles/css/.gitkeep
 
 
 ui/claude-design/
+
+# Impeccable design skill local state
+.impeccable/
