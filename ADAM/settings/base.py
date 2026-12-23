@@ -31,6 +31,8 @@ ALLOWED_HOSTS = config(
     "ALLOWED_HOSTS", default="", cast=lambda v: [s.strip() for s in v.split(",") if s.strip()]
 )
 
+SITE_URL = config("SITE_URL", default="https://adam.geoffreynyaga.com").rstrip("/")
+
 
 # Application definition
 

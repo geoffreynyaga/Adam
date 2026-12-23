@@ -1,22 +1,15 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}ADAM — Outthink the Overwhelm{% endblock %}
+{% block title %}ADAM: Outthink the Overwhelm{% endblock %}
+
+{% block meta_robots %}
+<meta name="robots" content="noindex, nofollow">
+{% endblock %}
 
 {% block nav %}{% endblock %}
 
 {% block extra_head %}
-<meta name="description" content="ADAM is an AI productivity companion for people with ADHD. It externalises executive function so you can focus on doing, not remembering." />
-<meta name="author" content="ADAM" />
-
-<meta property="og:title" content="ADAM — Outthink the Overwhelm" />
-<meta property="og:description" content="Your second brain. Built for ADHD, not around it." />
-<meta property="og:type" content="website" />
-
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="ADAM — Outthink the Overwhelm" />
-<meta name="twitter:description" content="Your second brain. Built for ADHD, not around it." />
-
 {% if css_bundle %}<link rel="stylesheet" href="{{ css_bundle }}">{% endif %}
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&family=Caveat:wght@600;700&family=Inter:wght@400;500;600&family=Geist:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
