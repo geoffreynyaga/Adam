@@ -6,8 +6,13 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <title>{% block title %}ADAM{% endblock %}</title>
+  {% block meta_robots %}{% endblock %}
+  {% block meta_description %}{% endblock %}
+  <link rel="icon" type="image/svg+xml" href="{% static 'logo/adam.svg' %}">
+  <link rel="icon" type="image/png" href="{% static 'logo/adam_logo.png' %}">
+  {% block seo_head %}{% endblock %}
   {% tailwind_css %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

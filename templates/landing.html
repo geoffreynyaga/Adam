@@ -1,7 +1,32 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}ADAM: Outthink the Overwhelm{% endblock %}
+{% block title %}ADAM: ADHD Productivity Companion | Outthink the Overwhelm{% endblock %}
+
+{% block meta_description %}
+<meta name="description" content="ADAM is a free AI productivity companion built for ADHD. It externalises executive function with a daily War Room brief, one-task focus, and 3-second capture.">
+{% endblock %}
+
+{% block seo_head %}
+<link rel="canonical" href="{{ canonical_url }}">
+<meta property="og:site_name" content="ADAM">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ canonical_url }}">
+<meta property="og:title" content="ADAM: Outthink the Overwhelm">
+<meta property="og:description" content="Built for ADHD, not around it. ADAM externalises executive function with a daily War Room brief, one-task focus, and 3-second capture.">
+<meta property="og:image" content="{{ og_image_url }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ADAM: Your brain runs at 300 km/h. ADAM keeps the wheels on.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ADAM: Outthink the Overwhelm">
+<meta name="twitter:description" content="Built for ADHD, not around it. ADAM externalises executive function with a daily War Room brief, one-task focus, and 3-second capture.">
+<meta name="twitter:image" content="{{ og_image_url }}">
+<meta name="twitter:image:alt" content="ADAM: Your brain runs at 300 km/h. ADAM keeps the wheels on.">
+<script type="application/ld+json">
+{{ structured_data_json|safe }}
+</script>
+{% endblock %}
 
 {% block extra_head %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -57,7 +82,6 @@
         </div>
 
       {% else %}
-        <a href="/docs/" class="text-sm text-[#6B7280] hover:text-[#111827] transition-colors px-3 py-2">Docs</a>
         <a href="{% url 'accounts:login' %}" class="text-sm bg-[#EA580C] text-white px-4 py-2 rounded-md hover:bg-[#C2400A] transition-colors font-medium">Get started</a>
       {% endif %}
     </div>
@@ -470,8 +494,8 @@
 
   <!-- Footer -->
   <footer class="border-t border-[#E5E7EB] py-8 px-8">
-    <div class="max-w-5xl mx-auto flex items-center justify-between text-xs text-[#9CA3AF]">
-      <span>ADAM: Adaptive Daily Action Manager</span>
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[#9CA3AF]">
+      <span>ADAM: Adaptive Daily Action Manager. Built by <a href="https://geoffreynyaga.com/" class="underline underline-offset-2 hover:text-[#6B7280] transition-colors">Geoffrey Nyaga</a>.</span>
       <div class="flex gap-5">
         <a href="{% url 'accounts:login' %}" class="hover:text-[#6B7280] transition-colors">Sign in</a>
         <a href="{% url 'accounts:register' %}" class="hover:text-[#6B7280] transition-colors">Register</a>
