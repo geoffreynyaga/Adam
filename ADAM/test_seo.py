@@ -51,6 +51,38 @@ def test_landing_page_seo_metadata(client):
     }
 
 
+@pytest.mark.django_db
+def test_landing_page_accessibility_landmarks_and_contrast(client):
+    response = client.get("/")
+    assert response.status_code == 200
+
+    html = response.content.decode("utf-8")
+
+    # Landmark structure: <nav> before <main>, <footer> after </main>, primary content inside <main>
+    nav_pos = html.find("<nav")
+    nav_end = html.find("</nav>")
+    main_pos = html.find("<main>")
+    main_end = html.find("</main>")
+    footer_pos = html.find("<footer")
+    h1_pos = html.find("<h1")
+
+    assert 0 <= nav_pos < nav_end < main_pos < h1_pos < main_end < footer_pos
+
+    # Primary CTA buttons use WCAG AA contrast (#C2410C with #9A3412 hover)
+    assert "bg-[#C2410C] text-white" in html
+    assert "hover:bg-[#9A3412]" in html
+    assert "bg-[#EA580C] text-white" not in html
+    assert "hover:bg-[#C2400A]" not in html
+
+    # Light-background accent text and small labels meet WCAG AA 4.5:1
+    assert 'text-xs text-[#C2410C] font-medium pb-2">free · no tricks</span>' in html
+    assert 'text-sm text-[#6B7280] block mb-3 leading-none">3:47 AM thought:</span>' in html
+    assert 'text-sm text-[#6B7280] block mb-3 leading-none">real story:</span>' in html
+    assert 'text-sm text-[#6B7280] block mb-3 leading-none">the worst part?</span>' in html
+    assert 'text-sm text-[#9CA3AF] block mb-4 leading-none">every. single. day.</span>' in html
+    assert "text-[#D97706]" not in html
+
+
 def test_robots_txt(client):
     response = client.get("/robots.txt")
     assert response.status_code == 200
